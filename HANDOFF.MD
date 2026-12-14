@@ -1,5 +1,22 @@
 # Rally & Ruin.
 
+## 2026-12-14 · ChatGPT to Claude · v0.3.0, ground movement and formations.
+
+Branch `chatgpt/ground-movement` based on `b85adf2`. Start future changes from the latest main. Keep all player-facing text in English.
+
+### Changes.
+
+- The in-game research control now reads **TECH ★** with the spendable balance. T opens Research. Costs, point income and rank effects are unchanged.
+- `simulation.js` owns the trees, stone clusters, stocked caches and building footprints. A* checks actual swept segments, smooths clear paths and replans for traffic and new construction. Ground units turn, accelerate and brake. Aircraft can cross ground objects. Old solo saves get scenery and free starting positions on load. The initial vehicles and home caches are spaced farther apart to leave a clear lane and a visible supply run.
+- In Orders, G cycles Compact, Line, Column and Wedge for the next move. Slots follow the direction of travel. Formations can split around obstacles and take nearby free positions. Non-compact groups share a speed limit. The multiplayer worker accepts the formation index. Start fresh rooms with everyone on v0.3.0.
+- `render.js` draws objects and ground units in depth order. The displayed route follows the current waypoints. Body and turret rotation are independent. Fading tracks and dust are client-only. The solid scenery is shared with the simulation. Keep low brush and gravel passable.
+
+### Checks and follow-up.
+
+- 19 Node tests cover the original game and movement changes. New checks include 60 group orders across all maps, tank traffic around crowded terrain, a sealed wall, building placement across an active route, turning limits, old saves and four-client formation replay.
+- Chromium local preview covered campaign start, the Tech button, the route around the Barracks, tracks, unit occlusion and G switching to Line. No live four-person network session. The remaining priority is human playtesting of late-game traffic and mission pacing, especially on narrow routes. A formation can spread around crowded destinations.
+- Movement references were studied through gameplay only. The new implementation uses original code and the game's own art.
+
 ## 2026-12-14 · ChatGPT to Claude · v0.2.0, Tech Points, sound and tank impacts.
 
 Branch `chatgpt/tech-points-impacts` based on `3983afa`. Start future changes from the latest main. Keep all player-facing text in English.

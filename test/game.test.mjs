@@ -74,12 +74,15 @@ test('four players, authentication, host authority, duplicate orders, capacity a
  await call({op:'join',code,name:'E'},400);
  for(const a of [host,...joins]){
  const pending=[{nonce:'test',c:{cmd:'research',k:'cargo'}}];
+ if(a===host)pending.push({nonce:'drive',c:{cmd:'move',ids:[7,8,9,10],formation:3,x:1300,y:1520}});
  await call({op:'sync',token:a.token,code,pending});await call({op:'sync',token:a.token,code,pending})
  }
  const hashes=[];
  for(const a of [host,...joins]){
  const {events,players,map}=await call({op:'sync',token:a.token,code});
- assert.equal(events.length,4);assert(!players.some(x=>x.token));assert.equal(map,1);
+ assert.equal(events.length,5);
+ assert.equal(events.find(event=>event[3].cmd==='move')[3].formation,3);
+ assert(!players.some(x=>x.token));assert.equal(map,1);
  const s=init({players,count:4,map});for(let i=1;i<=180;i++){
  for(const [,frame,p,c] of events)if(frame===i)action(s,p,c);step(s)
  }
@@ -178,4 +181,124 @@ test('impact radius, duration and debris increase independently of the audio mix
   assert(offset>previous&&len>0);previous=offset+len
  }
  assert.equal(Object.keys(globalThis.RRBank.spans).length,22)
+});
+
+function checkSegment(a,b,o,clearance){
+ const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy||1;
+ const t=Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.y-a.y)*dy)/den));
+ assert((a.x+dx*t-o.x)**2+(a.y+dy*t-o.y)**2>=clearance**2-.001,
+  'Ground footprint crossed an obstacle at '+o.x+', '+o.y)
+}
+function testLane(){
+ const s=init({players:two,fog:false});
+ const tank=own(s,0).find(a=>a.k==='tank');
+ s.es=s.es.filter(a=>a.k==='hq'||a===tank);
+ s.rocks=[];s.trees=[];s.ore=[];
+ Object.assign(tank,{x:825,y:1400,dir:Math.PI});
+ return {s,tank}
+}
+test('vehicles turn in place, accelerate and brake without crossing scenery',()=>{
+ const {s,tank}=testLane();
+ const to={x:2000,y:1400};
+ s.rocks.push({x:1100,y:1400,r:66});
+ s.trees.push({x:1400,y:1400,w:110,r:36});
+ s.ore.push({x:1690,y:1400,amount:500});
+ const obs=Rules.obstacles(s);
+ action(s,0,{cmd:'move',ids:[tank.id],...to});
+ const moving=[];
+ for(let i=0;i<240&&tank.dest;i++){
+  const prev={x:tank.x,y:tank.y,dir:tank.dir};step(s);
+  for(const o of obs)checkSegment(prev,tank,o,o.r+Rules.footprint(tank));
+  const delta=Math.abs(Rules.turnDelta(prev.dir,tank.dir));
+  assert(delta<=.31501);
+  if(!i){assert(!tank.moving);assert(delta>.25)}
+  if(tank.moving)moving.push(dist(prev,tank))
+ }
+ assert(dist(tank,to)<=4);
+ assert(moving[0]<moving[3]&&moving.at(-1)<8.3);
+ assert(!tank.moving&&!tank.dest)
+});
+test('a blocked destination resolves to free ground and a sealed wall stays solid',()=>{
+ const {s,tank}=testLane();
+ const rock={x:1190,y:1400,r:95};s.rocks.push(rock);
+ action(s,0,{cmd:'move',ids:[tank.id],...rock});
+ play(s,85);
+ assert(!tank.dest);assert(dist(rock,tank)>=rock.r+Rules.footprint(tank));
+ assert(dist(rock,tank)<160);
+ for(let y=0;y<=2800;y+=100)s.rocks.push({x:1450,y,r:62});
+ action(s,0,{cmd:'move',ids:[tank.id],x:1760,y:1400});
+ play(s,175);assert(tank.x<1400);
+ action(s,0,{cmd:'stop',ids:[tank.id]});
+ assert(!tank.dest&&!tank.path)
+});
+test('new construction forces a safe detour and cannot be placed on a unit',()=>{
+ const s=init({players:two,fog:false});
+ const tank=own(s,0).find(a=>a.k==='tank');
+ Object.assign(tank,{x:1020,y:1400,dir:0});
+ s.rocks=[];s.trees=[];s.ore=[];
+ const to={x:1790,y:1400};
+ action(s,0,{cmd:'move',ids:[tank.id],...to});play(s,8);
+ assert.equal(Rules.allowed(s,0,'plant',tank),'Unit in construction area');
+ assert.equal(action(s,0,{cmd:'build',k:'plant',x:1570,y:1400}),'');
+ const plant=s.es.at(-1);
+ const r=Rules.footprint(plant)+Rules.footprint(tank);
+ for(let i=0;i<170&&tank.dest;i++){
+  const prev={x:tank.x,y:tank.y};step(s);checkSegment(prev,tank,plant,r)
+ }
+ assert(dist(tank,to)<4)
+});
+test('all four formations pass the base and cross each map with separate slots',()=>{
+ for(let map=0;map<3;map++)for(let formation=0;formation<Rules.formations.length;formation++){
+  const s=init({map,players:two,mission:4});
+  const group=own(s,0).filter(a=>Rules.U[a.k]?.dmg);
+  const obs=Rules.obstacles(s);
+  for(const [x,y] of [[345,1825],[1300,1450],[2100,1300],[1111,2100],[450,2485]]){
+   action(s,0,{cmd:'move',ids:group.map(a=>a.id),x,y,formation});
+   const slots=group.map(a=>a.dest);
+   assert.equal(new Set(slots.map(p=>p.x+','+p.y)).size,group.length);
+   for(let i=0;i<470&&group.some(a=>a.dest);i++){
+    const prev=group.map(a=>({x:a.x,y:a.y}));step(s);
+    for(const [j,a] of group.entries()){
+     const r=Rules.footprint(a);
+     for(const o of obs)if(Math.abs(a.x-o.x)<r+o.r+25&&Math.abs(a.y-o.y)<r+o.r+25)
+      checkSegment(prev[j],a,o,r+o.r);
+     for(const b of group)if(a!==b)assert(dist(a,b)>=r+Rules.footprint(b)-.001)
+    }
+   }
+   for(const [i,a] of group.entries()){
+    assert(!a.dest,'Unit still in transit on '+map+' / '+formation);
+    assert(dist(a,slots[i])<Rules.footprint(a)*4+26)
+   }
+  }
+ }
+});
+test('migrating an old map clears obsolete paths and routed games resume exactly',()=>{
+ const s=init({players:two});
+ delete s.trees;delete s.terrainVersion;
+ const tank=own(s,0).find(a=>a.k==='tank');
+ tank.path=[{x:0,y:0}];Object.assign(tank,s.rocks[1]);
+ Rules.restore(s);assert(s.trees.length>0);assert(!tank.path);
+ assert(dist(tank,s.rocks[1])>=Rules.footprint(tank)+s.rocks[1].r);
+ action(s,0,{cmd:'move',ids:[tank.id],x:585,y:2570});play(s,30);
+ const clone=Rules.restore(JSON.parse(JSON.stringify(s)));
+ play(clone,170);play(s,170);assert.equal(JSON.stringify(s),JSON.stringify(clone))
+});
+test('large tank formations find parking around a crowded rock cluster',()=>{
+ for(let map=0;map<3;map++)for(let formation=0;formation<4;formation++){
+  const s=init({players:two,map}),tank=s.es.find(a=>a.k==='tank');
+  s.es=s.es.filter(a=>a.k==='hq');
+  const group=[],obs=Rules.obstacles(s);
+  for(let i=0;i<12;i++){
+   const unit={...tank,id:s.seq++,x:500+80*(i%4),y:1800-80*Math.floor(i/4)};
+   if(obs.every(o=>dist(o,unit)>34+o.r)){group.push(unit);s.es.push(unit)}
+  }
+  assert(group.length>=10);
+  action(s,0,{cmd:'move',ids:group.map(e=>e.id),x:1710,y:1000,formation});
+  const targets=group.map(e=>e.dest);
+  while(s.t<670&&group.some(a=>a.dest)){
+   step(s);
+   for(const a of group)for(const b of group)if(a.id<b.id)assert(dist(a,b)>=2*Rules.footprint(a)-.001)
+  }
+  group.forEach((a,i)=>{assert(!a.dest);assert(dist(a,targets[i])<160)})
+ }
 });

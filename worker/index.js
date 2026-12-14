@@ -13,6 +13,7 @@ function sanitize(c){
  if(typeof c.k==='string'&&/^[a-z]{1,14}$/.test(c.k))a.k=c.k;
  for(const key of ['id','target','ore','x','y'])if(Number.isFinite(c[key]))a[key]=Math.round(c[key]);
  if(c.attack)a.attack=true;
+ if(Number.isInteger(c.formation)&&c.formation>=0&&c.formation<4)a.formation=c.formation;
  if(Array.isArray(c.ids))a.ids=c.ids.filter(Number.isSafeInteger).slice(0,64);
  return a;
 }

@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const {B,U,types,tech,support,missions,maps,factions,colors,clamp,dist,seen,own,living,mid}=Rules;
 const shapes={
+ formation:'M9 2h6v5H9zM2 10h6v5H2zm14 0h6v5h-6zM9 17h6v5H9z',
  campaign:'M5 22V3m0 1c5-5 9 5 16 0v11c-7 5-11-5-16 0',
  skirmish:'M3 3l4 1 11 12-2 2L4 7zM14 20l6-6m-3 3 4 4M14 8l3-4 4-1-1 4-4 4M4 14l6 6m-3-3-4 4 5-5',
  multiplayer:'M8 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M1 21v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2M15 4c5 0 5 7 0 7m2 3q6 0 6 7',
@@ -139,7 +140,8 @@ function manual(){
  ['Establish your base','Keep your Command Center alive. Choose Build, select a structure and click clear ground in sight. An idle Constructor travels there. Select the Command Center to train another.'],
  ['Gather supplies','Place a Supply Depot close to a gold cache. Its free hauler collects credits automatically. Select a hauler and right-click another cache to redirect it.'],
  ['Give orders','Click a unit or drag a box around several. Shift adds to your selection. Right-click terrain to move or an enemy to attack. Press Q then click to attack-move. X stops the group. On touchscreens tap a destination.'],
- ['Research','Press T or click the TP counter. Start with one Tech Point. Gain another every minute and every three eliminations. A powered Research Lab doubles passive income. Research costs 1, 2 or 3 TP by tier. Cancel to recover the points.'],
+ ['Move in formation','Select several units. Use G or the formation button under Orders to cycle Compact, Line, Column and Wedge. Right-click to move. Compact lets units travel at their own speed. The other formations match the slowest unit.'],
+ ['Research','Press T or click TECH. The star shows your available points. Start with one Tech Point. Gain another every minute and every three eliminations. A powered Research Lab doubles passive income. Research costs 1, 2 or 3 TP by tier. Cancel to recover the points.'],
  ['Tank ranks','Bulwarks progress from Rookie to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Higher ranks produce larger impact flashes, dust waves and debris. Compare them under Settings, Graphics.'],
  ['Deploy forces','Select production buildings to train units. Right-click a destination to set a rally point. Keep power positive. A Research Lab unlocks higher tiers.'],
  ['Control the camera','Pan with WASD, arrow keys or middle-drag. Scroll to zoom. Click the minimap to jump or right-click it to issue orders. Space centers on your HQ. Drag with two fingers on touchscreens.'],
@@ -251,7 +253,7 @@ function issue(c){
 function begin(config,stored=null,p=0){
  if(!ready){toast('Loading terrain…');View.load.then(()=>begin(config,stored,p));return}
  s=stored?Rules.restore(stored):Rules.init(config);s.config=config;
- Object.assign(ui,{me:p,prev:new Map(),ids:[],plan:null,armed:'',hover:0,tab:'build',box:null,ping:null,pointer:null});
+ Object.assign(ui,{me:p,prev:new Map(),trails:[],formation:0,ids:[],plan:null,armed:'',hover:0,tab:'build',box:null,ping:null,pointer:null});
  group={};ended=false;renderKey='';acc=0;last=performance.now();close();menu.hidden=true;hud.hidden=false;field.style.cursor='default';
  View.resize(opts);View.focus(s.ps[p]);View.cam.z=clamp(Math.min(innerWidth/985,innerHeight/620),.67,1.35)*opts.zoom/100;
  $('quick').innerHTML=btn('manual','<span>Manual</span>','book','')+btn('pause','<span>Menu</span>','menu','');
@@ -292,9 +294,9 @@ function updateHUD(){
  const points=$('points'),study=v.research;
  const caption=study?tech[study.k][0]+' · '+Math.ceil(study.left*(v.low?3:1)/10)+'s':'Research';
  const tp=v.tp+' TP';
- if(points.textContent!==tp)points.textContent=tp;
- points.title=caption+' [T]';
- points.setAttribute('aria-label',caption+' · '+tp+' · T');
+ $('balance').textContent=v.tp;
+ points.title=caption+' · '+tp+' [T]';
+ points.setAttribute('aria-label','Tech · '+tp+' · '+caption+' · T');
  points.style.setProperty('--research',study?100*(1-study.left/(tech[study.k][2]*10))+'%':'0%');
  if(opened==='tree')refreshResearch();
  $('under').textContent=v.low?'Low power · Build a Power Station':room?.fail?'Connection interrupted…':'';
@@ -307,7 +309,7 @@ function updateHUD(){
  const meter=f=>'<span class="meter"><i style="width:'+clamp(f*100,0,100)+'%"></i></span>';
  $('detail').innerHTML=a?'<small>'+factions[v.f][0]+(sel.length===1&&a.k==='tank'?' · '+Explosions.ranks[a.level]:'')+'</small><h3>'+(sel.length>1?sel.length+' units selected':t.name)+'</h3>'+meter(a.hp/a.max)+'<p>'+(a.build?'Building · '+Math.ceil(a.build/10)+'s':a.queue.length?U[a.queue[0].k].name+' · '+Math.ceil(a.queue[0].left/10)+'s · Queue '+a.queue.length:sel.length>1?'Right-click to move or engage.':t.info)+'</p>':'<small>'+factions[v.f][0]+'</small><h3>Base operations</h3><p>Place a structure or select a production building to train units.</p>';
  const prod=b?Object.values(U).filter(t=>t.home===a.k):[];
- const sig=JSON.stringify([ui.tab,ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
+ const sig=JSON.stringify([ui.tab,ui.formation,ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
  if(sig===renderKey)return;renderKey=sig;
  let content='';
  if(ui.tab==='support'){
@@ -328,7 +330,8 @@ function updateHUD(){
  if(a.k!=='hq')content+=keyButton('sell','Sell','cash','Sell this structure and recover part of its cost.');
 
  }else{
- content=keyButton('move','Move','campaign','Move to a point without stopping to engage.')+keyButton('attack','Attack','target','Attack-move · Q')+keyButton('stop','Stop','stop','Stop selected units · X')+keyButton('army','Army','multiplayer','Select all combat units · F')+keyButton('builder','Builder','wrench','Select and center an idle constructor.')+keyButton('center','HQ','home','Center on your Command Center · Space');
+ const formation=sel.length>1?keyButton('formation',Rules.formations[ui.formation]+' [G]<small>Formation</small>','formation','Cycle formation for your next move · G'):'';
+ content=formation+keyButton('move','Move','campaign','Move to a point without stopping to engage.')+keyButton('attack','Attack','target','Attack-move · Q')+keyButton('stop','Stop','stop','Stop selected units · X')+keyButton('army','Army','multiplayer','Select all combat units · F')+keyButton('builder','Builder','wrench','Select and center an idle constructor.')+keyButton('center','HQ','home','Center on your Command Center · Space');
  }
  const tab=(k,n)=>btn('tab:'+k,n,'',ui.tab===k?'on':'');
  $('orders').innerHTML='<div class="strip">'+tab('build','Build [B]')+(b?tab('produce',b.name):'')+tab('units','Orders')+tab('support','Support')+'</div><div class="keys">'+content+'</div>';
@@ -340,7 +343,7 @@ function orderAt(pos,target,attack=false){
  if(B[a.k])issue({cmd:'rally',id:a.id,...pos});
  else{
  const ore=s.ore.findIndex(n=>dist(n,pos)<62);
- issue({cmd:'move',ids:ui.ids,...pos,attack,target:target?.id,ore})
+ issue({cmd:'move',ids:ui.ids,...pos,attack,formation:ui.formation,target:target?.id,ore})
  }
  ui.ping={...pos,t:performance.now()/1000,red:attack||target?.p!==undefined&&target.p!==ui.me};ui.armed=null;sound('order')
 }
@@ -398,6 +401,10 @@ function doAction(a){
  if(!e||B[e.k]&&cmd!=='rally')return toast('Select mobile units first.');
  ui.armed=cmd;ui.plan=null;break;
  case 'stop':issue({cmd,ids:ui.ids});cancelOrder();break;
+ case 'formation':
+  if(chosen().filter(a=>U[a.k]).length<2)return toast('Select a group first.');
+  ui.formation=(ui.formation+1)%Rules.formations.length;ui.tab='units';
+  toast('Next move · '+Rules.formations[ui.formation],1050);break;
  case 'army':selectUnits(own(s,ui.me).filter(a=>U[a.k]?.dmg).map(a=>a.id));break;
  case 'center':View.focus(s.ps[ui.me]);break;
  case 'fix':case 'builder':{
@@ -512,18 +519,19 @@ window.addEventListener('keydown',e=>{
  else if(group[k])selectUnits(group[k].filter(id=>living(s,id)));
  return
  }
- const a={' ':'center',t:'tree',q:'attack',b:'tab:build',f:'army',x:'stop'}[k];if(a)doAction(a)
+ const a={' ':'center',t:'tree',q:'attack',b:'tab:build',f:'army',g:'formation',x:'stop'}[k];if(a)doAction(a)
 });
 window.onkeyup=e=>hotkeys.delete(e.key.toLowerCase());
 window.onblur=()=>{hotkeys.clear();ui.pointer=null;field.onpointercancel()};
 window.onresize=()=>View.resize(opts);
 let last=performance.now(),acc=0,ended=false,lastHUD=0;
 function advance(){
- ui.prev.clear();for(const e of s.es)if(U[e.k])ui.prev.set(e.id,{x:e.x,y:e.y});
+ ui.prev.clear();for(const e of s.es)if(U[e.k])ui.prev.set(e.id,{x:e.x,y:e.y,dir:e.dir,turret:e.turret??e.dir});
  if(room)while(room.log.length&&room.log[0][1]<=s.t+1){
  const [,frame,p,c]=room.log.shift();const why=Rules.action(s,p,c);if(why&&p===ui.me&&room.horizon-frame<30)toast(why)
  }
  Rules.step(s);
+ if(ui.opts.effects&&!opened&&(!room||room.horizon-s.t<4))View.track(s,ui);
  if(!opened&&(!room||room.horizon-s.t<4))BattleAudio.field(s,ui.me);
 }
 function frame(now){

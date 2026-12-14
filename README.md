@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.2.0 includes five campaign operations, a configurable skirmish against up to three CPU opponents and code-based free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.3.0 includes five campaign operations, a configurable skirmish against up to three CPU opponents and code-based free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -24,6 +24,7 @@ For a local-only test use `node server.mjs --host 127.0.0.1 --port 8080`. The bu
 | Select all visible units of a type | Double-click a unit |
 | Move / focus fire / repair / set rally point | Right-click the target with the appropriate selection |
 | Attack-move | Q then click the terrain or minimap |
+| Cycle formation for the next group move | G or the formation button under Orders |
 | Stop selected units | X |
 | Select all combat units | F |
 | Construction / tech tree | B / T |
@@ -36,9 +37,15 @@ Keep the Command Center alive. A Supply Depot includes a hauler. The gold caches
 
 The game has three factions with different bonuses, eight structures, eight unit types, nine technologies and three support powers. A unit gains a rank every two eliminations, up to three. Each rank increases its damage.
 
+## Movement and formations.
+
+Select multiple units, press **G** to choose a formation, then right-click a destination. Compact lets units travel at their own speeds. Line, Column and Wedge set a common speed limit based on the slowest unit. Routes can split around an obstacle. Each unit looks for its own parking spot near the destination.
+
+Ground units steer around structures, construction sites, rocks, trees, stocked supply caches and parked units. Aircraft can fly over them. Short grass and gravel are passable. The dashed lines show the current planned route and the rings show the group's target positions. Vehicle tracks fade after a few seconds. Disable **Smoke, dust and explosions** in Graphics to turn off tracks and dust.
+
 ## Research and tank ranks.
 
-During a match, press **T** or click the **TP** counter to open Research. Start with 1 Tech Point. Earn another every 60 seconds of game time and every three eliminations. A powered Research Lab reduces the passive interval to 30 seconds. Additional labs give no further speed bonus. Each upgrade costs 1, 2 or 3 TP according to tier. Cancel an active project to recover the points. Research leaves your credits untouched.
+During a match, press **T** or click **TECH ★** in the top bar to open Research. Start with 1 Tech Point. Earn another every 60 seconds of game time and every three eliminations. A powered Research Lab reduces the passive interval to 30 seconds. Additional labs give no further speed bonus. Each upgrade costs 1, 2 or 3 TP according to tier. Cancel an active project to recover the points. Research leaves your credits untouched.
 
 Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Each promotion increases the size and duration of the visual burst. Elite and Ace add secondary flashes. Compare the four ranks in **Settings → Graphics → Tank impacts**. Rank has no effect on audio. The existing combat bonuses are unchanged.
 

@@ -57,6 +57,7 @@ function techRate(s,p) {
  return !s.ps[p].low && has(s,p,'lab') ? 2 : 1;
 }
 function restore(s) {
+ if(!s.trees){s.terrainVersion=0;prepareWorld(s)}
  for (const v of s.ps) {
   if (Number.isInteger(v.tp)) continue;
   // v0.1.0 saves already paid cash for any order in progress. Convert that
@@ -91,14 +92,14 @@ function init(opt={}){
  // Keep local camera, settings and selection out of the replicated state.
  for(let i=0;i<4;i++){
   const [x,y]=homes[i],dx=x<1400?1:-1,dy=y<1400?1:-1;
-  s.ore.push({x:x-285*dx,y:y-150*dy,amount:36000});
+  s.ore.push({x:x-407*dx,y:y-220*dy,amount:36000});
   if(i>=count)continue;
   const ai=!players&&i!==0;
   s.ps.push({f:players?players[i].f:(faction+i)%3,name:players?players[i].name:ai?'CPU '+i:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:mission===1?260:[940,670,475][difficulty]+(i*85)});
   const at=(k,a,b)=>make(s,i,k,x+a*dx,y+b*dy);
   at('hq',0,0);at('plant',-105,177);at('depot',-204,-28);at('barracks',55,-175);
-  at('hauler',-253,-91);at('rig',133,10);at('tank',170,126);at('rover',230,26);
-  at('team',250,96);at('team',208,160);at('lancer',289,38);
+  at('hauler',-286,-100);at('rig',127,-49);at('tank',170,126);at('rover',254,22);
+  at('team',250,96);at('team',208,160);at('lancer',322,38);
   if(ai||mission>0){at('factory',59,214)}
   if(ai&&difficulty>0)at('sentry',292,195);
   if(mission===4&&!ai){at('tank',276,135);at('plant',-260,160);at('lab',-310,322)}
@@ -111,7 +112,7 @@ function init(opt={}){
    s.rocks.push({x:Math.round(1400+Math.cos(angle)*r),y:Math.round(1400+Math.sin(angle)*r),r:34+j%2*13});
   }
  }
- power(s);return s;
+ s.terrainVersion=0;prepareWorld(s);power(s);return s;
 }
 function power(s){
  s.ps.forEach((v,p)=>{
@@ -133,12 +134,14 @@ function allowed(s,p,k,a){
  if(!own(s,p).some(e=>e.k==='rig'&&!e.task))return 'No idle constructor';
  if(!a)return '';
  if(!seen(s,p,a)||Math.min(a.x,a.y,size-a.x,size-a.y)<b.r+35)return 'Outside construction zone';
- if([...s.es.filter(e=>B[e.k]),...s.rocks,...s.ore].some(e=>dist(e,a)<b.r+(B[e.k]?.r||e.r||51)+26)||dist(a,mid)<b.r+57)return 'Area obstructed';
+ const r=footprint(b);
+ if(obstacles(s).some(e=>dist(e,a)<r+e.r+15)||dist(a,mid)<r+57)return 'Area obstructed';
+ if(s.es.some(e=>U[e.k]&&!isAir(e)&&e.hp>0&&dist(e,a)<r+footprint(e)+1))return 'Unit in construction area';
  return '';
 }
 const bounded=a=>({x:clamp(Math.round(a.x),40,size-40),y:clamp(Math.round(a.y),40,size-40)});
 function goal(e,a,attack=false,target=0){
- e.dest=bounded(a);e.attack=attack;e.focus=target;e.path=null;e.task=null;e.manual=e.k==='hauler';
+ e.dest=bounded(a);e.attack=attack;e.focus=target;e.path=null;e.task=null;e.retry=0;e.pace=0;e.manual=e.k==='hauler';
 }
 function action(s,p,c){
  const v=s.ps[p];if(!v||v.out||s.winner!==null||!c)return 'Unavailable';
@@ -161,7 +164,7 @@ function action(s,p,c){
  if(c.cmd==='build'&&pos&&Object.hasOwn(B,k)){
  const why=allowed(s,p,k,pos);if(why)return why;
  const rig=nearest(pos,all.filter(x=>x.k==='rig'&&!x.task));
- const b=make(s,p,k,pos.x,pos.y,true);v.cash-=B[k].cost;
+ const b=make(s,p,k,pos.x,pos.y,true);v.cash-=B[k].cost;s.terrainVersion++;
  goal(rig,b);rig.task=b.id;return '';
  }
  if(c.cmd==='train'&&e&&Object.hasOwn(U,k)&&U[k].home===e.k&&!e.build){
@@ -187,59 +190,315 @@ function action(s,p,c){
  if(c.cmd==='surrender'){all.forEach(a=>a.hp=0);v.out=true;return ''}
  if(!Array.isArray(c.ids))return 'Invalid order';
  const units=all.filter(a=>U[a.k]&&c.ids.includes(a.id)),target=living(s,c.target);
- let i=0,cols=Math.ceil(Math.sqrt(units.length));
+ const formation=Number.isInteger(c.formation)&&formations[c.formation]?c.formation:0;
+ const space=c.cmd==='move'&&pos?slots(s,units,pos,formation):null;
+ const pace=formation?Math.min(...units.map(a=>U[a.k].speed*.1*(v.f===2&&U[a.k].dmg?1.18:1)*(v.tech.engine?1.15:1))):0;
  for(const a of units){
- if(c.cmd==='stop'){a.dest=a.task=a.focus=null;a.attack=false;a.manual=false;continue}
+ if(c.cmd==='stop'){a.dest=a.task=a.focus=a.path=null;a.attack=false;a.manual=false;a.speed=a.pace=a.retry=0;continue}
  if(c.cmd!=='move'||!pos)continue;
  if(a.k==='rig'&&target?.p===p&&B[target.k]){goal(a,target);a.task=target.id;continue}
- if(a.k==='hauler'&&Number.isInteger(c.ore)&&s.ore[c.ore]){a.ore=c.ore;a.dest=null;a.manual=false;a.path=null;continue}
+ if(a.k==='hauler'&&Number.isInteger(c.ore)&&s.ore[c.ore]){a.ore=c.ore;a.dest=null;a.manual=false;a.path=null;a.pace=a.retry=0;continue}
  const enemy=target&&target.p!==p&&seen(s,p,target)&&U[a.k].dmg;
- const spot=enemy?target:{x:pos.x+(i%cols-(cols-1)/2)*54,y:pos.y+(Math.floor(i/cols)-(Math.ceil(units.length/cols)-1)/2)*54};
- goal(a,spot,!!(c.attack||enemy),enemy?target.id:0);i++;
+ goal(a,enemy?target:space.get(a),!!(c.attack||enemy),enemy?target.id:0);
+ if(units.length>1&&!enemy)a.pace=pace;
  }
  return '';
 }
 
-// Grid search is used only for blocked routes. Straight paths remain continuous.
-const edge=40, side=size/edge, cell=(i)=>({x:(i%side+.5)*edge,y:(Math.floor(i/side)+.5)*edge});
-function blocks(a,b,obs,r){
+// Footprints are measured on the ground, before isometric projection.
+// Plants tall enough to hide a vehicle are part of the shared world.
+const hull={tank:33,siege:33,rover:22,hauler:25,rig:25,team:15,lancer:15,wing:27};
+const footprint=e=>B[e.k]?Math.round(1.13*B[e.k].r):hull[e.k];
+const isAir=e=>e.k==='wing';
+const tau=2*Math.PI;
+const turnDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+const offset=(a,dir,d)=>({x:a.x+Math.cos(dir)*d,y:a.y+Math.sin(dir)*d});
+function plantTrees(s) {
+ let seed=127913+s.map*86471;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const trees=[];
+ for(let i=0;i<464;i++){
+  const x=Math.round(60+random()*(size-120)),y=Math.round(60+random()*(size-120));
+  const w=Math.round(72+random()*64),r=Math.ceil(w*.325),a={x,y,w,r};
+  if(i>=158&&Math.min(x,y,size-x,size-y)>215)continue;
+  if(homes.some(([hx,hy])=>dist(a,{x:hx,y:hy})<425+r)||dist(a,mid)<230)continue;
+  if(s.rocks.some(b=>dist(a,b)<r+b.r+45)||s.ore.some(b=>dist(a,b)<r+110))continue;
+  if(trees.some(b=>dist(a,b)<r+b.r+34))continue;
+  if(s.es.some(b=>B[b.k]&&dist(a,b)<r+footprint(b)+18))continue;
+  trees.push(a)
+ }
+ return trees
+}
+function obstacles(s){
+ const obs=[...s.rocks,...s.trees];
+ for(const a of s.ore)if(a.amount>0)obs.push({x:a.x,y:a.y,r:56});
+ for(const a of s.es)if(B[a.k]&&a.hp>0)obs.push({x:a.x,y:a.y,r:footprint(a)});
+ return obs
+}
+// Spatial bins keep the narrow phase local even on maps with dense forests.
+const bucket=175,stride=size/bucket;
+function indexWorld(obs,units=[]){
+ const bins=Array.from({length:stride*stride},()=>[]);
+ for(const o of obs){
+  const reach=o.r+36;
+  const x0=Math.max(0,Math.floor((o.x-reach)/bucket)),x1=Math.min(stride-1,Math.floor((o.x+reach)/bucket));
+  const y0=Math.max(0,Math.floor((o.y-reach)/bucket)),y1=Math.min(stride-1,Math.floor((o.y+reach)/bucket));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)bins[x+y*stride].push(o)
+ }
+ return {obs,bins,units}
+}
+const bin=a=>Math.floor(a.x/bucket)+stride*Math.floor(a.y/bucket);
+const outside=a=>a.x<40||a.x>size-40||a.y<40||a.y>size-40;
+function intersects(a,dx,dy,len,o,r){
+ const x=o.x-a.x,y=o.y-a.y;
+ const t=clamp((x*dx+y*dy)/len,0,1);
+ return (x-t*dx)**2+(y-t*dy)**2<r*r-1e-6
+}
+function clear(nav,a,b,r){
+ if(outside(b))return false;
  const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy||1;
- return obs.some(o=>{
- const t=clamp(((o.x-a.x)*dx+(o.y-a.y)*dy)/len,0,1);
- return (o.x-a.x-t*dx)**2+(o.y-a.y-t*dy)**2<(o.r+r)**2;
- });
+ const list=bin(a)===bin(b)&&r<=36?nav.bins[bin(b)]:nav.obs;
+ for(const o of list)if(intersects(a,dx,dy,len,o,r+o.r))return false;
+ return true
 }
-function route(a,b,obs,r,stop){
+function occupied(units,e,at,r){
+ for(const b of units){
+  if(e===b||b.hp<=0||isAir(b)!==isAir(e))continue;
+  const m=r+footprint(b);
+  if(Math.abs(b.x-at.x)<m&&Math.abs(b.y-at.y)<m&&dist(b,at)<m)return true
+ }
+ return false
+}
+// Used by spawn, formation slots, blocked clicks and save migration.
+function vacant(nav,e,point,reserved=[],extra=[],from=e){
+ const r=footprint(e),air=isAir(e);
+ const ok=q=>(air||clear(nav,q,q,r+1))&&!reserved.some(b=>dist(b,q)<b.r+r+9)&&!occupied(extra,e,q,r+1);
+ const center=bounded(point);
+ if(ok(center))return center;
+ const start=Math.atan2(from.y-center.y,from.x-center.x);
+ for(let ring=1;ring<=60;ring++){
+  const n=8*ring,d=ring*12;
+  for(let j=0;j<n;j++){
+   const k=(j%2?1:-1)*Math.ceil(j/2),q=bounded(offset(center,start+tau*k/n,d));
+   if(ok(q))return q
+  }
+ }
+ return null
+}
+function prepareWorld(s) {
+ s.trees=plantTrees(s);
+ const nav=indexWorld(obstacles(s)),placed=[];
+ for(const a of s.es)if(U[a.k]){
+  const q=vacant(nav,a,a,[],placed);
+  if(q)Object.assign(a,q);
+  placed.push(a);a.path=null;a.speed=0;a.retry=0
+ }
+}
+const formations=['Compact','Line','Column','Wedge'];
+function slots(s,group,pos,formation){
+ const nav=indexWorld(obstacles(s)),goals=new Map();
+ for(const air of [false,true]){
+  const members=group.filter(e=>isAir(e)===air),n=members.length;
+  if(!n)continue;
+  const cx=members.reduce((x,a)=>x+a.x,0)/n,cy=members.reduce((y,a)=>y+a.y,0)/n;
+  const heading=Math.atan2(pos.y-cy,pos.x-cx);
+  const x=Math.cos(heading),y=Math.sin(heading);
+  const spacing=Math.max(...members.map(footprint))*2+10;
+  const cols=formation===1?n:formation===2?1:Math.ceil(Math.sqrt(n));
+  const rows=Math.ceil(n/cols),targets=[],reserved=[];
+  const parked=s.es.filter(a=>U[a.k]&&!group.includes(a)&&!a.dest&&!a.moving);
+  for(let i=0;i<n;i++){
+   const row=Math.floor(i/cols),length=Math.min(n-row*cols,cols);
+   let across=i%cols-(length-1)/2,front=(rows-1)/2-row;
+   if(formation===3){
+    const rank=Math.ceil(i/2);
+    across=rank*(i%2?-1:1)*.81;front=(Math.floor(n/2)/2-rank)*.81
+   }
+   targets.push({x:pos.x+spacing*(front*x-across*y),y:pos.y+spacing*(front*y+across*x)})
+  }
+  // Favor the nearest unassigned unit, then uncross routes by pairwise swaps.
+  const unassigned=[...members],ordered=targets.map(q=>{
+   const a=nearest(q,unassigned);
+   unassigned.splice(unassigned.indexOf(a),1);return a
+  });
+  for(let pass=0;pass<3;pass++)for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+   const a=ordered[i],b=ordered[j],p=targets[i],q=targets[j];
+   if(dist(a,p)**2+dist(b,q)**2>dist(a,q)**2+dist(b,p)**2+.01){ordered[i]=b;ordered[j]=a}
+  }
+  for(const [i,a] of ordered.entries()){
+   const q=vacant(nav,a,targets[i],reserved,parked)||bounded(a);
+   reserved.push({...q,r:footprint(a)});goals.set(a,q)
+  }
+ }
+ return goals
+}
+
+// A* joins the true start and finish to a lattice. Every edge, including
+// diagonals and shortcuts, must clear the full swept ground footprint.
+const edge=28,side=size/edge;
+const cells=Array.from({length:side*side},(_,i)=>({x:(i%side+.5)*edge,y:(Math.floor(i/side)+.5)*edge}));
+function route(nav,a,end,r){
+ if(clear(nav,a,end,r))return [end];
  const start=Math.floor(a.x/edge)+Math.floor(a.y/edge)*side;
- const parent=new Int32Array(side*side).fill(-1),q=[start];parent[start]=start;
- let best=start,bd=dist(a,b);
- for(let n=0;n<q.length;n++){
- const j=q[n],xy=cell(j),d=dist(xy,b);
- if(d<bd){bd=d;best=j}if(d<Math.max(stop,29)){best=j;break}
- for(const off of [1,-1,side,-side,side+1,side-1,1-side,-1-side]){
- const h=j+off;if(parent[h]!==-1)continue;
- const pt=cell(h);if(Math.abs(pt.x-xy.x)>edge||Math.min(pt.x,pt.y,size-pt.x,size-pt.y)<35)continue;
- if(obs.some(o=>(o.x-pt.x)**2+(o.y-pt.y)**2<(o.r+r+3)**2)){parent[h]=-2;continue}
- parent[h]=j;q.push(h);
+ const cost=new Float64Array(cells.length).fill(Infinity);
+ const parent=new Int32Array(cells.length),closed=new Uint8Array(cells.length);
+ const heap=[];
+ function push(id,score){
+  let i=heap.length;
+  while(i>0){
+   const p=(i-1)>>1;
+   if(heap[p].score<=score)break;
+   heap[i]=heap[p];i=p
+  }
+  heap[i]={id,score}
  }
+ function pop(){
+  const first=heap[0],last=heap.pop();
+  if(heap.length){
+   let i=0;
+   while(i*2+1<heap.length){
+    let j=i*2+1;if(j+1<heap.length&&heap[j+1].score<heap[j].score)j++;
+    if(last.score<=heap[j].score)break;
+    heap[i]=heap[j];i=j
+   }
+   heap[i]=last
+  }
+  return first.id
  }
- const path=[];while(best!==start){path.push(cell(best));best=parent[best]}
- return path.reverse();
+ let best=start,bd=dist(a,end),found=false;
+ cost[start]=0;push(start,bd);
+ while(heap.length){
+  const id=pop();
+  if(closed[id])continue;
+  closed[id]=1;
+  const at=id===start?a:cells[id],d=dist(at,end);
+  if(d<bd){bd=d;best=id}
+  if(d<=edge*3&&clear(nav,at,end,r)){best=id;found=true;break}
+  for(const delta of [-side,-1,1,side,-side-1,1-side,side-1,side+1]){
+   const j=id+delta,b=cells[j];
+   if(!b||closed[j]||Math.abs(b.x-at.x)>edge*1.6)continue;
+   const g=cost[id]+dist(at,b);
+   if(cost[j]<=g||!clear(nav,at,b,r))continue;
+   parent[j]=id;cost[j]=g;push(j,g+dist(b,end))
+  }
+ }
+ const reverse=found?[end]:[];
+ for(let j=best;j!==start;j=parent[j])reverse.push(cells[j]);
+ const path=[];
+ for(let from=a,i=reverse.length-1;i>=0;){
+  let j=i;
+  while(j>0&&clear(nav,from,reverse[j-1],r))j--;
+  from=reverse[j];path.push(from);i=j-1
+ }
+ return path
 }
-function travel(s,e,to,stop,obs){
- if(!to)return true;
- const u=U[e.k],v=s.ps[e.p],air=e.k==='wing',r=u.r*.76;
- let d=dist(e,to);if(d<=stop+2){e.path=null;return true}
- const end={x:to.x+(e.x-to.x)*stop/d,y:to.y+(e.y-to.y)*stop/d};
- if(!air&&(!e.path||dist(e.pathEnd,to)>65||s.t%52===e.id%52)){
- e.pathEnd={x:to.x,y:to.y};e.path=blocks(e,end,obs,r)?route(e,to,obs,r,stop):[];
+
+// A blocked convoy waits briefly, then plans around the nearby traffic.
+// Moving units are never permanently baked into the terrain.
+function avoidTraffic(nav,e,to,parkedOnly=false){
+ const local=nav.units.filter(b=>b!==e&&b.hp>0&&!isAir(b)&&(!b.moving&&!b.dest||!parkedOnly&&(dist(e,b)<250||dist(to,b)<200)));
+ return indexWorld(nav.obs.concat(local.map(b=>({x:b.x,y:b.y,r:footprint(b)}))))
+}
+function blocker(nav,e,b){
+ const dx=b.x-e.x,dy=b.y-e.y,len=dx*dx+dy*dy||1,r=footprint(e);
+ for(const other of nav.units){
+  if(e===other||other.hp<=0||isAir(e)!==isAir(other))continue;
+  const m=r+footprint(other);
+  if(Math.abs(e.x-other.x)>m+Math.abs(dx)||Math.abs(e.y-other.y)>m+Math.abs(dy))continue;
+  if(intersects(e,dx,dy,len,other,m))return other
  }
- let a=e.path?.[0]||end;d=dist(e,a);
- if(d<8&&e.path?.length){e.path.shift();a=e.path[0]||end;d=dist(e,a)}
- e.dir=Math.atan2(a.y-e.y,a.x-e.x);
- const step=Math.min(d,u.speed*.1*(v.f===2&&u.dmg?1.18:1)*(v.tech.engine?1.15:1));
- e.x+=Math.cos(e.dir)*step;e.y+=Math.sin(e.dir)*step;e.moving=true;
- return false;
+}
+function travel(s,e,to,stop,nav){
+ const u=U[e.k],v=s.ps[e.p],air=isAir(e),r=footprint(e);
+ const d=dist(e,to);
+ if(d<=stop+1.5){e.path=null;e.retry=0;return true}
+ const traffic=e.retry>=4;
+ if(e.path&&e.planId!==s.terrainVersion){
+  // Distant construction must not interrupt a convoy mid-turn.
+  if(!air&&(!e.path.length||e.path.some((q,i)=>!clear(nav,i?e.path[i-1]:e,q,r))))e.path=null;
+  e.planId=s.terrainVersion
+ }
+ if(!e.path||dist(e.pathEnd,to)>20||traffic||!e.path.length&&s.t>=e.recheck){
+  const grid=traffic&&!air?avoidTraffic(nav,e,to):nav;
+  const raw=stop<=3?to:offset(to,Math.atan2(e.y-to.y,e.x-to.x),stop);
+  const end=air?bounded(raw):vacant(grid,e,raw);
+  e.pathEnd={x:to.x,y:to.y};
+  e.planId=s.terrainVersion;e.retry=0;e.recheck=s.t+28;e.detour=traffic;
+  e.path=!end?[]:air?[end]:route(grid,e,end,r);
+  if(!air&&!traffic&&stop<=3&&e.path.length){
+   // Factor parked vehicles into the first route rather than steering at them.
+   const hit=e.path.some((q,i)=>{
+    const from=i?e.path[i-1]:e;
+    const dx=q.x-from.x,dy=q.y-from.y,len=dx*dx+dy*dy||1;
+    return nav.units.some(b=>e!==b&&!b.dest&&!b.moving&&!isAir(b)&&intersects(from,dx,dy,len,b,r+footprint(b)))
+   });
+   if(hit){
+    const parked=avoidTraffic(nav,e,to,true);
+    const parkEnd=vacant(parked,e,raw);
+    if(parkEnd){e.path=route(parked,e,parkEnd,r);e.detour=true}
+   }
+  }
+  if(e.detour&&stop<=3&&!e.focus&&e.path.length){
+   // A parked unit may have claimed this slot since the order was issued.
+   // Commit to the nearby reachable parking place instead of circling it.
+   const last=e.path.at(-1);
+   if(dist(last,to)<r*2+14&&dist(last,to)>1&&nav.units.some(b=>b!==e&&!isAir(b)&&!b.dest&&!b.moving&&dist(b,to)<footprint(b)+r+1)){
+    e.dest=bounded(last);e.pathEnd=e.dest
+   }
+  }
+  if(traffic&&!e.path.length)e.recheck=s.t+6+e.id%5;
+  if(traffic&&stop<=3&&d<r*2+16&&e.path.length>1&&dist(e,e.path[0])+dist(e.path[0],to)>2*d)return true;
+ }
+ const path=e.path;
+ // Omit a corner as soon as the next leg is reachable from here.
+ while(path.length>1&&(dist(e,path[0])<.5||!e.detour&&clear(nav,e,path[1],r+1)))path.shift();
+ if(path.length===1&&dist(e,path[0])<1.6)path.shift();
+ if(!path.length){
+  if(stop<=3&&(d<r*2+9||e.detour&&d<4*r+25))return true;
+  return false
+ }
+ const next=path[0],distance=dist(e,next);
+ const heavy=e.k==='tank'||e.k==='siege',foot=u.home==='barracks';
+ const desired=Math.atan2(next.y-e.y,next.x-e.x),delta=turnDelta(e.dir,desired);
+ const yaw=foot?1.5:heavy ? .315 : air ? .47 : .42;
+ e.dir+=clamp(delta,-yaw,yaw);
+ if(Math.abs(e.dir)>Math.PI)e.dir-=Math.sign(e.dir)*tau;
+ // Pivot at large heading changes. Brake before a bend or a final stop.
+ const remain=Math.max(0,Math.abs(delta)-yaw);
+ if(remain>.82||distance<9&&remain>.03)return false;
+ const max=Math.min(e.pace||Infinity,u.speed*.1*(v.f===2&&u.dmg?1.18:1)*(v.tech.engine?1.15:1));
+ const accel=max*(foot ? .8 : heavy ? .22 : .32);
+ const target=max*Math.cos(remain*1.53);
+ const speed=Math.min(distance,target,(e.speed||0)+accel,Math.sqrt(2*accel*distance));
+ const b=offset(e,e.dir,speed);
+ if((!air&&!clear(nav,e,b,r))||outside(b)){
+  if(remain<.001)e.path=null;
+  return false
+ }
+ const ahead=blocker(nav,e,b);
+ if(ahead){
+  if(remain>.001)return false;
+  // Air units may share a flight path but still reserve landing positions.
+  if(air&&d<r*2+4)return true;
+  if(!air){
+   e.retry=(e.retry||0)+1;
+   if(d<r+footprint(ahead)+4&&stop<=3&&!ahead.dest&&dist(ahead,to)<r+footprint(ahead)+2)return true;
+   return false
+  }
+ }
+ e.x=b.x;e.y=b.y;e.moving=true;e.speed=speed;e.retry=0;
+ return false
+}
+function spawn(s,e,k,units){
+ const nav=indexWorld(obstacles(s));
+ const unit={k,x:e.x,y:e.y};
+ const start=offset(e,e.rally?Math.atan2(e.rally.y-e.y,e.rally.x-e.x):Math.PI*.25,footprint(e)+footprint(unit)+6);
+ const q=vacant(nav,unit,start,[],s.es.filter(b=>U[b.k]));
+ if(!q)return false;
+ const a=make(s,e.p,k,q.x,q.y);units.push(a);
+ a.dir=Math.atan2(a.y-e.y,a.x-e.x);
+ if(e.rally&&k!=='hauler')goal(a,e.rally,true);
+ effect(s,'ready',a);return true
 }
 function effect(s,kind,a,b=a) {
  // Freeze rank at the time of the hit. It must survive removal of either unit.
@@ -284,10 +543,10 @@ function logistics(s,e,v,obs){
  if(e.task){
  const target=living(s,e.task);
  if(!target||target.hp>=target.max&&!target.build){e.task=e.dest=e.path=null;return}
- if(!travel(s,e,target,B[target.k].r+29,obs))return;
+ if(!travel(s,e,target,footprint(target)+footprint(e)+13,obs))return;
  if(target.build){
  target.build--;target.hp=Math.min(target.max,target.hp+.82*target.max/B[target.k].time);
- if(!target.build){effect(s,'done',target);if(target.k==='depot'&&own(s,e.p).filter(x=>U[x.k]).length<cap)spawn(s,target,'hauler')}
+ if(!target.build){effect(s,'done',target);if(target.k==='depot'&&own(s,e.p).filter(x=>U[x.k]).length<cap)spawn(s,target,'hauler',obs.units)}
  }else if(v.cash>=2){v.cash-=2;target.hp=Math.min(target.max,target.hp+7)}
  return;
  }
@@ -296,22 +555,17 @@ function logistics(s,e,v,obs){
  const depot=nearest(e,docks);if(!depot)return;
  if(e.wait>0){e.wait--;return}
  if(e.loaded){
- if(travel(s,e,depot,B.depot.r+27,obs)){
+ if(travel(s,e,depot,footprint(depot)+footprint(e)+12,obs)){
  const money=Math.floor(e.loaded*(v.tech.cargo?1.4:1)*(v.f===1?1.25:1));
  v.cash+=money;v.collected+=money;e.loaded=0;e.wait=17;effect(s,'income',e)
  }
  }else{
  let node=s.ore[e.ore];if(!node?.amount)node=nearest(e,s.ore.filter(b=>b.amount));
- if(node&&travel(s,e,node,37,obs)){e.loaded=Math.min(node.amount,155);node.amount-=e.loaded;e.wait=31}
+ if(node&&travel(s,e,node,56+footprint(e)+9,obs)){e.loaded=Math.min(node.amount,155);node.amount-=e.loaded;if(!node.amount)s.terrainVersion++;e.wait=31}
  }
  return;
  }
- if(e.dest&&travel(s,e,e.dest,8,obs)){e.dest=e.focus=e.path=null;e.manual=false}
-}
-function spawn(s,e,k){
- const a=make(s,e.p,k,e.x+B[e.k].r+30,e.y+12);
- if(e.rally&&k!=='hauler')goal(a,e.rally,true);
- effect(s,'ready',a);
+ if(e.dest&&travel(s,e,e.dest,0,obs)){e.dest=e.focus=e.path=null;e.manual=false;e.pace=0}
 }
 function ai(s,p,v){
  const level=s.difficulty,all=own(s,p),others=s.ps.filter(x=>x!==v&&!x.out);
@@ -354,35 +608,30 @@ function step(s){
  v.tech[v.research.k]=true;v.research=null;effect(s,'research',{...v,p});
  }
  }
- const obs=[...s.rocks,...s.es.filter(e=>B[e.k]).map(e=>({x:e.x,y:e.y,r:B[e.k].r}))];
  const units=s.es.filter(e=>U[e.k]);
+ const obs=indexWorld(obstacles(s),units);
  for(const e of [...s.es]){
  const v=s.ps[e.p],u=types[e.k];if(e.hp<=0||e.build)continue;
  if(e.cd>0)e.cd--;e.moving=false;e.aim=null;
  if(e.focus&&!living(s,e.focus)){e.focus=0;if(!e.attack)e.dest=null}
- if(e.queue.length&&(!v.low||s.t%3===0)&&--e.queue[0].left<=0)spawn(s,e,e.queue.shift().k);
+ if(e.queue.length&&(!v.low||s.t%3===0)&&--e.queue[0].left<=0){
+  if(spawn(s,e,e.queue[0].k,units))e.queue.shift();else e.queue[0].left=1
+ }
  if(combat(s,e,v)||u.b)continue;
  if(v.tech.hull&&u.r>15&&s.t-(e.hurt||0)>60)e.hp=Math.min(e.max,e.hp+1);
  logistics(s,e,v,obs);
  }
- // Local separation prevents a group from stacking at a rally point.
  for(const e of units){
- const r=U[e.k].r;
- for(const b of e.k==='wing'?units:[...obs,...units]){
- if(e===b||Boolean(e.k==='wing')!==Boolean(b.k==='wing'))continue;
- const m=b.k?(r+U[b.k].r)*.89:r*.85+b.r;
- if(Math.abs(e.x-b.x)>m||Math.abs(e.y-b.y)>m)continue;
- let d=dist(e,b);if(d>=m)continue;
- if(!d){e.x+=.1;d=.1}
- const push=(m-d)*(b.k? .42:1)/d;
- e.x+=(e.x-b.x)*push;e.y+=(e.y-b.y)*push;
- }
- e.x=clamp(e.x,35,size-35);e.y=clamp(e.y,35,size-35);
+  if(!e.moving)e.speed=0;
+  if(U[e.k].home==='factory'){
+   const prev=e.turret??e.dir;
+   e.turret=prev+clamp(turnDelta(prev,e.aim??e.dir),-.53,.53)
+  }
  }
  for(let i=0;i<s.ps.length;i++)if(!has(s,i,'hq')){
  s.ps[i].out=true;for(const e of s.es)if(e.p===i)e.hp=0;
  }
- for(const e of s.es)if(e.hp<=0){effect(s,'blast',e);s.ps[e.p].lost++}
+ for(const e of s.es)if(e.hp<=0){if(B[e.k])s.terrainVersion++;effect(s,'blast',e);s.ps[e.p].lost++}
  s.es=s.es.filter(e=>e.hp>0);
  const remaining=s.ps.filter(x=>!x.out);
  if(remaining.length<=1)s.winner=s.ps.indexOf(remaining[0]);
@@ -392,5 +641,5 @@ function step(s){
  }
  if(!s.ps[0].out&&((s.mission===1&&s.t>=2400)||(s.mission===2&&s.ps[0].collected>=12000)||(s.mission===3&&s.hold>=750)))s.winner=0;
 }
-return {B,U,types,tech,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();
