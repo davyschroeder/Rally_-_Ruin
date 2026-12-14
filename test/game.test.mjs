@@ -1,0 +1,119 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import '../simulation.js';
+import {database} from '../server.mjs';
+import {serve} from '../worker/index.js';
+const {init,action,step,has,own,tech,dist,mid}=Rules;
+function play(s,n){for(let i=0;i<n;i++)step(s)}
+const two=[{name:'Amber',f:0},{name:'Blue',f:1}];
+test('collect, construct across the base, train, rally, save, resume',()=>{
+ const s=init({players:two});
+ assert.equal(action(s,0,{cmd:'build',k:'factory',x:498,y:2529}),'');
+ assert.equal(action(s,0,{cmd:'build',k:'factory',x:498,y:2529}),'No idle constructor');
+ play(s,260);assert(has(s,0,'factory'));assert(s.ps[0].collected>400);
+ assert.equal(action(s,0,{cmd:'build',k:'tower',x:620,y:2180}),'Invalid order');
+ assert.equal(action(s,0,{cmd:'build',k:'plant',x:620,y:2180}),'Area obstructed');
+ const fac=own(s,0).find(a=>a.k==='factory');
+ const rally={x:1110,y:2120};
+ action(s,0,{cmd:'rally',id:fac.id,...rally});
+ assert.equal(action(s,0,{cmd:'train',id:fac.id,k:'tank'}),'');
+ play(s,30);const clone=JSON.parse(JSON.stringify(s));
+ play(s,215);play(clone,215);
+ assert.equal(JSON.stringify(s),JSON.stringify(clone));
+ assert(dist(own(s,0).filter(a=>a.k==='tank').at(-1),rally)<80);
+});
+test('research costs, queue refunds, unlocks and low power',()=>{
+ const s=init({players:two,funds:25000,mission:4});
+ const fac=own(s,0).find(e=>e.k==='factory'),v=s.ps[0];
+ assert.match(action(s,0,{cmd:'train',id:fac.id,k:'siege'}),/Requires/);
+ assert.equal(action(s,0,{cmd:'research',k:'over'}),'Previous technology required');
+ for(const k of Object.keys(tech)){
+ assert.equal(action(s,0,{cmd:'research',k}),'');
+ play(s,tech[k][2]*10+1);assert(v.tech[k]);
+ }
+ const before=v.cash;
+ assert.equal(action(s,0,{cmd:'train',id:fac.id,k:'siege'}),'');
+ action(s,0,{cmd:'cancel',id:fac.id});assert.equal(before,v.cash);
+ for(const a of own(s,0))if(a.k==='plant')action(s,0,{cmd:'sell',id:a.id});
+ play(s,2);assert(v.low)
+});
+test('campaign endings, elimination and timed objectives',()=>{
+ for(let i=0;i<5;i++){
+ const s=init({mission:i,players:two});
+ if(i===1)s.t=2399;
+ else if(i===2)s.ps[0].collected=12000;
+ else if(i===3){s.hold=749;Object.assign(own(s,0).find(a=>a.k==='tank'),mid)}
+ else own(s,1).find(a=>a.k==='hq').hp=0;
+ step(s);assert.equal(s.winner,0)
+ }
+ const s=init({players:two});action(s,0,{cmd:'surrender'});step(s);assert.equal(s.winner,1)
+});
+test('attack-move crosses the map and resolves combat',()=>{
+ const s=init({players:two});
+ const ids=own(s,0).filter(a=>Rules.U[a.k]?.dmg).map(a=>a.id);
+ action(s,0,{cmd:'move',ids,attack:true,x:2180,y:620});
+ play(s,640);
+ assert(s.ps[0].kills+s.ps[1].kills>0);
+});
+test('four players, authentication, host authority, duplicate orders, capacity and replays',async()=>{
+ const DB=database();
+ async function call(data,status=200){
+ const req=new Request('http://game/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const r=await serve(req,{DB},()=>null);const value=await r.json();assert.equal(r.status,status,JSON.stringify(value));return value
+ }
+ const host=await call({op:'host',name:'A',map:1});
+ const {code}=host;assert.match(code,/^[A-Z0-9]{5}$/);
+ await call({op:'launch',code,token:host.token},400);
+ const joins=await Promise.all(['B','C','D'].map(name=>call({op:'join',code,name})));
+ assert.deepEqual(joins.map(x=>x.p).sort(),[1,2,3]);
+ await call({op:'join',code,name:'E'},400);
+ await call({op:'sync',code,token:'missing'},403);
+ await call({op:'launch',code,token:joins[0].token},400);
+ await call({op:'launch',code,token:host.token});
+ await call({op:'join',code,name:'E'},400);
+ for(const a of [host,...joins]){
+ const pending=[{nonce:'test',c:{cmd:'research',k:'cargo'}}];
+ await call({op:'sync',token:a.token,code,pending});await call({op:'sync',token:a.token,code,pending})
+ }
+ const hashes=[];
+ for(const a of [host,...joins]){
+ const {events,players,map}=await call({op:'sync',token:a.token,code});
+ assert.equal(events.length,4);assert(!players.some(x=>x.token));assert.equal(map,1);
+ const s=init({players,count:4,map});for(let i=1;i<=180;i++){
+ for(const [,frame,p,c] of events)if(frame===i)action(s,p,c);step(s)
+ }
+ assert(s.ps.every(v=>v.tech.cargo));hashes.push(JSON.stringify(s))
+ }
+ assert.equal(new Set(hashes).size,1);
+ await call({op:'leave',code,token:host.token});
+ const sync=await call({op:'sync',code,token:joins[0].token});
+ assert.equal(sync.events.at(-1)[3].cmd,'surrender');
+});
+test('a seat opens when a guest leaves the lobby',async()=>{
+ const DB=database();
+ const call=async body=>(await serve(new Request('http://game/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),{DB})).json();
+ const {code,token}=await call({op:'host'});
+ const b=await call({op:'join',code});await call({op:'leave',code,token:b.token});
+ assert.equal((await call({op:'sync',code,token})).players.length,1)
+});
+test('support targets require rank, recharge and expire',()=>{
+ const s=init({players:two});
+ assert.equal(Rules.seen(s,0,s.ps[1]),false);
+ assert.equal(action(s,0,{cmd:'support',k:'scan',x:2180,y:620}),'');
+ assert.equal(Rules.seen(s,0,s.ps[1]),true);
+ assert.match(action(s,0,{cmd:'support',k:'scan',x:2180,y:620}),/recharging/);
+ assert.match(action(s,0,{cmd:'support',k:'reserve'}),/eliminations/);
+ play(s,181);assert.equal(Rules.seen(s,0,s.ps[1]),false);
+ s.ps[0].kills=5;const t=own(s,0).find(a=>a.k==='tank');t.hp=12;
+ assert.equal(action(s,0,{cmd:'support',k:'field',x:t.x,y:t.y}),'');assert(t.hp>12);
+ assert.equal(action(s,0,{cmd:'support',k:'reserve'}),'');
+});
+test('all map and AI configurations sustain valid state',()=>{
+ for(let map=0;map<3;map++){
+ const s=init({map,count:4,difficulty:map});
+ play(s,1120);
+ assert(s.ps.slice(1).some(v=>v.waves>0));
+ assert(s.es.every(a=>a.x>0&&a.y>0&&a.x<Rules.size&&a.y<Rules.size&&a.hp>0));
+ assert(s.ps.every(v=>Number.isFinite(v.cash)&&v.cash>=0))
+ }
+});

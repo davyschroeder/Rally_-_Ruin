@@ -1,0 +1,512 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const {B,U,types,tech,support,missions,maps,factions,colors,clamp,dist,seen,own,living,mid}=Rules;
+const shapes={
+ campaign:'M5 22V3m0 1c5-5 9 5 16 0v11c-7 5-11-5-16 0',
+ skirmish:'M3 3l4 1 11 12-2 2L4 7zM14 20l6-6m-3 3 4 4M14 8l3-4 4-1-1 4-4 4M4 14l6 6m-3-3-4 4 5-5',
+ multiplayer:'M8 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M1 21v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2M15 4c5 0 5 7 0 7m2 3q6 0 6 7',
+ tech:'M9 2h6v5H9zM2 17h6v5H2zm14 0h6v5h-6zM5 17v-5h14v5M12 7v5',
+ settings:'M9 3l1-2h4l1 3 3 1 3-.2 2 4-2.6 2v3l2 2-2.4 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2.5-4 2-2v-3L1 9l2-4 3 .3zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ book:'M12 6Q7 3 2 5v15q5-2 10 1 4-3 10-1V5q-5-2-10 1v15',
+ full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+ sound:'M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+ mute:'M3 9h4l6-5v16l-6-5H3zM17 10l5 5m0-5-5 5',
+ close:'M5 5l14 14m0-14L5 19',resume:'M6 3l14 9-14 9z',menu:'M3 5h18M3 12h18M3 19h18',
+ logo:'M2 12L12 3l10 9v5L12 8 2 17zM7 18l5-5 5 5-5 4z',
+ cash:'M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 10v4m14-4v4',
+ power:'M14 1L4 14h7l-1 9 10-13h-7z',time:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 5v7l5 2',
+ target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v7m0 8v7M1 12h7m8 0h7',
+ stop:'M5 5h14v14H5z',check:'M3 13l6 6L21 5',copy:'M3 16V3h13v3M8 8h13v13H8z',
+ shield:'M12 2l9 4q0 12-9 16Q3 18 3 6z',home:'M2 12L12 2l10 10m-3-2v11H5V10',heart:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+ wrench:'M21 5l-4 4-3-3 4-4q-9-1-8 8L2 18l4 4 8-8q8 1 7-9z',
+ save:'M3 3h15l3 3v15H3zM8 3v6h8V3M7 21v-8h10v8',
+ music:'M9 18V5l12-3v13M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+};
+const ico=k=>'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[k]+'"/></svg>';
+const btn=(a,t,ic='',cl='btn',off=false)=>'<button data-do="'+a+'" class="'+cl+'" '+(off?'disabled':'')+'>'+(ic?ico(ic):'')+t+'</button>';
+const read=(k,f)=>{try{return JSON.parse(localStorage.getItem('rr.'+k))??f}catch{return f}};
+const save=(k,v)=>{try{localStorage.setItem('rr.'+k,JSON.stringify(v));return true}catch{return false}};
+const opts={quality:1,effects:true,shadows:true,bars:false,ranges:false,speed:1,scroll:65,edge:false,volume:55,music:50,muted:false,hints:true,zoom:100,...read('options',{})};
+let s=null,opened='',group={},room=null,lastSettings='Game',unlocked=read('progress',0),current=Math.min(4,unlocked);
+const ui={ids:[],me:0,prev:new Map(),opts,tab:'build',hover:0,plan:null,box:null,pointer:null,ping:null,armed:''};
+const setup={map:0,faction:0,count:2,difficulty:1,funds:5500,fog:true,name:read('name','Commander')};
+const field=$('field'),hud=$('hud'),menu=$('menu'),screenEl=$('screen'),hotkeys=new Set();
+let messageTimer,renderKey='',soundCtx,ready=false;
+const fmt=n=>Math.floor(n).toLocaleString('en-US'),time=t=>String(Math.floor(t/600)).padStart(2,'0')+':'+String(Math.floor(t/10)%60).padStart(2,'0');
+function toast(t,ms=2600){
+ clearTimeout(messageTimer);$('toast').hidden=false;$('toast').textContent=t;
+ messageTimer=setTimeout(()=>$('toast').hidden=true,ms)
+}
+const music=new Audio();let songs=[],index=0;
+function volume(){music.volume=opts.muted?0:opts.music/100;save('options',opts)}
+function playTrack(){
+ if(!songs.length)return;music.src=songs[index].url;music.play().catch(()=>toast('Click Play to start the soundtrack.'))
+}
+music.onended=()=>{index=(index+1)%songs.length;playTrack()};
+$('tracks').onchange=()=>{
+ const files=[...$('tracks').files];if(!files.length)return;
+ for(const f of songs)URL.revokeObjectURL(f.url);
+ songs=files.map(f=>({name:f.name,url:URL.createObjectURL(f)}));index=0;playTrack();settings('Audio')
+};
+function audio(){
+ if(!soundCtx)try{soundCtx=new AudioContext()}catch{return}
+ if(soundCtx.state==='suspended')soundCtx.resume()
+}
+function sound(kind){
+ if(!soundCtx||opts.muted||!opts.volume)return;
+ const c=soundCtx,t=c.currentTime,noise=['shot','blast'].includes(kind),d=kind==='blast'?.61:noise?.16:.13;
+ let o;
+ if(noise){
+ const b=c.createBuffer(1,Math.floor(c.sampleRate*d),c.sampleRate),a=b.getChannelData(0);
+ for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+ o=c.createBufferSource();o.buffer=b;
+ }else{
+ o=c.createOscillator();o.type='triangle';const f=kind==='ready'?450:kind==='select'?320:650;
+ o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(kind==='select'?420:kind==='ready'?890:240,t+d)
+ }
+ const gain=c.createGain();gain.gain.setValueAtTime(opts.volume/100*(noise?.47:.19),t);gain.gain.exponentialRampToValueAtTime(.0001,t+d);
+ if(noise){const l=c.createBiquadFilter();l.type='lowpass';l.frequency.value=kind==='blast'?570:1600;o.connect(l);l.connect(gain)}else o.connect(gain);
+ gain.connect(c.destination);o.start();o.stop(t+d);
+}
+function main(){
+ let list=[['campaign','Campaign','campaign'],['skirmish','Skirmish','skirmish'],['multi','Multiplayer','multiplayer'],['tree','Tech tree','tech'],['settings','Settings','settings']];
+ if(read('save',null))list.unshift(['load','Continue','resume']);
+ $('choices').innerHTML=list.map(([a,t,i],j)=>btn(a,t,i,j?'':'hot')).join('');
+ for(const b of $('choices').children)b.onpointerenter=b.onfocus=()=>{
+ for(const a of $('choices').children)a.classList.toggle('hot',b===a)
+ };
+ $('utilities').innerHTML=btn('manual','Field manual','book','')+'<button aria-label="Toggle sound" title="Toggle sound" data-do="mute">'+ico(opts.muted?'mute':'sound')+'</button><button aria-label="Fullscreen" title="Fullscreen" data-do="full">'+ico('full')+'</button>';
+}
+for(let i=0;i<42;i++){
+ const a=document.createElement('i');a.style.cssText='left:'+Math.random()*99+'%;animation-duration:'+(5+Math.random()*11)+'s;animation-delay:-'+Math.random()*13+'s';document.querySelector('.embers').append(a)
+}
+main();volume();
+View.load.then(()=>ready=true).catch(()=>toast('Failed to load map artwork. Check the assets folder.',8000));
+function dialog(id,title,content,footer='',cl=''){
+ opened=id;ui.box=null;hotkeys.clear();$('hint').hidden=true;screenEl.hidden=false;
+ screenEl.innerHTML='<section role="dialog" aria-modal="true" aria-label="'+title+'" class="panel '+cl+'"><div class="heading"><h1>'+title+'</h1><div class="space"></div>'+(id==='end'?'':'<button data-do="back" aria-label="Close">'+ico('close')+'</button>')+'</div><div class="main">'+content+'</div>'+(footer?'<div class="foot">'+footer+'</div>':'')+'</section>';
+}
+function close(){screenEl.hidden=true;screenEl.innerHTML='';opened='';$('hint').hidden=true;last=performance.now()}
+function back(){
+ if(opened==='end')return;
+ if(opened==='lobby'){depart();multiplayer();return}
+ if(s&&['settings','manual','confirm'].includes(opened)){pause();return}
+ close()
+}
+function scene(i){
+ return '<div class="scene" style="background-image:linear-gradient(0deg,#0b141ade,transparent 58%),url(assets/'+(i?'north':'mesa')+'.webp);background-size:100% '+(i?'200%':'100%')+';background-position:center '+(i===2?'bottom':'top')+'"><b>'+maps[i]+'</b></div>'
+}
+function campaign(){
+ const [name,map,desc,obj]=missions[current];
+ dialog('campaign','Campaign','<div class="split"><div class="column">'+missions.map(([n],i)=>btn('pick:'+i,'<small>0'+(i+1)+'</small>'+n+(i<unlocked?ico('check'):''),'','btn mission '+(i===current?'chosen':''),i>unlocked)).join('')+'</div><div class="brief">'+scene(map)+'<small>Operation 0'+(current+1)+' / 05</small><h2>'+name+'</h2><p>'+desc+'</p><div class="objective">'+obj+'</div></div></div>',btn('back','Back')+btn('deploy','Start mission','campaign','btn primary'))
+}
+function row(k,label,input){return '<div class="line"><label for="item-'+k+'">'+label+'</label><span>'+input+'</span></div>'}
+function select(k,label,values,keys=values.map((_,j)=>j),data=setup){
+ return row(k,label,'<select id="item-'+k+'" data-bind="'+k+'">'+values.map((t,i)=>'<option value="'+keys[i]+'" '+(keys[i]===data[k]?'selected':'')+'>'+t+'</option>').join('')+'</select>')
+}
+function check(k,t,data=opts){return row(k,t,'<input id="item-'+k+'" type="checkbox" data-bind="'+k+'" '+(data[k]?'checked':'')+'>')}
+function slider(k,t,min=0,max=100){return row(k,t,'<input type="range" min="'+min+'" max="'+max+'" id="item-'+k+'" data-bind="'+k+'" value="'+opts[k]+'"><output>'+opts[k]+'%</output>')}
+const chooseFaction=()=>select('faction','Faction',factions.map(a=>a[0]));
+function skirmish(){
+ dialog('skirmish','Skirmish','<div class="split"><div class="brief">'+scene(setup.map)+'<h3>'+factions[setup.faction][0]+'</h3><p>'+factions[setup.faction][1]+'</p></div><div>'+
+ select('map','Battlefield',maps)+chooseFaction()+select('count','CPU opponents',[1,2,3],[2,3,4])+select('difficulty','Difficulty',['Recruit','Veteran','Elite'])+select('funds','Starting credits',['3,000','5,500','10,000','25,000'],[3000,5500,10000,25000])+check('fog','Fog of war',setup)+'</div></div>',btn('back','Back')+btn('battle','Start battle','skirmish','btn primary'))
+}
+function settings(tab=lastSettings){
+ lastSettings=tab;
+ const audioUI=slider('volume','Sound effects')+slider('music','Music')+check('muted','Mute all audio')+'<div class="line">'+btn('upload','Add MP3 files','music')+(songs.length?btn('play',music.paused?'Play':'Pause')+btn('next','Next'):'')+'</div><p id="song"></p>';
+ const tabs=['Game','Graphics','Audio','Controls'];
+ const pages=[(room?'<p>Online matches run at normal speed.</p>':select('speed','Game speed',['Relaxed · 0.75×','Normal · 1×','Fast · 1.5×','Rapid · 2×'],[.75,1,1.5,2],opts))+check('hints','Command tooltips')+check('bars','Always show health bars')+check('ranges','Show selected attack range'),
+ select('quality','Render resolution',['Standard','High','Ultra'],[0,1,2],opts)+check('shadows','Unit shadows')+check('effects','Smoke, dust and explosions')+'<div class="line">'+btn('full','Toggle fullscreen','full')+'</div>',
+ audioUI,slider('scroll','Pan speed',20,100)+slider('zoom','Default zoom',65,155)+check('edge','Pan at screen edges')+'<p style="margin-top:16px">Pan with WASD, arrow keys or the middle mouse button. Use the wheel to zoom. See the field manual for all commands.</p>'];
+ dialog('settings','Settings','<div class="tabs">'+tabs.map(t=>btn('settings:'+t,t,'','tab '+(t===tab?'on':''))).join('')+'</div>'+pages[tabs.indexOf(tab)],btn('back','Done','check','btn primary'));
+ if($('song'))$('song').textContent=songs.length?songs[index].name+' · '+(index+1)+' / '+songs.length:'Choose one or more local tracks. Your playlist stays in this tab and is never uploaded.'
+}
+screenEl.oninput=e=>{
+ const a=e.target,k=a.dataset.bind;if(!k)return;
+ const value=a.type==='checkbox'?a.checked:Number(a.value);
+ if(opened==='settings'){
+ opts[k]=value;volume();if(a.type==='range')a.nextElementSibling.textContent=value+'%';
+ if(s&&k==='quality')View.resize(opts);if(s&&k==='zoom')View.cam.z=value/100;
+ if(k==='muted')main()
+ }else{setup[k]=value;if(opened==='skirmish'&&['map','faction'].includes(k))skirmish();if(opened==='multi'&&k==='map')document.querySelector('.scene').outerHTML=scene(value)}
+};
+function manual(){
+ const help=[
+ ['Establish your base','Keep your Command Center alive. Choose Build, select a structure and click clear ground in sight. An idle Constructor travels there. Select the Command Center to train another.'],
+ ['Gather supplies','Place a Supply Depot close to a gold cache. Its free hauler collects credits automatically. Select a hauler and right-click another cache to redirect it.'],
+ ['Give orders','Click a unit or drag a box around several. Shift adds to your selection. Right-click terrain to move or an enemy to attack. Press Q then click to attack-move. X stops the group. On touchscreens tap a destination.'],
+ ['Deploy forces','Select production buildings to train units. Right-click a destination to set a rally point. Keep power positive. Press T to research. A Research Lab unlocks higher tiers.'],
+ ['Control the camera','Pan with WASD, arrow keys or middle-drag. Scroll to zoom. Click the minimap to jump or right-click it to issue orders. Space centers on your HQ. Drag with two fingers on touchscreens.'],
+ ['Command shortcuts','B opens construction. F selects all combat units. Ctrl + 1–9 stores a group, 1–9 recalls it. Double-click selects the same type on screen. Esc cancels an order or opens the game menu.'],
+ ['Repairs and upgrades','Select a Constructor and right-click a damaged or unfinished structure. Guard Towers shut down if power runs low. Two eliminations earn a combat rank.'],
+ ['Field support','Use Support to reveal enemy positions. Two eliminations unlock repair drones. Five unlock an emergency supply grant. Each command recharges independently.'],
+ ['Power and production','Use the power total in the top bar to compare consumption and supply. The factory needs a Barracks. Build a factory before placing the Research Lab.'],
+ ['Winning a match','Rival HQ locations are marked on the minimap. Destroy every rival HQ or meet the mission goal. In multiplayer, share the room code with up to three other players on the same server.']
+ ];
+ dialog('manual','Field manual','<div class="manual">'+help.map(([h,p])=>'<div><h3>'+h+'</h3><p>'+p+'</p></div>').join('')+'</div>',btn('back','Close'))
+}
+function tree(){
+ const v=s?.ps[ui.me],research=v?.research;
+ const h=Object.entries(tech).map(([k,[name,cost,sec,prev,info]],i)=>{
+ const done=v?.tech[k],busy=research?.k===k,locked=prev&&(!v?.tech[prev]||!Rules.has(s,ui.me,'lab'));
+ const status=done?'Completed':busy?'Researching · '+Math.ceil(research.left/10)+'s':'$'+fmt(cost)+' · '+sec+'s';
+ return '<button class="tech '+(done?'done':locked?'lock':'')+'" data-do="research:'+k+'"><b>'+ico(done?'check':['cash','power','shield'][i%3])+name+'</b><em>'+info+'</em><small>'+status+'</small></button>'
+ }).join('');
+ const caption=v?'$'+fmt(v.cash)+' available. '+(research?'Research in progress.':Rules.has(s,ui.me,'lab')?'Follow each branch from top to bottom.':'Build a Research Lab for tiers II and III.'):'Follow each branch from top to bottom. Build a Research Lab to unlock tiers II and III.';
+ dialog('tree','Tech tree','<p>'+caption+'</p><div class="tree">'+h+'</div>',(research?btn('abort','Cancel research'):'')+btn('back',s?'Return to battle':'Back'))
+}
+function pause(){
+ dialog('pause',room?'Game menu':'Paused','<div class="column">'+(room?'<p>The online match continues while this menu is open.</p>':'')+btn('back','Resume','resume','btn primary')+(room?'':btn('save','Save game','save')+btn('load','Load game','resume','btn',!read('save',null))+btn('again','Restart','skirmish'))+btn('settings','Settings','settings')+btn('manual','Field manual','book')+btn('quit','Main menu','home')+'</div>','','narrow')
+}
+
+// Private room token stays in this tab. The short code is only for joining.
+async function request(data){
+ const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(6800)});
+ if(!r.headers.get('content-type')?.includes('json'))throw Error('Use the multiplayer server address to join.');
+ const a=await r.json();if(!r.ok){const err=Error(a.error);err.fatal=[403,404].includes(r.status);throw err}return a
+}
+function rememberSeat(value){
+ try{if(value)sessionStorage.setItem('rr.seat',JSON.stringify(value));else sessionStorage.removeItem('rr.seat')}catch{}
+}
+function seat(){
+ try{return JSON.parse(sessionStorage.getItem('rr.seat'))}catch{return null}
+}
+function multiplayer(){
+ const local=location.protocol==='file:';
+ dialog('multi','Multiplayer','<div class="split"><div class="brief">'+scene(setup.map)+'<h3>Free for all</h3><p>2–4 commanders. Share your five-character code with players on the same server.</p></div><div>'+
+ row('name','Call sign','<input id="item-name" maxlength="16" type="text" autocomplete="off">')+chooseFaction()+select('map','Host map',maps)+
+ '<div class="line">'+btn('host','Host room','multiplayer','btn primary',local)+(seat()?btn('rejoin','Rejoin '+seat().code,'resume'):'')+'</div><div class="line"><input type="text" id="joincode" maxlength="5" aria-label="Room code" placeholder="CODE" autocomplete="off">'+btn('join','Join','resume','btn',local)+'</div></div></div>'+(local?'<p class="gold">Start node server.mjs in the game folder, then open http://localhost:8080 to play online.</p>':''),btn('back','Back'));
+ $('item-name').value=setup.name;$('item-name').oninput=e=>setup.name=e.target.value;
+ $('joincode').onkeydown=e=>{if(e.key==='Enter'&&!local)connect('join')};
+}
+let connecting=false;
+async function connect(op){
+ if(connecting)return;
+ connecting=true;save('name',setup.name);
+ try{
+ const saved=seat();
+ const a=op==='rejoin'?{...saved,...await request({...saved,op:'sync'})}:await request({op,code:$('joincode').value.trim().toUpperCase(),name:setup.name,map:setup.map,f:setup.faction});
+ rememberSeat({code:a.code,token:a.token});
+ if(opened!=='multi'){request({...a,op:'leave'}).catch(()=>{});return}
+ room={...a,pending:[],after:0,horizon:0,log:[],next:0,fail:0};lobby();sync()
+ }catch(err){if(err.fatal){rememberSeat(null);multiplayer()}toast(err.message)}finally{connecting=false}
+}
+function lobby(){
+ const r=room;
+ const seats=Array.from({length:4},(_,i)=>'<div class="line"><b style="color:'+colors[i]+'">'+(r.players[i]?.name||'Open seat')+'</b><small>'+(r.players[i]?(i===0?'Host · ':'')+factions[r.players[i].f][0]:'Waiting')+'</small></div>').join('');
+ dialog('lobby',maps[r.map],'<p>Room code</p><div class="row"><span class="code">'+r.code+'</span>'+btn('copy','Copy','copy')+'</div>'+seats,btn('back','Leave')+(r.p===0?btn('launch','Start','resume','btn primary',r.players.length<2):'<small>Waiting for host</small>'),'narrow')
+}
+async function sync(){
+ const r=room;if(!r||r.syncing)return;r.syncing=true;clearTimeout(r.timer);
+ try{
+ const pending=r.pending.slice(0,8),a=await request({op:'sync',code:r.code,token:r.token,after:r.after,pending});
+ if(r!==room)return;
+ r.pending.splice(0,pending.length);r.fail=0;
+ const changed=JSON.stringify(a.players)!==JSON.stringify(r.players);r.p=a.p;r.players=a.players;
+ if(a.start){
+ if(!s){if(!ready)return;begin({mode:'online',players:r.players,count:r.players.length,map:r.map},null,r.p)}
+ r.horizon=a.horizon;
+ for(const ev of a.events){r.log.push(ev);r.after=ev[0]}
+ }else if(changed)lobby()
+ }catch(err){
+ if(r!==room)return;
+ if(err.fatal){rememberSeat(null);toast(err.message);room=null;home();return}
+ if(++r.fail===2)toast('Connection interrupted. Retrying…')
+ }finally{
+ r.syncing=false;if(r===room&&!ended)r.timer=setTimeout(sync,r.fail?1250:r.pending.length?10:s?185:900)
+ }
+}
+function depart(){
+ if(!room)return;rememberSeat(null);const r=room;room=null;clearTimeout(r.timer);
+ request({op:'leave',code:r.code,token:r.token}).catch(()=>{})
+}
+function issue(c){
+ if(room){
+ room.pending.push({c,nonce:Date.now().toString(36)+'-'+(room.next++)});sync();return ''
+ }
+ const why=Rules.action(s,ui.me,c);if(why)toast(why);
+ return why
+}
+function begin(config,stored=null,p=0){
+ if(!ready){toast('Loading terrain…');View.load.then(()=>begin(config,stored,p));return}
+ s=stored||Rules.init(config);s.config=config;
+ Object.assign(ui,{me:p,prev:new Map(),ids:[],plan:null,armed:'',hover:0,tab:'build',box:null,ping:null,pointer:null});
+ group={};ended=false;renderKey='';acc=0;last=performance.now();close();menu.hidden=true;hud.hidden=false;field.style.cursor='default';
+ View.resize(opts);View.focus(s.ps[p]);View.cam.z=clamp(Math.min(innerWidth/985,innerHeight/620),.67,1.35)*opts.zoom/100;
+ $('quick').innerHTML=btn('tree','<span>Tech tree</span>','tech','')+btn('manual','<span>Manual</span>','book','')+btn('pause','<span>Menu</span>','menu','');
+ for(const [i,t] of ['Tech tree','Field manual','Game menu'].entries())$('quick').children[i].ariaLabel=t;
+ document.querySelector('.crest').innerHTML=ico('logo');
+ updateHUD();sound('ready')
+}
+function home(){
+ depart();s=null;ended=false;menu.hidden=false;hud.hidden=true;close();main();hotkeys.clear()
+}
+function conclude(){
+ ended=true;const v=s.ps[ui.me],win=s.winner===ui.me;
+ if(win&&s.mission>=0){unlocked=Math.max(unlocked,s.mission+1);save('progress',unlocked)}
+ const rows=[['Battle time',time(s.t)],['Enemies destroyed',v.kills],['Units & buildings lost',v.lost],['Supplies delivered','$'+fmt(v.collected)]];
+ dialog('end',win?'Victory':'Defeat','<p>'+(s.mission>=0?missions[s.mission][0]:maps[s.map])+'</p>'+rows.map(([t,a])=>'<div class="line">'+t+'<b>'+a+'</b></div>').join(''),
+ btn('home','Main menu')+(!room?(win&&s.mission>=0&&s.mission<4?btn('advance','Next mission','campaign','btn primary'):btn('again','Replay','resume','btn primary')):''),'narrow')
+}
+function deploy(){
+ const [,map,,,difficulty,enemies]=missions[current];begin({mode:'campaign',mission:current,difficulty,map,count:enemies+1,funds:current===4?11000:6500})
+}
+function selectUnits(ids){
+ ui.ids=ids;ui.armed=ui.plan=null;
+ const a=living(s,ids[0]);
+ ui.tab=a?(B[a.k]?'produce':a.k==='rig'?'build':'units'):'build';
+ if(a)sound('select');updateHUD()
+}
+const chosen=()=>ui.ids.map(id=>living(s,id)).filter(Boolean);
+const keyButton=(a,name,icon,info)=>'<button data-do="'+a+'" class="key" data-tip="'+info+'">'+ico(icon)+name+'</button>';
+function slot(k,locked){
+ return '<button data-do="slot:'+k+'" class="key '+(locked?'unavailable ':'')+(ui.plan===k?'chosen':'')+'" data-tip="'+k+'"><canvas data-pic="'+k+'"></canvas>'+({plant:'Power',factory:'Factory',depot:'Depot',lab:'Lab',sentry:'Tower',pad:'Airfield',rig:'Builder'}[k]||types[k].name)+'<small>$'+fmt(types[k].cost)+'</small></button>'
+}
+function updateHUD(){
+ if(!s)return;
+ const p=ui.me,v=s.ps[p],all=own(s,p),units=all.filter(e=>U[e.k]),sel=chosen(),a=sel[0],t=types[a?.k],b=B[a?.k];
+ if(sel.length!==ui.ids.length){ui.ids=sel.map(e=>e.id);if(!a)ui.tab='build'}
+ const stat=(ic,t,cl='')=>'<span class="stat '+cl+'">'+ico(ic)+t+'</span>';
+ $('stock').innerHTML=stat('cash','$'+fmt(v.cash),'gold')+stat('power',v.used+' / '+v.produced,v.low?'danger':'')+stat('multiplayer',units.length+' / '+Rules.cap)+stat('time',time(s.t));
+ $('under').textContent=v.low?'Low power · Build a Power Station':room?.fail?'Connection interrupted…':'';
+ let objective=s.mission>=0?missions[s.mission][3]:'Destroy all rival command centers.';
+ if(s.mission===1)objective='Hold the line · '+time(Math.max(0,2400-s.t))+' remaining';
+ if(s.mission===2)objective='Supply deliveries · $'+fmt(v.collected)+' / $12,000';
+ if(s.mission===3)objective='Control the relay · '+Math.floor(s.hold/10)+' / 75 s';
+ $('mission').innerHTML='<small>'+(s.mission>=0?'Op 0'+(s.mission+1):room?'Room '+room.code:maps[s.map])+'</small>'+objective;
+ $('mode').textContent=ui.plan?'Place '+B[ui.plan].name+' · Right-click to cancel':ui.armed?(support[ui.armed]?.[0]||'Choose a destination')+' · Esc cancels':v.research?tech[v.research.k][0]+' · '+Math.ceil(v.research.left/10)+'s':'';
+ const meter=f=>'<span class="meter"><i style="width:'+clamp(f*100,0,100)+'%"></i></span>';
+ $('detail').innerHTML=a?'<small>'+factions[v.f][0]+'</small><h3>'+(sel.length>1?sel.length+' units selected':t.name)+'</h3>'+meter(a.hp/a.max)+'<p>'+(a.build?'Building · '+Math.ceil(a.build/10)+'s':a.queue.length?U[a.queue[0].k].name+' · '+Math.ceil(a.queue[0].left/10)+'s · Queue '+a.queue.length:sel.length>1?'Right-click to move or engage.':t.info)+'</p>':'<small>'+factions[v.f][0]+'</small><h3>Base operations</h3><p>Place a structure or select a production building to train units.</p>';
+ const prod=b?Object.values(U).filter(t=>t.home===a.k):[];
+ const sig=JSON.stringify([ui.tab,ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
+ if(sig===renderKey)return;renderKey=sig;
+ let content='';
+ if(ui.tab==='support'){
+ for(const [k,[name,cool,need,icon,info]] of Object.entries(support)){
+ const wait=Math.ceil(((v.cool[k]||0)-s.t)/10);
+ const detail=v.kills<need?v.kills+' / '+need+' kills':wait>0?wait+'s':'Ready';
+ content+='<button class="key support" data-do="ability:'+k+'" data-tip="'+info+' Recharges in '+cool/10+' seconds.">'+ico(icon)+name+'<small>'+detail+'</small></button>';
+ }
+ }else if(ui.tab==='build'){
+ for(const k of Object.keys(B).slice(1))content+=slot(k,!!Rules.allowed(s,p,k))
+ }else if(ui.tab==='produce'&&b){
+ if(!a.build){
+ for(const u of prod)content+=slot(u.k,v.cash<u.cost||u.tech&&!v.tech[u.tech]);
+ if(prod.length)content+=keyButton('rally','Rally','campaign','Set a rally point for new units.');
+ if(a.queue.length)content+=keyButton('cancel','Cancel ×'+a.queue.length,'close','Refund the last queued unit.');
+ }
+ content+=keyButton('fix','Repair','wrench','Send an idle constructor to repair or complete this structure.');
+ if(a.k!=='hq')content+=keyButton('sell','Sell','cash','Sell this structure and recover part of its cost.');
+ if(a.k==='lab')content+=keyButton('tree','Research','tech','Open the tech tree.');
+ }else{
+ content=keyButton('move','Move','campaign','Move to a point without stopping to engage.')+keyButton('attack','Attack','target','Attack-move · Q')+keyButton('stop','Stop','stop','Stop selected units · X')+keyButton('army','Army','multiplayer','Select all combat units · F')+keyButton('builder','Builder','wrench','Select and center an idle constructor.')+keyButton('center','HQ','home','Center on your Command Center · Space');
+ }
+ const tab=(k,n)=>btn('tab:'+k,n,'',ui.tab===k?'on':'');
+ $('orders').innerHTML='<div class="strip">'+tab('build','Build [B]')+(b?tab('produce',b.name):'')+tab('units','Orders')+tab('support','Support')+btn('tree','Tech [T]','','')+'</div><div class="keys">'+content+'</div>';
+ for(const c of $('orders').querySelectorAll('canvas'))View.icon(c,c.dataset.pic,p)
+}
+function orderAt(pos,target,attack=false){
+ if(support[ui.armed]){if(!issue({cmd:"support",k:ui.armed,...pos}))cancelOrder();return}
+ const a=chosen()[0];if(!a)return;
+ if(B[a.k])issue({cmd:'rally',id:a.id,...pos});
+ else{
+ const ore=s.ore.findIndex(n=>dist(n,pos)<62);
+ issue({cmd:'move',ids:ui.ids,...pos,attack,target:target?.id,ore})
+ }
+ ui.ping={...pos,t:performance.now()/1000,red:attack||target?.p!==undefined&&target.p!==ui.me};ui.armed=null;sound('order')
+}
+function cancelOrder(){ui.plan=ui.armed=null;ui.box=null;updateHUD()}
+function doAction(a){
+ const [cmd,k]=a.split(':'),e=s&&chosen()[0];
+ switch(cmd){
+ case 'back':back();break;
+ case 'campaign':campaign();break;
+ case 'pick':current=Number(k);campaign();break;
+ case 'deploy':deploy();break;
+ case 'advance':current=s.mission+1;deploy();break;
+ case 'skirmish':skirmish();break;
+ case 'battle':begin({...setup,mode:'skirmish'});break;
+ case 'manual':manual();break;
+ case 'settings':settings(k);break;
+ case 'upload':$('tracks').click();break;
+ case 'play':if(music.paused)music.play();else music.pause();settings('Audio');break;
+ case 'next':music.onended();settings('Audio');break;
+ case 'mute':opts.muted=!opts.muted;volume();main();break;
+ case 'full':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('Fullscreen is unavailable in this window.'));break;
+ case 'multi':multiplayer();break;
+ case 'host':case 'join':case 'rejoin':connect(cmd);break;
+ case 'copy':navigator.clipboard?.writeText(room.code).then(()=>toast('Room code copied')).catch(()=>toast(room.code));break;
+ case 'launch':request({op:'launch',token:room.token,code:room.code}).then(sync).catch(err=>toast(err.message));break;
+ case 'pause':pause();break;
+ case 'home':home();break;
+ case 'quit':dialog('confirm','Leave battle?',room?'<p>Your forces will surrender.</p>':'<p>Unsaved progress in this battle will be lost.</p>',btn('back','Stay')+btn('home','Leave','','btn primary'),'narrow');break;
+ case 'save':toast(save('save',s)?'Battle saved in this browser.':'Save failed. Browser storage unavailable.');break;
+ case 'load':{const b=read('save',null);if(b)begin(b.config,b);break}
+ case 'again':begin(s.config);break;
+ case 'tree':tree();break;
+ case 'research':if(!s){toast('Research becomes available in battle.');break}if(!issue({cmd:'research',k}))close();break;
+ case 'abort':issue({cmd:'abort'});close();break;
+ case 'tab':ui.tab=k;cancelOrder();break;
+ case 'ability':{
+ const v=s.ps[ui.me];
+ if(v.kills<support[k][2]||v.cool[k]>s.t||k==='reserve')issue({cmd:'support',k});
+ else{ui.armed=k;ui.plan=null}
+ break}
+ case 'slot':
+ if(B[k]){const why=Rules.allowed(s,ui.me,k);if(why){toast(why);break}ui.plan=k;ui.armed=null}
+ else if(e)issue({cmd:'train',id:e.id,k});break;
+ case 'sell':case 'cancel':if(e)issue({cmd,id:e.id});break;
+ case 'move':case 'attack':case 'rally':
+ if(!e||B[e.k]&&cmd!=='rally')return toast('Select mobile units first.');
+ ui.armed=cmd;ui.plan=null;break;
+ case 'stop':issue({cmd,ids:ui.ids});cancelOrder();break;
+ case 'army':selectUnits(own(s,ui.me).filter(a=>U[a.k]?.dmg).map(a=>a.id));break;
+ case 'center':View.focus(s.ps[ui.me]);break;
+ case 'fix':case 'builder':{
+ const rig=own(s,ui.me).find(a=>a.k==='rig'&&!a.task);
+ if(!rig){toast('No idle constructor. Train one at your Command Center.');break}
+ if(cmd==='builder'){selectUnits([rig.id]);View.focus(rig)}
+ else if(e)issue({cmd:'move',ids:[rig.id],target:e.id,x:e.x,y:e.y});break}
+ }
+ if(s)updateHUD()
+}
+document.addEventListener('click',ev=>{
+ const btn=ev.target.closest('button[data-do]');if(!btn)return;audio();sound('ui');$('hint').hidden=true;doAction(btn.dataset.do)
+});
+document.addEventListener('pointerover',ev=>{
+ const b=ev.target.closest('[data-tip]'),a=$('hint');a.hidden=true;
+ if(!b||!opts.hints||ev.pointerType==='touch'||!s)return;
+ const k=b.dataset.tip,t=types[k];
+ a.innerHTML=t?'<h3>'+t.name+'</h3><p>'+t.info+'</p><small>$'+fmt(t.cost)+' · '+t.time/10+' s'+(t.power?' · '+(t.power>0?'+':'')+t.power+' power':'')+'</small><p class="gold">'+(B[k]?Rules.allowed(s,ui.me,k):t.tech&&!s.ps[ui.me].tech[t.tech]?'Requires '+tech[t.tech][0]:'')+'</p>':k;
+ a.hidden=false;const r=b.getBoundingClientRect();a.style.left=clamp(r.left,4,innerWidth-a.offsetWidth-5)+'px';a.style.top=r.top-a.offsetHeight-12+'px'
+});
+
+function hit(x,y){
+ let pick,best=Infinity;
+ for(const a of s.es){
+ if(!seen(s,ui.me,a))continue;
+ const pt=View.screen(a),r=types[a.k].r;
+ const score=Math.hypot((pt.x-x)/View.cam.z,(pt.y-y)/View.cam.z-(B[a.k]?r*.39:a.k==='wing'?61:11))/(B[a.k]?r*1.08:Math.max(21,r*1.32));
+ if(score<1.1&&score<best){best=score;pick=a}
+ }
+ return pick
+}
+const fingers=new Map();let drag=null,multiTouch=false;
+field.oncontextmenu=e=>e.preventDefault();
+field.onpointerdown=e=>{
+ if(!s||opened)return;audio();
+ field.setPointerCapture(e.pointerId);
+ fingers.set(e.pointerId,[e.x,e.y]);
+ if(fingers.size>1){multiTouch=true;ui.box=drag=null;return}
+ drag={x:e.x,y:e.y,lastX:e.x,lastY:e.y,button:e.button,touch:e.pointerType==='touch'};
+ ui.pointer={x:e.x,y:e.y}
+};
+field.onpointermove=e=>{
+ if(!s||opened)return;
+ ui.pointer={x:e.x,y:e.y};
+ if(multiTouch){
+ const old=fingers.get(e.pointerId),other=[...fingers.entries()].find(([id])=>id!==e.pointerId)?.[1];
+ if(old&&other){
+ const r0=Math.hypot(old[0]-other[0],old[1]-other[1]),r1=Math.hypot(e.x-other[0],e.y-other[1]);
+ View.pan((old[0]-e.x)/2,(old[1]-e.y)/2);View.cam.z=clamp(View.cam.z*r1/Math.max(1,r0),.44,2.1)
+ }
+ fingers.set(e.pointerId,[e.x,e.y]);return
+ }
+ if(drag){
+ if(drag.button===1||drag.button===2&&Math.hypot(drag.x-e.x,drag.y-e.y)>6){
+ drag.pan=true;View.pan(drag.lastX-e.x,drag.lastY-e.y);drag.lastX=e.x;drag.lastY=e.y;return
+ }
+ if(!drag.button&&Math.hypot(drag.x-e.x,drag.y-e.y)>7&&!ui.plan)ui.box={x:drag.x,y:drag.y,x2:e.x,y2:e.y}
+ }
+ ui.hover=hit(e.x,e.y)?.id;
+ field.style.cursor=ui.plan||ui.armed?'crosshair':ui.hover?'pointer':'default'
+};
+field.onpointerup=e=>{
+ fingers.delete(e.pointerId);
+ if(multiTouch){if(!fingers.size)multiTouch=false;return}
+ const d=drag;drag=null;if(!s||opened||!d||d.pan||d.button===1)return;
+ const pos=View.world(e.x,e.y),target=hit(e.x,e.y);
+ if(d.button===2){
+ if(ui.plan||ui.armed)cancelOrder();else orderAt(pos,target);
+ return
+ }
+ if(ui.plan){if(!issue({cmd:'build',k:ui.plan,...pos}))cancelOrder();return}
+ if(ui.box){
+ const {x,y,x2,y2}=ui.box;ui.box=null;
+ const ids=own(s,ui.me).filter(a=>{const b=View.screen(a);return U[a.k]&&b.x>=Math.min(x,x2)&&b.x<=Math.max(x,x2)&&b.y>=Math.min(y,y2)&&b.y<=Math.max(y,y2)}).map(a=>a.id);
+ selectUnits([...new Set([...(e.shiftKey?ui.ids:[]),...ids])]);return
+ }
+ if(ui.armed||d.touch&&ui.ids.length&&target?.p!==ui.me){orderAt(pos,target,ui.armed==='attack');return}
+ if(target?.p===ui.me){
+ if(e.shiftKey&&U[target.k])selectUnits(ui.ids.includes(target.id)?ui.ids.filter(x=>x!==target.id):[...chosen().filter(x=>U[x.k]).map(x=>x.id),target.id]);
+ else selectUnits([target.id])
+ }else selectUnits([])
+};
+field.ondblclick=e=>{
+ if(!s||opened)return;const a=hit(e.x,e.y);if(a&&a.p===ui.me&&U[a.k])selectUnits(own(s,ui.me).filter(t=>{const b=View.screen(t);return a.k===t.k&&b.x>0&&b.y>0&&b.x<innerWidth&&b.y<innerHeight}).map(t=>t.id))
+};
+field.onpointercancel=()=>{drag=ui.box=null;fingers.clear();multiTouch=false};
+field.onpointerleave=()=>{ui.pointer=null;ui.hover=null};
+field.addEventListener('wheel',e=>{
+ if(!s||opened)return;e.preventDefault();
+ const pt=View.world(e.x,e.y);View.cam.z=clamp(View.cam.z*Math.exp(-e.deltaY*.00136),.44,2.1);
+ const q=View.screen(pt);View.pan(q.x-e.x,q.y-e.y)
+},{passive:false});
+$('mini').oncontextmenu=e=>e.preventDefault();
+$('mini').onpointerdown=e=>{
+ const pos=View.miniPoint(e.x,e.y);
+ if(e.button===2||ui.armed)orderAt(pos,null,ui.armed==='attack');
+ else{View.focus(pos);$('mini').setPointerCapture(e.pointerId)}
+};
+$('mini').onpointermove=e=>{if($('mini').hasPointerCapture(e.pointerId))View.focus(View.miniPoint(e.x,e.y))};
+window.addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();
+ if(k==='escape'){
+ if(opened)back();else if(s){if(ui.plan||ui.armed)cancelOrder();else pause()}
+ return
+ }
+ if(opened||!s)return;
+ if(k===' '||k.startsWith('arrow'))e.preventDefault();
+ hotkeys.add(k);if(e.repeat)return;
+ if(/^[1-9]$/.test(k)){
+ if(e.ctrlKey){e.preventDefault();group[k]=[...ui.ids];toast('Group '+k+' saved',900)}
+ else if(group[k])selectUnits(group[k].filter(id=>living(s,id)));
+ return
+ }
+ const a={' ':'center',t:'tree',q:'attack',b:'tab:build',f:'army',x:'stop'}[k];if(a)doAction(a)
+});
+window.onkeyup=e=>hotkeys.delete(e.key.toLowerCase());
+window.onblur=()=>{hotkeys.clear();ui.pointer=null;field.onpointercancel()};
+window.onresize=()=>View.resize(opts);
+let last=performance.now(),acc=0,ended=false,lastHUD=0;
+function advance(){
+ ui.prev.clear();for(const e of s.es)if(U[e.k])ui.prev.set(e.id,{x:e.x,y:e.y});
+ if(room)while(room.log.length&&room.log[0][1]<=s.t+1){
+ const [,frame,p,c]=room.log.shift();const why=Rules.action(s,p,c);if(why&&p===ui.me&&room.horizon-frame<30)toast(why)
+ }
+ Rules.step(s);let played=false;
+ for(const f of s.fx)if(f.t===s.t){
+ if(f.p===ui.me&&['done','research','ready'].includes(f.kind)){sound('ready');if(f.kind==='research')toast('Research complete')}
+ if(!played&&['shot','blast'].includes(f.kind)&&seen(s,ui.me,f)){sound(f.kind);played=true}
+ }
+}
+function frame(now){
+ requestAnimationFrame(frame);
+ const dt=Math.max(0,Math.min(280,now-last));last=now;if(!s||ended||opened&&!room)return;
+ if(!opened){
+ const step=opts.scroll*.013*dt;
+ const k=(a,b)=>Number(hotkeys.has(a)||hotkeys.has(b));
+ let x=k('d','arrowright')-k('a','arrowleft'),y=k('s','arrowdown')-k('w','arrowup');
+ if(opts.edge&&ui.pointer&&!drag){x+=Number(ui.pointer.x>innerWidth-12)-Number(ui.pointer.x<12);y+=Number(ui.pointer.y>innerHeight-12)-Number(ui.pointer.y<12)}
+ if(x||y)View.pan(x*step,y*step)
+ }
+ acc+=dt*(room?1:opts.speed);
+ if(room){
+ let n=0;while(s.t<room.horizon&&(acc>=100||room.horizon-s.t>3)&&n++<100&&s.winner===null){advance();acc=Math.max(0,acc-100)}
+ acc=Math.min(200,acc)
+ }else while(acc>=100&&s.winner===null){advance();acc-=100}
+ if(now-lastHUD>150){updateHUD();lastHUD=now}
+ View.draw(s,ui,clamp(acc/100,0,1),now/1000);
+ if(s.winner!==null||s.ps[ui.me].out)conclude()
+}
+requestAnimationFrame(frame);
