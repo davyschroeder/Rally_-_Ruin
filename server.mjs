@@ -13,7 +13,7 @@ export function database(){
  return {bind(...values){args=values;return this},first(){return stmt.get(...args)},run(){return {meta:stmt.run(...args)}},all(){return {results:stmt.all(...args)}}};
  }};
 }
-const files=new Set(['index.html','simulation.js','render.js','client.js','style.css',...fs.readdirSync('assets').map(n=>'assets/'+n)]);
+const files=new Set(['index.html','simulation.js','render.js','client.js','audio.js','explosions.js','style.css',...fs.readdirSync('assets').map(n=>'assets/'+n)]);
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const env={DB:database()};
  const arg=(key,fallback)=>process.argv.includes(key)?process.argv[process.argv.indexOf(key)+1]:fallback;

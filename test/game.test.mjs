@@ -25,6 +25,7 @@ test('collect, construct across the base, train, rally, save, resume',()=>{
 test('research costs, queue refunds, unlocks and low power',()=>{
  const s=init({players:two,funds:25000,mission:4});
  const fac=own(s,0).find(e=>e.k==='factory'),v=s.ps[0];
+ v.tp=Object.values(tech).reduce((sum,t)=>sum+t[1],0);
  assert.match(action(s,0,{cmd:'train',id:fac.id,k:'siege'}),/Requires/);
  assert.equal(action(s,0,{cmd:'research',k:'over'}),'Previous technology required');
  for(const k of Object.keys(tech)){
@@ -116,4 +117,65 @@ test('all map and AI configurations sustain valid state',()=>{
  assert(s.es.every(a=>a.x>0&&a.y>0&&a.x<Rules.size&&a.y<Rules.size&&a.hp>0));
  assert(s.ps.every(v=>Number.isFinite(v.cash)&&v.cash>=0))
  }
+});
+test('research spends and refunds only TP, including with zero credits',()=>{
+ const s=init({players:two,funds:0}),v=s.ps[0];
+ assert.equal(v.tp,1);
+ assert.equal(action(s,0,{cmd:'research',k:'cargo'}),'');
+ assert.equal(v.tp,0);assert.equal(v.cash,0);
+ assert.equal(action(s,0,{cmd:'abort'}),'');
+ assert.equal(v.tp,1);assert.equal(v.cash,0);
+ action(s,0,{cmd:'research',k:'cargo'});play(s,90);
+ assert(v.tech.cargo);v.cash=90000;
+ assert.equal(action(s,0,{cmd:'research',k:'plates'}),'Requires 1 TP');
+ assert.equal(v.cash,90000);assert.equal(v.tp,0);
+ play(s,509);assert.equal(v.tp,0);step(s);assert.equal(v.tp,1)
+});
+test('a powered lab doubles passive income and preserves progress across outages',()=>{
+ const s=init({players:two,mission:4}),v=s.ps[0];
+ play(s,299);assert.equal(v.tp,1);step(s);assert.equal(v.tp,2);
+ play(s,40);assert.equal(v.tpTicks,80);
+ for(const a of own(s,0))if(a.k==='plant')action(s,0,{cmd:'sell',id:a.id});
+ play(s,519);assert(v.low);assert.equal(v.tpTicks,599);step(s);assert.equal(v.tp,3)
+});
+test('legacy saves migrate once and retain completed and active research',()=>{
+ const s=init({players:two}),v=s.ps[0];
+ delete v.tp;delete v.tpTicks;s.t=1830;v.cash=76;v.tech.cargo=true;v.research={k:'plates',left:5};
+ Rules.restore(s);assert.equal(v.tp,2);assert.equal(v.cash,776);assert.equal(v.tpTicks,30);
+ Rules.restore(s);assert.equal(v.cash,776);play(s,5);assert(v.tech.plates)
+});
+test('tank shots, promotions, impact rank and elimination awards',()=>{
+ const s=init({players:two}),v=s.ps[0];
+ const tank=own(s,0).find(a=>a.k==='tank');
+ const targets=own(s,1).filter(a=>Rules.U[a.k]);
+ s.es=s.es.filter(a=>a.k==='hq'||a===tank||a.p===1);
+ for(let i=0;i<7;i++){
+  const target=targets[i];Object.assign(target,{x:tank.x+120,y:tank.y,hp:1});
+  tank.cd=0;step(s);
+  const event=k=>s.fx.find(f=>f.t===s.t&&f.kind===k);
+  assert.equal(event('shot').rank,Math.floor(i/2));
+  assert.equal(event('blast').rank,Math.floor(i/2));
+  assert.equal(event('shot').lethal,true);
+  assert.equal(tank.level,Math.floor((i+1)/2));
+  assert.equal(v.tp,1+Math.floor((i+1)/3));
+  assert.equal(!!event('promote'),i%2===1)
+ }
+ tank.hp=0;step(s);
+ assert(s.fx.some(f=>f.source===tank.id&&f.kind==='blast'&&f.rank===3))
+});
+test('impact radius, duration and debris increase independently of the audio mixer',async()=>{
+ await import('../explosions.js');
+ const profiles=globalThis.Explosions.profiles;
+ assert.equal(profiles.length,4);
+ for(let i=1;i<profiles.length;i++)for(const key of ['radius','life','sparks','fragments','puffs']){
+  assert(profiles[i][key]>profiles[i-1][key])
+ }
+ const {readFileSync}=await import('node:fs');
+ assert.doesNotMatch(readFileSync('audio.js','utf8'),/\.(rank|level)\b/);
+ await import('../assets/soundbank.js');
+ let previous=0;
+ for(const [offset,len] of Object.values(globalThis.RRBank.spans)){
+  assert(offset>previous&&len>0);previous=offset+len
+ }
+ assert.equal(Object.keys(globalThis.RRBank.spans).length,22)
 });

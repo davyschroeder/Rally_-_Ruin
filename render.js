@@ -245,6 +245,10 @@ function paint(e,a,s,ui,now){
  for(let j=0;j<(inf?3:1);j++){
  const x=inf?[0,-9,10][j]:0,y=inf?[-7,4,6][j]:0;
  const w=inf?100:e.k==='tank'||e.k==='siege'?121:104;
+ if(e.k==='tank'&&ui.opts.effects&&s.t-e.fire<3){
+  const kick=4*(1-(s.t-e.fire)/3);
+  g.translate(-Math.cos(dir)*kick,-Math.sin(dir)*kick*tilt)
+ }
  g.drawImage(model(e.k,e.p,dir,phase),x-w/2,y-w/2+phase,w,w)
  }
  if(air)for(let f of [-1,1]){let dx=-Math.sin(dir)*f*24,dy=Math.cos(dir)*f*24*tilt-16;oval(g,dx,dy,23,13,'#c7ebff24','#20263099');const a=now*39;poly(g,[[dx+Math.cos(a)*22,dy+Math.sin(a)*13],[dx-Math.cos(a)*22,dy-Math.sin(a)*13]],null,'#10151a77',2)}
@@ -265,33 +269,38 @@ function paint(e,a,s,ui,now){
  }
  g.restore()
 }
-function burst(f,s,now){
- const t=(s.t-f.t+now)/10,pt=screen(f),b=screen({x:f.toX,y:f.toY}),z=cam.z;
- if(f.kind==='shot'&&t<.26){
- const x=pt.x,y=pt.y-(f.k==='wing'?61:21)*z;
- const dx=b.x,dy=b.y-11*z;
- poly(g,[[x,y],[dx,dy]],null,'rgba(255,176,50,'+(1-t*3)+')',f.k==='siege'?3:1.6);
- const glow=(a,b,r)=>{
- const grad=g.createRadialGradient(a,b,0,a,b,r);
- grad.addColorStop(0,'#fff8dd');grad.addColorStop(.19,'#fff1c7');grad.addColorStop(.48,'#ff9728ae');grad.addColorStop(1,'#ff581800');
- oval(g,a,b,r,r,grad)
- };
- const ratio=Math.min(1,32*z/Math.max(1,Math.hypot(dx-x,dy-y)));
- glow(x+(dx-x)*ratio,y+(dy-y)*ratio,13*z);
- glow(dx,dy,16*z);
- for(let j=0;j<5;j++){
- const a=j*2.39,l=t*94*z;
- poly(g,[[dx+Math.cos(a)*l,dy+Math.sin(a)*l],[dx+Math.cos(a)*l*1.6,dy+Math.sin(a)*l*1.6]],null,'#ffc347',1.4)
- }
+function burst(f,s,blend,detailed){
+ const t=(s.t-f.t+blend)/10,pt=screen(f),b=screen({x:f.toX,y:f.toY}),z=cam.z;
+ const rank=f.rank||0,seed=(f.source||0)*13+f.t;
+ if(f.kind==='shot'){
+  const heavy=f.k==='tank'||f.k==='siege';
+  const startY=pt.y-(f.k==='wing'?61:21)*z,endY=b.y-11*z;
+  const ratio=Math.min(1,(heavy?39:11)*z/Math.max(1,Math.hypot(b.x-pt.x,endY-startY)));
+  const x=pt.x+(b.x-pt.x)*ratio,y=startY+(endY-startY)*ratio;
+  if(t<.167){
+   const q=clamp(t/.095,0,1);
+   const px=x+(b.x-x)*q,py=y+(endY-y)*q;
+   g.save();g.globalCompositeOperation='lighter';g.globalAlpha=clamp(1-t/.167,0,1);
+   poly(g,[[x,y],[px,py]],null,'#ffb54d',heavy?2.3:1.1);
+   const flash=(heavy?15:7)*z;
+   const flare=g.createRadialGradient(x,y,0,x,y,flash);
+   flare.addColorStop(0,'#fff9b7');flare.addColorStop(.33,'#ff951caa');flare.addColorStop(1,'#ff570000');
+   oval(g,x,y,flash,flash,flare);oval(g,px,py,2.4*z,2.4*z,'#ffedab');g.restore()
+  }
+  if(t<.08)return;
+  // A killing hit is represented by one destruction event instead of two fireballs.
+  if(f.lethal&&detailed)return;
+  if(detailed&&heavy){
+   Explosions.paint(g,b.x,endY,t-.08,f.k==='tank'?rank:1,z,seed);
+  }else if(t<.24){
+   g.save();g.globalAlpha=clamp(1-(t-.08)*6.25,0,1);
+   oval(g,b.x,endY,5*z,4*z,'#fff3bc');g.restore()
+  }
  }else if(f.kind==='blast'){
- const r=(B[f.k]?85:29)*z;
- g.save();g.translate(pt.x,pt.y);
- for(let i=0;i<13;i++){
- const a=i*2.39,x=Math.cos(a)*t*r*.75,y=(Math.sin(a)*.5-.61)*t*r;
- g.globalAlpha=clamp(1-t/1.94,0,1)*.86;
- oval(g,x,y,r*(.24+t*.09),r*(.2+t*.14),t<rand(i)*.67?i%3?'#ff8218':'#fff4bf':'#3e3836');
- }
- g.restore()
+  const scale=B[f.k]?2.1:U[f.k]?.home==='barracks' ? .72 : 1.23;
+  Explosions.paint(g,pt.x,pt.y-7*z,t-.05,rank,scale*z,seed)
+ }else if(f.kind==='promote'&&t<1.24){
+  label(pt.x,pt.y-(64+t*16)*z,Explosions.ranks[rank].toUpperCase(),'#ffde82')
  }else if(f.kind==='heal'&&t<1.4)label(pt.x,pt.y-40-t*42,'+ REPAIR','#94ffbc');
  else if(f.kind==='income'&&t<1.4)label(pt.x,pt.y-40-t*42,'+ SUPPLY','#ffdc78')
 }
@@ -338,7 +347,7 @@ function draw(s,ui,blend,now){
  paint(e,a,s,ui,now)
  }
  for(const v of s.ps)if(v!==s.ps[p]&&!v.out&&!seen(s,p,v)){const q=screen(v);label(q.x,q.y,'HOSTILE HQ',colors[s.ps.indexOf(v)])}
- for(const f of s.fx)if(seen(s,p,f)&&(ui.opts.effects||f.kind!=='blast'))burst(f,s,blend);
+ for(const f of s.fx)if(seen(s,p,f)&&(ui.opts.effects||f.kind!=='blast'))burst(f,s,blend,ui.opts.effects);
  if(ui.pointer&&['field','scan'].includes(ui.armed)){
  const r=(ui.armed==='scan'?510:265)*z;
  oval(g,ui.pointer.x,ui.pointer.y,r,r*tilt,'#90efc325','#d4fff1',1.6)
@@ -354,5 +363,20 @@ function draw(s,ui,blend,now){
  if(ui.ping&&now-ui.ping.t<.65){const a=screen(ui.ping),r=9+30*(now-ui.ping.t);oval(g,a.x,a.y,r,r*tilt,null,ui.ping.red?'#ff6348':'#74ffdb',2)}
  radar(s,p,arr)
 }
-return {draw,load,resize,focus,pan,world,screen,cam,miniPoint,icon};
+function preview(canvas,rank,t){
+ const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ c.fillStyle='#192329';c.fillRect(0,0,w,h);
+ if(art.mesa.complete&&art.mesa.naturalWidth){
+  c.drawImage(art.mesa,432,286,w,h,0,0,w,h);
+  c.fillStyle='#1b1a1b70';c.fillRect(0,0,w,h)
+ }
+ const x=w*.18,y=h*.65,dx=w*.68,age=t-.09;
+ c.drawImage(model('tank',0,0),x-79,y-60,158,158);
+ if(t<.13){
+  poly(c,[[x+51,y-14],[x+51+(dx-x-51)*unitTime(t/.09),y-14]],null,'#ffeda1',2)
+ }
+ Explosions.paint(c,dx,y-14,age,rank,1.42,71)
+}
+const unitTime=t=>clamp(t,0,1);
+return {draw,load,resize,focus,pan,world,screen,cam,miniPoint,icon,preview};
 })();

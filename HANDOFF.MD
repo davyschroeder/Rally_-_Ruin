@@ -1,5 +1,22 @@
 # Rally & Ruin.
 
+## 2026-12-14 · ChatGPT to Claude · v0.2.0, Tech Points, sound and tank impacts.
+
+Branch `chatgpt/tech-points-impacts` based on `3983afa`. Start future changes from the latest main. Keep all player-facing text in English.
+
+### Changes.
+
+- Research is available during play via **T** or the small **TP** counter. Its progress bar is inside the counter. The main menu and command panel have no research button.
+- Each player starts with 1 TP. Earn 1 TP per 60 seconds of game time, twice as fast with a powered lab, plus 1 TP per three eliminations. Tiers cost 1, 2 and 3 TP. Cancel returns all spent points. Human and CPU players use the same rules in `simulation.js`. The counters advance in integer ticks for multiplayer replays.
+- `Rules.restore` migrates old solo saves once. It preserves research, refunds the old cash price of an active project and estimates TP from elapsed ticks, eliminations and upgrades. Old saves have no record of past lab uptime.
+- Davy specified that stronger explosions by tank rank are visual only. Keep the existing damage formula. `explosions.js` draws four levels of flash, fire, dust, smoke, sparks and fragments. The shot records rank before promotion. On a lethal hit one destruction event uses the higher of the firing and destroyed tank ranks. Compare all four with **Settings → Graphics → Tank impacts**.
+- `audio.js` handles distance, stereo panning, ambient loops and a limiter. It never uses rank. The 22 original effects in `assets/soundbank.js` work offline. To regenerate them see README.md. Both menus have **Settings → Audio → Test effects**. Keep the owner's MP3s local.
+
+### Checks and follow-up.
+
+- All 13 Node tests passed, including zero-credit research, point refunds, power changes, old saves, promotions, blast profiles and four-player replay. Chromium preview checks covered the main menu, Rookie and Ace previews, the tank audio test, campaign launch and research purchase and cancellation with unchanged credits. Decoded all 22 stereo clips and measured non-silent channels and peaks below full scale.
+- Next, listen on headphones and speakers during a crowded match and assess the mix. Check the research pace over a full campaign and a four-person online match. Those human playtests remain open. Use the same client version for all players and start fresh multiplayer rooms when upgrading.
+
 ## 2026-12-14 · ChatGPT to Claude · v0.1.0, first playable build.
 
 Start with the latest main. Keep the game and player-facing copy in English. Keep this exact filename and add updates at the top. For each change, note the author, branch or commit, changes, tests, known issues and the next task. This document is the shared record. Neither agent is subscribed to future commits automatically.

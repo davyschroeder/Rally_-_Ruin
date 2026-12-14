@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. This first playable build includes five campaign operations, a configurable skirmish against up to three CPU opponents and code-based free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.2.0 includes five campaign operations, a configurable skirmish against up to three CPU opponents and code-based free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -36,9 +36,17 @@ Keep the Command Center alive. A Supply Depot includes a hauler. The gold caches
 
 The game has three factions with different bonuses, eight structures, eight unit types, nine technologies and three support powers. A unit gains a rank every two eliminations, up to three. Each rank increases its damage.
 
+## Research and tank ranks.
+
+During a match, press **T** or click the **TP** counter to open Research. Start with 1 Tech Point. Earn another every 60 seconds of game time and every three eliminations. A powered Research Lab reduces the passive interval to 30 seconds. Additional labs give no further speed bonus. Each upgrade costs 1, 2 or 3 TP according to tier. Cancel an active project to recover the points. Research leaves your credits untouched.
+
+Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Each promotion increases the size and duration of the visual burst. Elite and Ace add secondary flashes. Compare the four ranks in **Settings → Graphics → Tank impacts**. Rank has no effect on audio. The existing combat bonuses are unchanged.
+
 ## Audio and progress.
 
-Choose **Settings → Audio → Add MP3 files** from either menu. Select multiple local files to loop a playlist in this browser tab. Music is not uploaded or included in the repository. Effects are synthesized by the browser.
+Choose **Settings → Audio → Add MP3 files** from either menu. Select multiple local files to loop a playlist in this browser tab. Music is not uploaded or included in the repository. Use **Settings → Audio → Test effects** to audition four examples from the 22 original stereo effects. The game places sounds across the stereo field and attenuates distant sounds. Adjust effects volume, ambient wind and music independently.
+
+The game ships with the effects embedded in `assets/soundbank.js`. Regenerating this file is optional. Run `python3 scripts/soundbank.py` with NumPy, SciPy and FFmpeg with libmp3lame installed if you change the synthesis code.
 
 The solo pause menu offers a manual save slot. Settings, campaign unlocks and saves use browser storage and are specific to the current origin and profile.
 

@@ -24,7 +24,7 @@ building('plant','Power Station',1150,600,7,63,24,null,'Produces 24 power. Low p
 building('barracks','Barracks',1200,650,8,66,-4,null,'Trains infantry and field specialists.');
 building('factory','Vehicle Factory',1800,1450,14,79,-8,'barracks','Produces armored vehicles and mobile artillery.');
 building('depot','Supply Depot',1200,900,10,66,-3,null,'Includes a hauler. Build close to a gold supply cache.');
-building('lab','Research Lab',1350,1200,12,70,-7,'factory','Unlocks the second and third tiers of the tech tree.');
+building('lab','Research Lab',1350,1200,12,70,-7,'factory','Unlocks tiers II and III. Doubles passive Tech Points while powered.');
 building('sentry','Guard Tower',900,720,8,42,-5,'barracks','Automated defense against ground and air units.');
 building('pad','Airfield',1600,1650,15,80,-8,'lab','Produces Kestrel aircraft with Flight systems.');
 Object.assign(B.sentry,{range:295,dmg:35,reload:8});
@@ -40,16 +40,35 @@ unit('tank','Bulwark','factory',850,650,9,83,242,74,15,25,'Heavy armor. Strong a
 unit('siege','Longbow','factory',1100,320,12,69,390,119,29,25,'Long-range area damage. Cannot engage aircraft.','optics');
 unit('wing','Kestrel','pad',1250,440,13,184,218,49,9,23,'Fast aircraft. Crosses terrain and evades heavy ground units.','flight');
 const tech={
- cargo:['Freight network',550,9,null,'Haulers return 40% more supplies.'],
- engine:['Turbine drive',650,10,null,'All mobile units gain 15% movement speed.'],
- plates:['Composite plating',700,11,null,'All units take 15% less damage.'],
- grid:['Smart grid',900,14,'cargo','Power stations provide 12 additional power each.'],
- optics:['Range optics',1100,17,'engine','Unlock Longbow artillery and increase weapon range by 12%.'],
- hull:['Field service',1000,15,'plates','Idle vehicles and aircraft slowly regenerate.'],
- grant:['Trade routes',1350,20,'grid','Receive 24 extra credits every second.'],
- flight:['Flight systems',1450,19,'optics','Unlock Kestrel production at the Airfield.'],
- over:['Overdrive',1600,20,'hull','All combat units gain 25% damage.']
+ cargo:['Freight network',1,9,null,'Haulers return 40% more supplies.'],
+ engine:['Turbine drive',1,10,null,'All mobile units gain 15% movement speed.'],
+ plates:['Composite plating',1,11,null,'All units take 15% less damage.'],
+ grid:['Smart grid',2,14,'cargo','Power stations provide 12 additional power each.'],
+ optics:['Range optics',2,17,'engine','Unlock Longbow artillery and increase weapon range by 12%.'],
+ hull:['Field service',2,15,'plates','Idle vehicles and aircraft slowly regenerate.'],
+ grant:['Trade routes',3,20,'grid','Receive 24 extra credits every second.'],
+ flight:['Flight systems',3,19,'optics','Unlock Kestrel production at the Airfield.'],
+ over:['Overdrive',3,20,'hull','All combat units gain 25% damage.']
 };
+// Tech Points are per player, per match. A half-second of lab work is never
+// discarded when a power outage, sale or construction changes the income rate.
+const tpInterval = 600, tpKillStep = 3;
+function techRate(s,p) {
+ return !s.ps[p].low && has(s,p,'lab') ? 2 : 1;
+}
+function restore(s) {
+ for (const v of s.ps) {
+  if (Number.isInteger(v.tp)) continue;
+  // v0.1.0 saves already paid cash for any order in progress. Convert that
+  // payment back once. Keep the remaining duration and completed upgrades.
+  const legacyCosts={cargo:550,engine:650,plates:700,grid:900,optics:1100,hull:1000,grant:1350,flight:1450,over:1600};
+  if(v.research)v.cash+=legacyCosts[v.research.k]||0;
+  const spent=Object.keys(v.tech).reduce((n,k)=>n+tech[k][1],0)+(v.research?tech[v.research.k][1]:0);
+  v.tp=Math.max(0,1+Math.floor(s.t/tpInterval)+Math.floor(v.kills/tpKillStep)-spent);
+  v.tpTicks=s.t%tpInterval;
+ }
+ return s;
+}
 const support={
  scan:['Recon sweep',450,0,'target','Expose a wide area for 18 seconds.'],
  field:['Repair drones',700,2,'heart','Restore 35% health to friendly units in a target area.'],
@@ -75,7 +94,7 @@ function init(opt={}){
   s.ore.push({x:x-285*dx,y:y-150*dy,amount:36000});
   if(i>=count)continue;
   const ai=!players&&i!==0;
-  s.ps.push({f:players?players[i].f:(faction+i)%3,name:players?players[i].name:ai?'CPU '+i:'Commander',ai,x,y,cash:funds,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:mission===1?260:[940,670,475][difficulty]+(i*85)});
+  s.ps.push({f:players?players[i].f:(faction+i)%3,name:players?players[i].name:ai?'CPU '+i:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:mission===1?260:[940,670,475][difficulty]+(i*85)});
   const at=(k,a,b)=>make(s,i,k,x+a*dx,y+b*dy);
   at('hq',0,0);at('plant',-105,177);at('depot',-204,-28);at('barracks',55,-175);
   at('hauler',-253,-91);at('rig',133,10);at('tank',170,126);at('rover',230,26);
@@ -154,12 +173,13 @@ function action(s,p,c){
  }
  if(c.cmd==='cancel'&&e&&e.queue.length){v.cash+=U[e.queue.pop().k].cost;return ''}
  if(c.cmd==='research'&&Object.hasOwn(tech,k)){
- const [,cost,t,req]=tech[k];if(v.research||v.tech[k])return 'Research busy';
+ const [,cost,t,req]=tech[k];if(v.tech[k])return 'Already researched';if(v.research)return 'Research in progress';
  if(req&&!v.tech[req])return 'Previous technology required';
  if(req&&!has(s,p,'lab'))return 'Research Lab required';
- if(cost>v.cash)return 'Insufficient credits';v.cash-=cost;v.research={k,left:t*10};return '';
+ if(cost>v.tp)return 'Requires '+cost+' TP';
+ v.tp-=cost;v.research={k,left:t*10};return '';
  }
- if(c.cmd==='abort'&&v.research){v.cash+=tech[v.research.k][1];v.research=null;return ''}
+ if(c.cmd==='abort'&&v.research){v.tp+=tech[v.research.k][1];v.research=null;return ''}
  if(c.cmd==='sell'&&e&&B[e.k]&&e.k!=='hq'){
  v.cash+=Math.floor(B[e.k].cost*(e.build?.8:.5))+e.queue.reduce((n,q)=>n+U[q.k].cost,0);e.hp=0;return '';
  }
@@ -221,12 +241,23 @@ function travel(s,e,to,stop,obs){
  e.x+=Math.cos(e.dir)*step;e.y+=Math.sin(e.dir)*step;e.moving=true;
  return false;
 }
-function effect(s,kind,a,b=a){s.fx.push({kind,x:a.x,y:a.y,toX:b.x,toY:b.y,t:s.t,k:a.k,p:a.p})}
+function effect(s,kind,a,b=a) {
+ // Freeze rank at the time of the hit. It must survive removal of either unit.
+ const rank=kind==='blast'?Math.max(a.k==='tank'?a.level:0,a.impactRank||0):a.level||0;
+ const fx={kind,x:a.x,y:a.y,toX:b.x,toY:b.y,t:s.t,k:a.k,p:a.p,rank,source:a.id||0,target:b.id||0};s.fx.push(fx);return fx;
+}
 function hurt(s,e,t,dmg){
  if(t.hp<=0)return;
  t.hp-=dmg*(s.ps[t.p].tech.plates&&U[t.k]? .85:1);
  t.hurt=s.t;
- if(t.hp<=0){s.ps[e.p].kills++;e.kills++;e.level=Math.min(3,Math.floor(e.kills/2))}
+ if(t.hp<=0){
+  const v=s.ps[e.p];
+  if(e.k==='tank')t.impactRank=e.level;
+  if(++v.kills%tpKillStep===0)v.tp++;
+  const before=e.level;
+  e.level=Math.min(3,Math.floor(++e.kills/2));
+  if(e.level>before&&e.k==='tank')effect(s,'promote',e);
+ }
 }
 function combat(s,e,v){
  const u=types[e.k];if(!u.dmg||e.k==='sentry'&&v.low||e.dest&&!e.attack)return false;
@@ -239,12 +270,12 @@ function combat(s,e,v){
  if(!target)return false;
  e.aim=Math.atan2(target.y-e.y,target.x-e.x);
  if(e.cd<=0){
- e.cd=u.reload;e.fire=s.t;effect(s,'shot',e,target);
+ e.cd=u.reload;e.fire=s.t;const shot=effect(s,'shot',e,target);
  let damage=u.dmg*(v.tech.over?1.25:1)*(1+e.level*.13);
  if(e.k==='lancer'&&['tank','wing','siege','rover'].includes(target.k))damage*=1.68;
  if(['rover','team'].includes(e.k)&&U[target.k]?.home==='barracks')damage*=1.5;
  if(e.k==='tank'&&U[target.k]?.home==='barracks')damage*=.55;
- hurt(s,e,target,damage);
+ hurt(s,e,target,damage);shot.lethal=target.hp<=0;
  if(e.k==='siege')for(const a of s.es)if(a!==target&&can(a)&&dist(target,a)<90)hurt(s,e,a,damage*.46);
  }
  return true;
@@ -297,7 +328,11 @@ function ai(s,p,v){
  if(!action(s,p,{cmd:'build',k,x:v.x+r*Math.cos(a),y:v.y+r*Math.sin(a)}))break;
  }
  }
- if(!v.research&&v.cash>1650&&level>0){const k=['plates','engine','optics','hull','over'].find(k=>!v.tech[k]);if(k)action(s,p,{cmd:'research',k})}
+ if(!v.research&&v.tp>0&&(level>0||s.t>1000)){
+  const priority=['plates','engine','optics','hull','over','cargo','grid','grant','flight'];
+  const k=priority.find(k=>!v.tech[k]&&(!tech[k][3]||v.tech[tech[k][3]]&&has(s,p,'lab')));
+  if(k&&v.tp>=tech[k][1])action(s,p,{cmd:'research',k});
+ }
  }
  if(s.t>=v.next){
  const target=s.mission===3?mid:nearest(v,others);
@@ -308,9 +343,11 @@ function ai(s,p,v){
 }
 function step(s){
  if(s.winner!==null)return;
- s.t++;s.fx=s.fx.filter(x=>s.t-x.t<20);power(s);
+ s.t++;s.fx=s.fx.filter(x=>s.t-x.t<(x.kind==='blast'?32:22));power(s);
  for(const [p,v] of s.ps.entries()){
  if(v.out)continue;
+ v.tpTicks+=techRate(s,p);
+ if(v.tpTicks>=tpInterval){v.tpTicks-=tpInterval;v.tp++}
  if(s.t%10===0)v.cash+=7+(v.tech.grant?24:0);
  if(v.ai)ai(s,p,v);
  if(v.research&&(!v.low||s.t%3===0)&&--v.research.left<=0){
@@ -355,5 +392,5 @@ function step(s){
  }
  if(!s.ps[0].out&&((s.mission===1&&s.t>=2400)||(s.mission===2&&s.ps[0].collected>=12000)||(s.mission===3&&s.hold>=750)))s.winner=0;
 }
-return {B,U,types,tech,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,tech,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();
