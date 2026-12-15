@@ -11,7 +11,7 @@ function sanitize(c){
  if(!c||!commands.has(c.cmd))return null;
  const a={cmd:c.cmd};
  if(typeof c.k==='string'&&/^[a-z]{1,14}$/.test(c.k))a.k=c.k;
- for(const key of ['id','target','ore','x','y'])if(Number.isFinite(c[key]))a[key]=Math.round(c[key]);
+ for(const key of ['id','target','ore','x','y','x2','y2'])if(Number.isFinite(c[key]))a[key]=Math.round(c[key]);
  if(c.attack)a.attack=true;
  if(Number.isInteger(c.formation)&&c.formation>=0&&c.formation<4)a.formation=c.formation;
  if(Array.isArray(c.ids))a.ids=c.ids.filter(Number.isSafeInteger).slice(0,64);
@@ -37,7 +37,7 @@ async function rooms(req,db){
  await q('DELETE FROM rooms WHERE born<?',now-ttl).run();
  await q('DELETE FROM orders WHERE code NOT IN (SELECT code FROM rooms)').run();
  const ps=[makePlayer()],map=[0,1,2].includes(body.map)?body.map:0;
- if(body.protocol===6)ps[0].protocol=6;
+ if(body.protocol===6||body.protocol===7)ps[0].protocol=body.protocol;
  if(body.coop===true)Object.assign(ps[0],{coop:true,bots:body.bots===1?1:2,difficulty:[0,1,2,3].includes(body.difficulty)?body.difficulty:1});
  for(let i=0;i<5;i++){
  const code=code5();

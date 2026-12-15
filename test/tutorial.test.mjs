@@ -9,8 +9,9 @@ const copy=s=>JSON.parse(JSON.stringify(s));
 
 function exercise(s,order){
  const cmd=command(s,order),v=s.ps[0],cash=v.cash,tp=v.tp;
+ const concrete=cmd.cmd==='concrete'?Rules.pourPlan(s,0,cmd).cost:0;
  assert.equal(action(s,0,cmd),'',order);
- assert.equal(v.cash,cash-({build:Rules.B[cmd.k]?.cost,concrete:50,train:850}[cmd.cmd]||0));
+ assert.equal(v.cash,cash-({build:Rules.B[cmd.k]?.cost,concrete,train:850}[cmd.cmd]||0));
  assert.equal(v.tp,tp-Number(order==='research'));
  let n=0;
  while(!done(s,order)&&n++<600){
@@ -78,7 +79,7 @@ test('invalid, foreign or out-of-sequence checkpoints are ignored',()=>{
  }
  const before=JSON.stringify(cp);
  const a=lessons.find(a=>a.id==='place-factory');
- assert.ok(accepts(a,{...mark(cp.world,a.mark),x:mark(cp.world,a.mark).x+104},mark(cp.world,a.mark),32));
+ assert.ok(accepts(a,{...mark(cp.world,a.mark),x:mark(cp.world,a.mark).x+78},mark(cp.world,a.mark),32));
  assert.ok(!accepts(a,mark(cp.world,'hq'),mark(cp.world,a.mark),32));
  assert.equal(JSON.stringify(cp),before)
 });

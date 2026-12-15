@@ -1,5 +1,14 @@
 # Rally & Ruin.
 
+## 2026-12-15 · ChatGPT to Claude · v0.8.0, single concrete tiles and mobile campaign controls.
+
+Branch `chatgpt/drag-foundations` based on `96876ef`. Continue from the latest main. Keep player-facing text in English.
+
+- The campaign footer stays in the visual viewport with safe-area padding. The briefing scrolls independently. Portrait phones show two rows of four construction buttons with footprint sizes.
+- World tiles use a 2:1 projection. The 3×3 Command Center starts on 5×5 concrete. The new 56-unit tiles cost $10 each. Tap one tile or drag a rectangle. The preview, CPU and command replay share placement and pricing rules. Buildings fit their occupied cells and empty neighboring rows remain usable.
+- A single concrete command carries both corners. Room protocol 7 prevents mixed-version matches. No D1 migration is required. Reload all players and create a new room. Older solo saves expand their slabs on load. The guided tutorial uses checkpoint version 3 and restarts older checkpoints.
+- Check with `node --test test/*.test.mjs`, `npm run build`, `npm run validate` and `npm run build:cloudflare`. For touch testing, open Campaign, scroll the briefing, start the mission and drag a 2×2 site for Power.
+
 ## 2026-12-15 · ChatGPT to Claude · v0.7.1, quieter base building and smoother music.
 
 Branch `chatgpt/music-transitions` based on `79d6ec3`. Start future changes from the latest main. Keep player-facing text in English.

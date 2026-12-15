@@ -3,7 +3,8 @@
 globalThis.Training=(()=>{
  const {U,B,own,has,dist}=Rules;
  const home={x:784,y:4816},rally={x:1310,y:4320},base={x:1904,y:3696};
- const sites={plant:Rules.plot(home,0,1),depot:Rules.plot(home,-1,1),barracks:Rules.plot(home,1,0),factory:Rules.plot(home,0,-1)};
+ const sites={plant:Rules.plot(home,.5,3.5),depot:Rules.plot(home,-3.5,3.5),barracks:Rules.plot(home,3.5,.5),factory:Rules.plot(home,0,-4)};
+ const paved=(s,k)=>Rules.square(sites[k],Rules.span(k)).every(a=>Rules.slabAt(s,a)?.p===0);
  const construction=Object.keys(sites).flatMap((k,i)=>{
   const {name,cost}=B[k],short=['Power','Depot','Barracks','Factory'][i];
   const tip=[
@@ -13,10 +14,10 @@ globalThis.Training=(()=>{
    'Your factory produces vehicles. Keep enough power available to train them quickly.'
   ][i];
   return [
-   {id:'slab-'+k,title:i?'Prepare the next plot':'Choose concrete',text:i?'Choose Concrete or press C. You need one new slab for your '+name+'.':'Choose Concrete or press C. A $50 slab is the foundation for one building. Start at your Command Center.',button:'slot:concrete'},
-   {id:'pour-'+k,title:'Lay concrete',text:['Click the marked green tile. The grid snaps to the center. Only tiles within two spaces of a finished building are in range.','Click the marked tile near the supply cache. Empty slabs do not extend your range.','Lay concrete on the highlighted tile. In a normal game hold Shift while clicking to lay several slabs.','Click the highlighted plot. A slab remains available if you sell the building on it.'][i],mark:'site-'+k,label:'Lay concrete',plan:'concrete',order:'pour-'+k},
+   {id:'slab-'+k,title:i?'Prepare the next site':'Choose concrete',text:'Choose Concrete or press C. Each tile costs $10. The '+name+' needs a '+Rules.span(k)+'×'+Rules.span(k)+' foundation.',button:'slot:concrete'},
+   {id:'pour-'+k,title:'Lay concrete',text:'Drag across the highlighted area or tap it to fill the practice site. In a normal match, tap for one tile or drag from corner to corner.',mark:'site-'+k,label:'Lay concrete',plan:'concrete',order:'pour-'+k},
    {id:'blueprint-'+k,title:'Choose '+short,text:'Click '+short+' in the bottom row. The '+name+' costs $'+cost+'. '+tip,button:'slot:'+k},
-   {id:'place-'+k,title:'Build on the slab',text:'Click your marked concrete slab. Your Constructor drives over and builds the '+name+'. '+tip,mark:'site-'+k,label:'Build here',plan:k,order:'place-'+k,wait:'Building '+name}
+   {id:'place-'+k,title:'Build on concrete',text:'Tap the prepared foundation. Your Constructor drives over and builds the '+name+'. '+tip,mark:'site-'+k,label:'Build here',plan:k,order:'place-'+k,wait:'Building '+name}
   ].map(a=>({...a,chapter:'Construction',construction:true}))
  });
  const lessons=[
@@ -42,7 +43,8 @@ globalThis.Training=(()=>{
   s.es=s.es.filter(a=>a.p===0||a.k==='hq');
   const hq=own(s,1)[0];
   Object.assign(hq,base,{hp:1300,max:1300});Object.assign(s.ps[1],base);
-  Object.assign(s.foundations.find(f=>f.p===1),base);
+  s.foundations=s.foundations.filter(f=>f.p===0);
+  for(const a of Rules.square(base,5))s.foundations.push({...a,p:1});
   for(const key of ['trees','rocks','ore'])s[key]=s[key].filter(a=>dist(a,base)>210&&dist(a,rally)>140);
   return s
  }
@@ -57,7 +59,7 @@ globalThis.Training=(()=>{
  }
  function command(s,order){
   const [op,k]=order.split('-');
-  if(op==='pour')return {cmd:'concrete',...sites[k]};
+  if(op==='pour')return Rules.siteOrder(k,sites[k]);
   if(op==='place')return {cmd:'build',k,...sites[k]};
   switch(order){
    case 'move':return {cmd:'move',ids:[find(s,'tank').id],...rally};
@@ -69,7 +71,7 @@ globalThis.Training=(()=>{
  }
  function done(s,order){
   const [op,k]=order.split('-');
-  if(op==='pour')return Rules.slabAt(s,sites[k])?.p===0;
+  if(op==='pour')return paved(s,k);
   if(op==='place')return has(s,0,k);
   switch(order){
    case 'move':{const a=find(s,'tank');return !a.dest&&dist(a,rally)<65}
@@ -91,15 +93,18 @@ globalThis.Training=(()=>{
  }
  function accepts(step,point,target,radius){
   if(!step.mark||!point||!target)return false;
-  if(step.plan)return dist(Rules.snap(point),target)===0;
+  if(step.plan){
+   const half=Rules.span(step.mark.slice(5))*Rules.grid/2;
+   return Math.max(Math.abs(point.x-target.x),Math.abs(point.y-target.y))<=half
+  }
   return dist(point,target)<=Math.max(radius,step.pick?49:68)
  }
  function checkpoint(s,index){
-  return {version:2,index,world:s}
+  return {version:3,index,world:s}
  }
  function valid(cp){
   const s=cp?.world;
-  if(cp?.version!==2||!Number.isInteger(cp.index)||!lessons[cp.index]||s?.mode!=='tutorial'||s.winner!==null)return false;
+  if(cp?.version!==3||!Number.isInteger(cp.index)||!lessons[cp.index]||s?.mode!=='tutorial'||s.winner!==null)return false;
   if(!Number.isSafeInteger(s.t)||s.t<0||!Number.isSafeInteger(s.seq)||s.map!==0||s.mission!==-1)return false;
   if(!['es','ps','trees','rocks','ore','fx','foundations'].every(key=>Array.isArray(s[key])&&s[key].every(e=>e&&typeof e==='object')))return false;
   if(s.ps.length!==2||s.ps.some(v=>v.ai||v.out||!v.tech||!v.cool||!Number.isInteger(v.tp)||!Number.isFinite(v.cash)))return false;
@@ -109,9 +114,9 @@ globalThis.Training=(()=>{
   let required=passed('train')?0:U.tank.cost;
   for(const k of Object.keys(sites)){
    const built=passed('place-'+k),poured=passed('pour-'+k);
-   if(built!==has(s,0,k)||poured!==(Rules.slabAt(s,sites[k])?.p===0))return false;
+   if(built!==has(s,0,k)||poured!==paved(s,k))return false;
    if(!built)required+=B[k].cost;
-   if(!poured)required+=Rules.concreteCost
+   if(!poured)required+=Rules.pourPlan(s,0,Rules.siteOrder(k,sites[k])).cost
   }
   if(passed('train')!==done(s,'train')||passed('research')!==done(s,'research'))return false;
   return s.ps[0].cash>=required&&(passed('research')||s.ps[0].tp>0)

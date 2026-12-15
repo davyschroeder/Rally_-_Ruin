@@ -10,8 +10,8 @@ const two=[{name:'Amber',f:0},{name:'Blue',f:1}];
 test('collect, construct across the base, train, rally, save, resume',()=>{
  const s=init({players:two});
  for(const [k,i,j] of [['plant',0,1],['depot',-1,1],['barracks',1,0],['factory',0,-1]]){
-  const cell=Rules.plot(s.ps[0],i,j);
-  assert.equal(action(s,0,{cmd:'concrete',...cell}),'');
+  const cell=Rules.plot(s.ps[0],i*4,j*4);
+  assert.equal(action(s,0,Rules.siteOrder(k,cell)),'');
   assert.equal(action(s,0,{cmd:'build',k,...cell}),'');
   assert.equal(action(s,0,{cmd:'build',k,...cell}),'No idle constructor');
   play(s,260);assert(has(s,0,k))
@@ -247,9 +247,9 @@ test('new construction forces a safe detour and cannot be placed on a unit',()=>
  s.rocks=[];s.trees=[];s.ore=[];
  const to={x:1790,y:1456};
  action(s,0,{cmd:'move',ids:[tank.id],...to});play(s,8);
- assert.equal(action(s,0,{cmd:'concrete',...Rules.snap(tank)}),'');
+ assert.equal(action(s,0,Rules.siteOrder('plant',tank)),'');
  assert.equal(Rules.allowed(s,0,'plant',tank),'Unit in construction area');
- assert.equal(action(s,0,{cmd:'concrete',x:1456,y:1456}),'');
+ assert.equal(action(s,0,Rules.siteOrder('plant',{x:1456,y:1456})),'');
  assert.equal(action(s,0,{cmd:'build',k:'plant',x:1456,y:1456}),'');
  const plant=s.es.at(-1);
  const r=Rules.footprint(plant)+Rules.footprint(tank);
