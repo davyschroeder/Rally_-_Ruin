@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.7.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.7.1 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -99,7 +99,11 @@ Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4
 
 ## Audio and progress.
 
-Choose **Settings → Audio → Add MP3 files** from either menu. Select multiple local files to loop a playlist in this browser tab. The built-in soundtrack switches from Surveillance Protocol at the main menu to Watchful Silence and Radio Silence during base operations. The two Mechanical March tracks and Tactical Reset rotate during combat. Personal playlists override the soundtrack for that tab and stay on your device. Use **Settings → Audio → Test effects** to audition four examples from the 22 original stereo effects. The game places sounds across the stereo field and attenuates distant sounds. Adjust effects volume, ambient wind and music independently.
+Surveillance Protocol plays in the main menu. During base building, Watchful Silence and Radio Silence sometimes leave 15–30 seconds of quiet between tracks. Wind and game effects continue. Choose **Settings → Audio → Play** or **Next** to skip a break.
+
+When combat starts, Mechanical March, Mechanical March II or Tactical Reset fades in over five seconds, even during a break. After 12 in-game seconds without contact, the base music returns over three seconds.
+
+Choose **Settings → Audio → Add MP3 files** to loop a personal playlist in the current tab. Local files stay on your device and play continuously through scene changes. Use **Settings → Audio → Test effects** to audition four examples from the 22 original stereo effects. The game places sounds across the stereo field and attenuates distant sounds. Adjust effects volume, ambient wind and music independently.
 
 The game ships with the effects embedded in `assets/soundbank.js`. Regenerating this file is optional. Run `python3 scripts/soundbank.py` with NumPy, SciPy and FFmpeg with libmp3lame installed if you change the synthesis code.
 
