@@ -153,18 +153,24 @@ function init(opt={}){
  const {map=0,faction=0,mode='skirmish',mission=-1,funds=5500,players=null,fog=true}=opt;
  const difficulty=Number.isInteger(opt.difficulty)&&levels[opt.difficulty]?opt.difficulty:1,profile=levels[difficulty];
  const coop=mode==='online'&&!!opt.coop&&players?.length>=2&&players.length<=4;
+ const spectate=mode==='skirmish'&&!players&&opt.spectate===true;
  const bases=coop?coopHomes(players.length,opt.bots===1?1:2):homes;
  const count=coop?bases.length:opt.count??2;
  const s={mode,mission,map,difficulty,fog,seq:1,t:0,es:[],ps:[],tileSize:grid,foundations:[],ore:[],rocks:[],fx:[],hold:0,winner:null};
  // Keep local camera, settings and selection out of the replicated state.
  if(coop){s.coop=true;s.humans=players.length}
+ if(spectate){s.spectate=true;s.fog=false}
  for(let i=0;i<bases.length;i++){
   const [x,y]=bases[i],dx=x<mid.x?1:-1,dy=y<mid.y?1:-1;
   s.ore.push({x:x-470*dx,y:y-235*dy,amount:36000});
   if(i>=count)continue;
-  const ai=coop?i>=s.humans:!players&&i!==0;
-  const seat=players?.[i],index=coop?i-s.humans+1:i;
-  s.ps.push({f:seat?seat.f:(faction+i)%3,name:seat?seat.name:ai?'CPU '+index:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:mission===1?profile.guard:profile.first+Math.max(0,index)*85});
+  const ai=coop?i>=s.humans:spectate||(!players&&i!==0);
+  const seat=players?.[i],index=coop?i-s.humans+1:spectate?i+1:i;
+  const pick=spectate?opt.cpuFactions?.[i]:null;
+  const f=seat?seat.f:Number.isInteger(pick)&&factions[pick]?pick:(faction+i)%factions.length;
+  // Stagger the opponents in human matches. In a CPU exhibition no seat gets a head start.
+  const firstWave=profile.first+(spectate?1:Math.max(0,index))*85;
+  s.ps.push({f,name:seat?seat.name:ai?'CPU '+index:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:mission===1?profile.guard:firstWave});
   const at=(k,a,b)=>make(s,i,k,x+a*dx,y+b*dy);
   at('hq',0,0);at('rig',105,-105);
   for(const a of square({x,y},5))s.foundations.push({...a,p:i});

@@ -188,3 +188,14 @@ test('a quick return to combat keeps the louder channel at its current level',t=
  assert.equal(m.active.length,1);
  assert.equal(m.active[0].volume,.84)
 });
+
+test('spectators hear the action cue even for a fight away from CPU 1',()=>{
+ let title;
+ const music=createSoundtrack(cue=>{title=cue.title},()=>new TestAudio());
+ const s=Rules.init({mode:'skirmish',count:3,spectate:true});
+ music.volume({music:0,muted:true},false);music.scene('base');
+ s.fx=[{kind:'shot',p:2,t:s.t}];music.field(s,0);
+ assert.equal(title,'Mechanical March');
+ s.t+=120;music.field(s,1);assert.equal(title,'Radio Silence');
+ music.scene('menu')
+});

@@ -538,7 +538,8 @@ function draw(s,ui,blend,now){
   }
   if(v.out||s.mode==='tutorial')continue;
   const q=screen(v);
-  if(s.coop&&!v.ai)label(q.x,q.y-153*z,(i===p?'YOU':'ALLY')+' · '+v.name.toUpperCase(),color);
+  if(s.spectate)label(q.x,q.y-175*z-5,'CPU '+(i+1),color);
+  else if(s.coop&&!v.ai)label(q.x,q.y-153*z,(i===p?'YOU':'ALLY')+' · '+v.name.toUpperCase(),color);
   else if(i!==p&&!seen(s,p,v))label(q.x,q.y,'HOSTILE HQ',color)
  }
  for(const f of s.fx)if(seen(s,p,f)&&(ui.opts.effects||f.kind!=='blast'))burst(f,s,blend,ui.opts.effects);

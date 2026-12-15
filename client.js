@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const {B,U,types,tech,support,missions,maps,factions,colors,clamp,dist,seen,own,living,mid}=Rules;
 const shapes={
+ watch:'M2 12Q12 -3 22 12Q12 27 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
  training:'M1 9l11-6 11 6-11 6zM5 11v6l7 4 7-4v-6M22 10v7',
  formation:'M9 2h6v5H9zM2 10h6v5H2zm14 0h6v5h-6zM9 17h6v5H9z',
  campaign:'M5 22V3m0 1c5-5 9 5 16 0v11c-7 5-11-5-16 0',
@@ -31,7 +32,10 @@ function soloSave(){
  const b=read('save',null);
  if(!b||!['campaign','skirmish'].includes(b.mode)||b.config?.mode!==b.mode||b.winner!==null)return null;
  if(!Number.isSafeInteger(b.t)||!Array.isArray(b.es)||!Array.isArray(b.ps)||!b.ps[0]?.tech)return null;
- if(!b.es.every(a=>a&&Object.hasOwn(types,a.k)&&Array.isArray(a.queue))||!Rules.has(b,0,'hq'))return null;
+ if(!b.es.every(a=>a&&Object.hasOwn(types,a.k)&&Array.isArray(a.queue)))return null;
+ if(b.spectate){
+  if(b.mode!=='skirmish'||!b.ps.some((v,i)=>v.ai&&!v.out&&Rules.has(b,i,'hq')))return null
+ }else if(!Rules.has(b,0,'hq'))return null;
  return b
 }
 const save=(k,v)=>{try{localStorage.setItem('rr.'+k,JSON.stringify(v));return true}catch{return false}};
@@ -40,7 +44,7 @@ let s=null,opened='',group={},room=null,lastSettings='Game',unlocked=read('progr
 const ui={ids:[],me:0,prev:new Map(),opts,tab:'build',hover:0,plan:null,box:null,pointer:null,ping:null,armed:''};
 const difficultyNames=Rules.levels.map(a=>a.name);
 const savedLevel=read('difficulty',1);
-const setup={map:0,faction:0,count:2,coop:true,bots:2,difficulty:Number.isInteger(savedLevel)&&Rules.levels[savedLevel]?savedLevel:1,funds:5500,fog:true,name:read('name','Commander')};
+const setup={map:0,faction:0,count:2,spectate:false,coop:true,bots:2,difficulty:Number.isInteger(savedLevel)&&Rules.levels[savedLevel]?savedLevel:1,funds:5500,fog:true,name:read('name','Commander')};
 const field=$('field'),hud=$('hud'),menu=$('menu'),screenEl=$('screen'),hotkeys=new Set();
 let messageTimer,renderKey='',ready=false;
 const fmt=n=>Math.floor(n).toLocaleString('en-US'),time=t=>String(Math.floor(t/600)).padStart(2,'0')+':'+String(Math.floor(t/10)%60).padStart(2,'0');
@@ -342,9 +346,28 @@ function factionBrief(i){
  const [name,bonus]=factions[i];
  return '<figure class="factionBrief"><img src="assets/'+factionArtwork[i]+'.webp" alt=""><figcaption><h3>'+name+'</h3><p>'+bonus+'</p></figcaption></figure>'
 }
+// The first seat keeps the chosen faction when switching between play and watch.
+const cpuChoices=[0,1,2,0];
+function cpuFaction(i){return i===0?setup.faction:cpuChoices[i]}
 function skirmish(){
- dialog('skirmish','Skirmish','<div class="split"><div class="brief">'+scene(setup.map)+factionBrief(setup.faction)+'</div><div>'+
- select('map','Battlefield',maps)+chooseFaction()+select('count','CPU opponents',[1,2,3],[2,3,4])+select('difficulty','Difficulty',difficultyNames)+select('funds','Starting credits',['3,000','5,500','10,000','25,000'],[3000,5500,10000,25000])+check('fog','Fog of war',setup)+'</div></div>',btn('back','Back')+btn('battle','Start battle','skirmish','btn primary'))
+ const watch=setup.spectate;
+ const mode=(key,label,icon,on)=>'<button class="tab '+(on?'on':'')+'" data-do="control:'+key+'" aria-pressed="'+on+'">'+ico(icon)+label+'</button>';
+ const modes='<div class="gameModes" role="group" aria-label="Skirmish mode">'+mode('play','Play vs CPU','skirmish',!watch)+mode('cpu','CPU vs CPU','watch',watch)+'</div>';
+ const names=factions.map(a=>a[0]);
+ const seats=Array.from({length:setup.count},(_,i)=>{
+  const k=i?'cpu'+i:'faction';
+  return select(k,'CPU '+(i+1),names,undefined,{[k]:cpuFaction(i)})
+ }).join('');
+ const controls=select('map','Battlefield',maps)+
+  (watch?select('count','CPU players',[2,3,4],[2,3,4])+seats:chooseFaction()+select('count','CPU opponents',[1,2,3],[2,3,4]))+
+  select('difficulty','Difficulty',difficultyNames)+select('funds','Starting credits',['3,000','5,500','10,000','25,000'],[3000,5500,10000,25000])+
+  (watch?'<p class="roomHint">Watch the whole map. Each CPU builds its own base and fights the others.</p>':check('fog','Fog of war',setup));
+ dialog('skirmish','Skirmish',modes+'<div class="split"><div class="brief">'+scene(setup.map)+factionBrief(setup.faction)+'</div><div class="matchSetup">'+controls+'</div></div>',
+  btn('back','Back')+btn('battle',watch?'Watch battle':'Start battle',watch?'watch':'skirmish','btn primary'),'network skirmish')
+}
+function battleSpeed(){
+ return s?.spectate?select('watchSpeed','Game speed',['Normal · 1×','Rapid · 2×','Fast forward · 4×'],[1,2,4],ui):
+  select('speed','Game speed',['Relaxed · 0.75×','Normal · 1×','Fast · 1.5×','Rapid · 2×'],[.75,1,1.5,2],opts)
 }
 function settings(tab=lastSettings){
  lastSettings=tab;
@@ -353,7 +376,7 @@ function settings(tab=lastSettings){
  const audioUI=slider('volume','Sound effects')+slider('music','Music')+check('ambient','Ambient wind')+check('muted','Mute all audio')+samples+'<p id="song"></p><div class="musicControls"><button class="btn" id="musicPlay" data-do="play">Play</button><button class="btn" id="musicNext" data-do="next">Next</button>'+btn('upload','Add MP3 files','music')+(soundtrack.local?btn('restore-music','Use game soundtrack'):'')+'</div>';
  const tabs=['Game','Graphics','Audio','Controls'];
  const difficultyRow=room?(room.coop?'<p>Co-op · '+difficultyNames[room.difficulty]+' · Set by host</p>':''):select('difficulty',s?'Next match difficulty':'Difficulty',difficultyNames);
- const pages=[difficultyRow+(room?'<p>Online matches run at normal speed.</p>':select('speed','Game speed',['Relaxed · 0.75×','Normal · 1×','Fast · 1.5×','Rapid · 2×'],[.75,1,1.5,2],opts))+check('hints','Command tooltips')+check('bars','Always show health bars')+check('ranges','Show selected attack range'),
+ const pages=[difficultyRow+(room?'<p>Online matches run at normal speed.</p>':battleSpeed())+check('hints','Command tooltips')+check('bars','Always show health bars')+check('ranges','Show selected attack range'),
  select('quality','Render resolution',['Standard','High','Ultra'],[0,1,2],opts)+check('shadows','Unit shadows')+check('effects','Smoke, dust and explosions')+'<div class="line">'+btn('full','Toggle fullscreen','full')+'</div>'+comparison,
  audioUI,slider('scroll','Pan speed',20,100)+slider('zoom','Default zoom',65,155)+check('edge','Pan at screen edges')+'<p style="margin-top:16px">Pan with WASD, arrow keys or the middle mouse button. Use the wheel to zoom. See the field manual for all commands.</p>'];
  dialog('settings','Settings','<div class="tabs">'+tabs.map(t=>btn('settings:'+t,t,'','tab '+(t===tab?'on':''))).join('')+'</div>'+pages[tabs.indexOf(tab)],btn('back','Done','check','btn primary'));
@@ -365,11 +388,17 @@ screenEl.oninput=e=>{
  const value=a.type==='checkbox'?a.checked:Number(a.value);
  if(k==='difficulty'){setup.difficulty=value;save('difficulty',value);return}
  if(opened==='settings'){
+ if(k==='watchSpeed'){ui.watchSpeed=value;updateHUD();return}
  opts[k]=value;volume();if(a.type==='range')a.nextElementSibling.textContent=value+'%';
  if(s&&k==='quality')View.resize(opts);if(s&&k==='zoom')View.cam.z=value/100;
  if(k==='muted')main()
   }else{
+ if(opened==='skirmish'&&/^cpu[1-3]$/.test(k)){cpuChoices[Number(k.slice(3))]=value;return}
  setup[k]=value;
+ if(opened==='skirmish'&&setup.spectate&&k==='count'){
+  const scroll=screenEl.querySelector('.main').scrollTop;
+  skirmish();screenEl.querySelector('.main').scrollTop=scroll;$('item-count').focus({preventScroll:true});return
+ }
  if(['skirmish','multi'].includes(opened)){
   if(k==='map')screenEl.querySelector('.scene').outerHTML=scene(value);
   if(k==='faction')screenEl.querySelector('.factionBrief').outerHTML=factionBrief(value);
@@ -393,6 +422,7 @@ function manual(){
  ['Field support','Use Support to reveal enemy positions. Two eliminations unlock repair drones. Five unlock an emergency supply grant. Each command recharges independently.'],
  ['Power and production','Use the power total in the top bar to compare consumption and supply. The factory needs a Barracks. Build a factory before placing the Research Lab.'],
  ['Co-op','Choose Multiplayer → Co-op. Team up with one to three friends against one or two CPUs. Vision and recon are shared. Ping the map with V. Repair allied buildings with a Constructor. Defeat every CPU command center together.'],
+ ['CPU vs CPU','Choose CPU vs CPU in Skirmish to watch two to four computer players. Pick a faction for each. Tap a CPU panel or press 1–4 to visit its base. Drag to pan, pinch or scroll to zoom, and use the speed button for 1×, 2× or 4× playback.'],
  ['Difficulty','Easy allows more preparation. Normal is balanced. Hard sends larger groups more often. Extreme adds an extra enemy tank and the shortest gaps between attacks. This setting affects CPU opponents.'],
  ['Winning a match','Rival HQ locations are marked on the minimap. Destroy every rival HQ or meet the mission goal. In multiplayer, share the room code with up to three other players on the same server.']
  ];
@@ -503,6 +533,7 @@ function depart(){
  request({op:'leave',code:r.code,token:r.token}).catch(()=>{})
 }
 function issue(c){
+ if(s.spectate)return 'Spectator mode';
  if(room){
  room.pending.push({c,nonce:Date.now().toString(36)+'-'+(room.next++)});sync();return ''
  }
@@ -513,21 +544,33 @@ function begin(config,stored=null,p=0){
  if(!ready){toast('Loading terrain…');View.load.then(()=>begin(config,stored,p));return}
  endTraining();field.onpointercancel?.();
  s=stored?Rules.restore(stored):Rules.init(config);s.config=config;
+ hud.classList.toggle('watching',!!s.spectate);
+ $('points').hidden=!!s.spectate;
+ if(s.spectate)p=s.ps.findIndex(v=>!v.out);
  if(s.mission>=0)current=s.mission;
- Object.assign(ui,{me:p,prev:new Map(),trails:[],formation:0,ids:[],plan:null,armed:'',hover:0,tab:'build',box:null,ping:null,pointer:null});
+ Object.assign(ui,{me:p,watchSpeed:1,prev:new Map(),trails:[],formation:0,ids:[],plan:null,armed:'',hover:0,tab:'build',box:null,ping:null,pointer:null});
  $('squad').hidden=!s.coop;$('squad').replaceChildren();
  group={};ended=false;renderKey='';acc=0;last=performance.now();close();menu.hidden=true;hud.hidden=false;field.style.cursor='default';
  View.resize(opts);View.focus(s.ps[p]);View.cam.z=clamp(Math.min(innerWidth/985,innerHeight/620),.67,1.35)*opts.zoom/100;
  $('quick').innerHTML=btn('manual','<span>Manual</span>','book','')+btn('pause','<span>Menu</span>','menu','');
  for(const [i,t] of ['Field manual','Game menu'].entries())$('quick').children[i].ariaLabel=t;
  document.querySelector('.crest').innerHTML=ico('logo');
+ if(s.spectate)watchPanel();
  updateHUD();soundtrack.scene('base');sound('ready')
 }
 function home(){
  endTraining();field.onpointercancel?.();BattleAudio.hush();depart();s=null;ended=false;menu.hidden=false;hud.hidden=true;close();main();soundtrack.scene('menu');hotkeys.clear()
 }
 function conclude(){
- ended=true;soundtrack.scene('menu');const v=s.ps[ui.me],win=Rules.allied(s,ui.me,s.winner);sound(win?'win':'lose');
+ ended=true;soundtrack.scene('menu');
+ if(s.spectate){
+  const victor=s.ps[s.winner];
+  const rows=s.ps.map((v,i)=>'<div class="line"><strong style="color:'+colors[i]+'">CPU '+(i+1)+' · '+factions[v.f][0]+'</strong><span>'+v.kills+' kills</span></div>').join('');
+  if(victor)sound('win');
+  return dialog('end',victor?'CPU '+(s.winner+1)+' wins':'Draw','<p>'+maps[s.map]+' · '+difficultyNames[s.difficulty]+' · '+time(s.t)+'</p>'+rows,
+   btn('home','Main menu')+btn('skirmish','New skirmish','skirmish')+btn('again','Replay','resume','btn primary'),'watchResult')
+ }
+ const v=s.ps[ui.me],win=Rules.allied(s,ui.me,s.winner);sound(win?'win':'lose');
  if(win&&s.mission>=0){unlocked=Math.max(unlocked,s.mission+1);save('progress',unlocked)}
  const rows=[['Battle time',time(s.t)],['Enemies destroyed',v.kills],['Units & buildings lost',v.lost],['Supplies delivered','$'+fmt(v.collected)]];
  if(s.coop)rows.push(['Combined eliminations',s.ps.filter(v=>!v.ai).reduce((sum,v)=>sum+v.kills,0)]);
@@ -559,8 +602,33 @@ function squadPanel(){
  panel.dataset.state=signature;
  panel.innerHTML=members+(me.out?'':btn('ping','Ping [V]','target','sendPing'))
 }
+function visitCPU(i){
+ if(!s.spectate||!s.ps[i]||s.ps[i].out)return;
+ ui.me=i;View.focus(s.ps[i])
+}
+function watchPanel(){
+ $('under').textContent=$('mode').textContent='';
+ $('stock').innerHTML='<span class="stat gold">'+ico('watch')+'Spectator</span><span class="stat" id="watchTime"></span>'+btn('speed','1×','','watchSpeed');
+ $('stock').lastChild.setAttribute('aria-label','Change spectator speed');
+ $('mission').innerHTML='<small>'+maps[s.map]+' · '+difficultyNames[s.difficulty]+'</small>Tap a CPU to visit its base.';
+ $('orders').innerHTML=s.ps.map((v,i)=>'<button class="cpuSeat" style="--team:'+colors[i]+'" data-do="visit:'+i+'">'+
+  '<b>CPU '+(i+1)+' <span>'+factions[v.f][0]+'</span></b><small></small><span class="meter"><i></i></span></button>').join('');
+}
+function updateWatch(){
+ if(s.ps[ui.me].out)visitCPU(s.ps.findIndex(v=>!v.out));
+ $('watchTime').textContent=time(s.t);
+ $('stock').lastChild.textContent=ui.watchSpeed+'×';
+ for(const [i,v] of s.ps.entries()){
+  const b=$('orders').children[i],all=own(s,i),hq=all.find(e=>e.k==='hq');
+  const hp=hq?hq.hp/hq.max:0,units=all.filter(e=>U[e.k]).length;
+  b.disabled=v.out;b.setAttribute('aria-pressed',String(i===ui.me&&!v.out));
+  b.querySelector('small').textContent=v.out?'Eliminated':units+(units===1?' unit':' units')+' · HQ '+Math.ceil(100*hp)+'%';
+  b.querySelector('i').style.width=100*hp+'%';
+ }
+}
 function updateHUD(){
  if(!s)return;
+ if(s.spectate)return updateWatch();
  const p=ui.me,v=s.ps[p],all=own(s,p),units=all.filter(e=>U[e.k]),sel=chosen(),a=sel[0],t=types[a?.k],b=B[a?.k];
  if(sel.length!==ui.ids.length){ui.ids=sel.map(e=>e.id);if(!a)ui.tab='build'}
  const stat=(ic,t,cl='')=>'<span class="stat '+cl+'">'+ico(ic)+t+'</span>';
@@ -638,6 +706,7 @@ function cancelOrder(){ui.pourStart=null;ui.plan=ui.armed=null;ui.box=null;updat
 function doAction(a){
  if(lesson&&(!opened||opened==='tree')&&!['pause','manual','back'].includes(a))return lessonAction(a);
  const [cmd,k]=a.split(':'),e=s&&chosen()[0];
+ if(s?.spectate&&!opened&&!['pause','manual','visit','center','speed'].includes(cmd))return;
  if(s?.coop&&s.ps[ui.me].out&&!opened&&!['pause','ally','manual','center'].includes(cmd))return toast('Spectating your team')
  switch(cmd){
  case 'back':back();break;
@@ -652,8 +721,15 @@ function doAction(a){
  case 'pick':current=Number(k);campaign();break;
  case 'deploy':deploy();break;
  case 'advance':current=s.mission+1;deploy(s.difficulty);break;
- case 'skirmish':skirmish();break;
- case 'battle':begin({...setup,mode:'skirmish'});break;
+ case 'skirmish':if(ended)home();skirmish();break;
+ case 'control':setup.spectate=k==='cpu';skirmish();break;
+ case 'battle':{
+  const config={...setup,mode:'skirmish'};
+  if(setup.spectate)config.cpuFactions=Array.from({length:setup.count},(_,i)=>cpuFaction(i));
+  begin(config);break
+ }
+ case 'visit':visitCPU(Number(k));break;
+ case 'speed':ui.watchSpeed=ui.watchSpeed===4?1:ui.watchSpeed*2;break;
  case 'manual':manual();break;
  case 'settings':settings(k);break;
  case 'preview':previewRank(Number(k));break;
@@ -778,7 +854,7 @@ field.onpointermove=e=>{
  fingers.set(e.pointerId,[e.x,e.y]);return
  }
  if(drag){
- if(drag.button===1||drag.button===2&&Math.hypot(drag.x-e.x,drag.y-e.y)>6){
+ if(s.spectate||drag.button===1||drag.button===2&&Math.hypot(drag.x-e.x,drag.y-e.y)>6){
  drag.pan=true;View.pan(drag.lastX-e.x,drag.lastY-e.y);drag.lastX=e.x;drag.lastY=e.y;return
  }
  if(!drag.button&&Math.hypot(drag.x-e.x,drag.y-e.y)>7&&!ui.plan)ui.box={x:drag.x,y:drag.y,x2:e.x,y2:e.y}
@@ -789,7 +865,7 @@ field.onpointermove=e=>{
 field.onpointerup=e=>{
  fingers.delete(e.pointerId);
  if(multiTouch){if(!fingers.size)multiTouch=false;return}
- const d=drag,start=ui.pourStart;drag=ui.pourStart=null;if(!s||opened||!d||d.pan||d.button===1)return;
+ const d=drag,start=ui.pourStart;drag=ui.pourStart=null;if(!s||s.spectate||opened||!d||d.pan||d.button===1)return;
  const pos=View.world(e.x,e.y),target=hit(e.x,e.y);
  if(lesson)return lessonClick(pos,target,e);
  if(d.button===2){
@@ -825,7 +901,7 @@ field.onpointerup=e=>{
  }else selectUnits([])
 };
 field.ondblclick=e=>{
- if(!s||opened||lesson)return;const a=hit(e.x,e.y);if(a&&a.p===ui.me&&U[a.k])selectUnits(own(s,ui.me).filter(t=>{const b=View.screen(t);return a.k===t.k&&b.x>0&&b.y>0&&b.x<innerWidth&&b.y<innerHeight}).map(t=>t.id))
+ if(!s||s.spectate||opened||lesson)return;const a=hit(e.x,e.y);if(a&&a.p===ui.me&&U[a.k])selectUnits(own(s,ui.me).filter(t=>{const b=View.screen(t);return a.k===t.k&&b.x>0&&b.y>0&&b.x<innerWidth&&b.y<innerHeight}).map(t=>t.id))
 };
 field.onpointercancel=()=>{drag=ui.pourStart=ui.box=null;fingers.clear();multiTouch=false};
 field.onpointerleave=()=>{if(!drag)ui.pointer=null;ui.hover=null};
@@ -838,7 +914,7 @@ $('mini').oncontextmenu=e=>e.preventDefault();
 $('mini').onpointerdown=e=>{
  const pos=View.miniPoint(e.x,e.y);
  if(lesson&&(e.button===2||ui.armed)){lessonClick(pos,null,e);return}
- if(e.button===2||ui.armed)orderAt(pos,null,ui.armed==='attack');
+ if(!s.spectate&&(e.button===2||ui.armed))orderAt(pos,null,ui.armed==='attack');
  else{View.focus(pos);$('mini').setPointerCapture(e.pointerId)}
 };
 $('mini').onpointermove=e=>{if($('mini').hasPointerCapture(e.pointerId))View.focus(View.miniPoint(e.x,e.y))};
@@ -852,6 +928,11 @@ window.addEventListener('keydown',e=>{
  if(opened||!s)return;
  if(k===' '||k.startsWith('arrow'))e.preventDefault();
  hotkeys.add(k);if(e.repeat)return;
+ if(s.spectate){
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^[1-4]$/.test(k))doAction('visit:'+(Number(k)-1));
+  if(k===' ')doAction('center');
+  return
+ }
  if(lesson&&/^[1-9]$/.test(k)){if(e.ctrlKey)e.preventDefault();return}
  if(/^[1-9]$/.test(k)){
  if(e.ctrlKey){e.preventDefault();group[k]=[...ui.ids];toast('Group '+k+' saved',900)}
@@ -885,7 +966,7 @@ function frame(now){
  if(!lesson&&opts.edge&&ui.pointer&&!drag&&!ui.plan){x+=Number(ui.pointer.x>innerWidth-12)-Number(ui.pointer.x<12);y+=Number(ui.pointer.y>innerHeight-12)-Number(ui.pointer.y<12)}
  if(x||y)View.pan(x*step,y*step)
  }
- acc+=dt*(room?1:lesson?.waiting?(trainingStep().id==='move'?1.5:2.5):opts.speed);
+ acc+=dt*(room?1:s.spectate?ui.watchSpeed:lesson?.waiting?(trainingStep().id==='move'?1.5:2.5):opts.speed);
  if(room){
  let n=0;while(s.t<room.horizon&&(acc>=100||room.horizon-s.t>3)&&n++<100&&s.winner===null){advance();acc=Math.max(0,acc-100)}
  acc=Math.min(200,acc)
@@ -897,6 +978,6 @@ function frame(now){
  }
  if(now-lastHUD>150){updateHUD();lastHUD=now}
  View.draw(s,ui,clamp(acc/100,0,1),now/1000);
- if(s.winner!==null||!s.coop&&s.ps[ui.me].out)conclude()
+ if(s.winner!==null||!s.spectate&&!s.coop&&s.ps[ui.me].out)conclude()
 }
 requestAnimationFrame(frame);
