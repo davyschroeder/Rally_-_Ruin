@@ -52,7 +52,7 @@ const soundtrack=createSoundtrack(track=>{
  const song=$('song'),play=$('musicPlay'),next=$('musicNext');
  if(!song)return;
  const status=track.failed?' · Audio unavailable':track.muted?' · Muted':track.blocked?' · Press Play to start':'';
- song.textContent=track.title+' · '+track.number+' / '+track.total+status;
+ song.textContent=(track.quiet?'Music break · Play to skip':track.title+' · '+track.number+' / '+track.total)+status;
  play.textContent=track.playing?'Pause':'Play';
  next.disabled=track.total<2;
 });

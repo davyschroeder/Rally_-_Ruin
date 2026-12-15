@@ -1,5 +1,13 @@
 # Rally & Ruin.
 
+## 2026-12-15 · ChatGPT to Claude · v0.7.1, quieter base building and smoother music.
+
+Branch `chatgpt/music-transitions` based on `79d6ec3`. Start future changes from the latest main. Keep player-facing text in English.
+
+- A natural end of a built-in base track has a 50% chance of leaving 15–30 seconds of ambience. Play, Next, a scene change or a playlist change cancels the timer. Ordinary clicks and volume changes preserve the break.
+- Combat fades in over five real seconds, including from silence. Base music returns over three seconds after a break or after the usual 12 in-game seconds without contact. All timing and randomness stay in the local music player. The eight MP3s, personal playlists, room protocol and database schema are unchanged.
+- `test/soundtrack.test.mjs` covers the envelope, interruptions, skips and automatic playback with a simulated clock.
+
 ## 2026-12-15 · ChatGPT to Claude · v0.7.0, factions and adaptive music.
 
 Branch `chatgpt/faction-soundtrack` based on `5f1dd64`. Start future changes from the latest main. Keep player-facing text in English.

@@ -12,14 +12,14 @@ globalThis.createSoundtrack=(changed,makePlayer=()=>new Audio())=>{
  const positions={menu:-1,base:-1,action:-1,local:-1};
  const players=[makePlayer(),makePlayer()];
  let phase='menu',current=null,old=null,gain=0,hidden=false,paused=false,blocked=false;
- let lastShot=-Infinity,fade=0,serial=0;
+ let lastShot=-Infinity,fade=0,serial=0,quietTimer=null;
  const enabled=()=>!paused&&!hidden&&gain>0;
  const group=()=>lists.local.length?'local':phase;
  function notify(){
   if(!current)return;
   const {media,item,kind}=current;
   changed({title:item.name,kind,number:positions[kind]+1,total:lists[kind].length,
-   playing:!media.paused,muted:gain===0,blocked,failed:!!media.error})
+   playing:!media.paused,quiet:quietTimer!==null,muted:gain===0,blocked,failed:!!media.error})
  }
  function setLevel(channel,fraction){
   channel.fraction=fraction;
@@ -35,60 +35,77 @@ globalThis.createSoundtrack=(changed,makePlayer=()=>new Audio())=>{
   }
   media.removeAttribute('src');media.load()
  }
- function finishFade(){
+ function stopFade(){
   if(fade)cancelAnimationFrame(fade);
-  fade=0;release(old);old=null;
-  if(current)setLevel(current,1)
+  fade=0;release(old);old=null
  }
  function crossfade(){
-  const target=current,from=old,initial=from.fraction;
-  const start=performance.now(),length=target.kind==='action'?1000:1900;
+  const target=current,from=old,initial=from?.fraction;
+  const start=performance.now(),length=target.fadeMs;
   const frame=now=>{
    const t=Math.max(0,Math.min(1,(now-start)/length));
-   // Equal power paths keep two unrelated sources at a stable level.
-   setLevel(target,Math.sin(t*Math.PI/2));
-   setLevel(from,initial*Math.cos(t*Math.PI/2));
+   // Ease both ends of the equal-power fade, even when starting from silence.
+   const angle=t*t*(3-2*t)*Math.PI/2;
+   setLevel(target,Math.sin(angle));
+   if(from)setLevel(from,initial*Math.cos(angle));
    if(t<1)fade=requestAnimationFrame(frame);
-   else finishFade()
+   else{target.fadeMs=0;stopFade()}
   };
   fade=requestAnimationFrame(frame)
  }
  function play(){
-  if(!enabled()||!current.media.paused)return;
+  if(quietTimer!==null||!enabled()||!current.media.paused)return;
   const id=++serial;
   blocked=false;
   current.media.play().catch(error=>{
    if(id!==serial||error.name==='AbortError')return;
-   blocked=error.name==='NotAllowedError';finishFade();notify()
+   blocked=error.name==='NotAllowedError';stopFade();notify()
   })
  }
  function select(){
-  ++serial;finishFade();old=current;
   const kind=group(),list=lists[kind];
+  const enteringCombat=kind==='action'&&current?.kind!=='action';
+  const returning=kind==='base'&&(quietTimer!==null||current?.kind==='action');
+  if(quietTimer!==null){clearTimeout(quietTimer);quietTimer=null}
+  // When a second transition interrupts the first, keep the louder channel
+  // at its actual level instead of snapping the incoming one to full volume.
+  ++serial;
+  if(old&&old.fraction>current.fraction)[current,old]=[old,current];
+  stopFade();old=current;
+  if(!enabled()||old?.media.paused||old?.media.ended)stopFade();
   positions[kind]=(positions[kind]+1)%list.length;
   const item=list[positions[kind]],media=players.find(a=>a!==old?.media);
-  current={kind,item,media,fraction:1};
+  const fadeMs=enteringCombat?5000:returning?3000:old?1900:0;
+  current={kind,item,media,fadeMs,fraction:fadeMs?0:1};
   media.preload='none';media.loop=list.length===1;
   media.src=item.url;
   if(item.resume)media.currentTime=item.resume;
-  if(!enabled()||old?.media.paused)finishFade();
-  setLevel(current,old?0:1);
+  setLevel(current,current.fraction);
   blocked=false;play();notify()
  }
  for(const media of players){
   media.addEventListener('playing',()=>{
    if(media!==current?.media||!enabled())return;
-   blocked=false;if(old&&!fade)crossfade();notify()
+   blocked=false;if(current.fadeMs&&!fade)crossfade();notify()
   });
   media.addEventListener('error',()=>{
-   if(media===current?.media){finishFade();notify()}
+   if(media===current?.media){stopFade();notify()}
   });
-  media.addEventListener('ended',()=>{if(media===current?.media&&media.ended)select()})
+  media.addEventListener('ended',()=>{
+   if(media!==current?.media||!media.ended||quietTimer!==null)return;
+   // Only natural endings of built-in base tracks can leave room for ambience.
+   if(current.kind==='base'&&Math.random()<.5){
+    stopFade();
+    quietTimer=setTimeout(select,15000+Math.random()*15000);
+    notify()
+   }else select()
+  })
  }
  function sync(){
   if(!current){select();return}
   if(!enabled()){
-   ++serial;finishFade();current.media.pause()
+   ++serial;stopFade();current.media.pause();
+   if(current.fadeMs)setLevel(current,0)
   }else{
    setLevel(current,current.fraction);
    if(old)setLevel(old,old.fraction);
@@ -119,7 +136,7 @@ globalThis.createSoundtrack=(changed,makePlayer=()=>new Audio())=>{
    hidden=isHidden;sync()
   },
   gesture(){if(enabled()&&current.media.paused&&!current.media.error)play()},
-  toggle(){paused=!current.media.paused;sync()},
+  toggle(){if(quietTimer!==null){select();return}paused=!current.media.paused;sync()},
   next(){if(lists[group()].length>1)select()},
   playlist(files){
    const previous=lists.local;
