@@ -133,3 +133,35 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
 .factionBrief h3,.network .factionBrief h3{margin:0;color:#ffe0a2}
 .factionBrief p{margin:3px 0 0;font-size:15px}
 .musicControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+
+/* Let the briefing scroll inside the space between the title and controls. */
+#screen{inset:0 0 auto;height:100dvh;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);
+ padding:max(10px,2dvh,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(14px,2dvh,env(safe-area-inset-bottom)) max(3vw,env(safe-area-inset-left))}
+.panel{max-height:100%;min-height:0;max-width:100%;overflow:hidden}
+.panel>.main{min-height:0;overscroll-behavior:contain;touch-action:pan-y}
+.panel>.foot{flex-shrink:0;background:#11181c;position:relative}
+.key .dims{position:absolute;top:3px;right:3px;border-radius:2px;color:#dcf4ef;background:#0b141ada;padding:2px 3px;font:700 11px/1 Barlow}
+#objectivePin{height:var(--r)}
+@media(max-width:640px) and (orientation:portrait){
+ #screen .heading{padding:9px 13px}
+ #screen .heading h1{font-size:30px}
+ #screen .foot{padding:10px 12px;gap:8px}
+ #screen .foot .primary{flex:1}
+ #screen .foot .btn{min-height:44px}
+ #screen .scene{min-height:88px;height:15dvh;margin-bottom:10px}
+ #screen .mission{min-height:37px;padding:7px 10px}
+ #screen .column:has(.mission){gap:5px}
+ .panel .split{grid-template-columns:minmax(0,1fr)}
+ #console{bottom:max(7px,env(safe-area-inset-bottom))}
+ #hud:has(.keys .slab){--dock:145px}
+ .keys:has(.slab){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3px;overflow:visible}
+ .keys:has(.slab) .key{min-width:0;max-width:none;min-height:0;gap:1px;font-size:12px;padding:1px}
+ .keys:has(.slab) .key canvas{height:calc(100% - 25px)}
+ .keys:has(.slab) .key small{font-size:10px}
+ .key .dims{font-size:10px;right:0;top:0}
+ #mode{width:fit-content;max-width:94vw;white-space:nowrap;bottom:auto;top:116px;font-size:13px;padding:6px 10px}
+}
+@media(max-height:500px){
+ #screen{padding-block:max(5px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-bottom))}
+ #screen .foot,#screen .heading{padding-block:5px}
+}

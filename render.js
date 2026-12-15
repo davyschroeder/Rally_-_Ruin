@@ -4,7 +4,7 @@ const {B,U,types,size,colors,clamp,sight,seen,mid}=Rules;
 const el=id=>document.getElementById(id),canvas=el('field'),g=canvas.getContext('2d',{alpha:false}),mini=el('mini'),m=mini.getContext('2d');
 const off=(w,h=w)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a};
 const fog=off(1),fogCtx=fog.getContext('2d'),terrain=off(3072),ground=terrain.getContext('2d');
-const art={},cache={},PI=Math.PI,proj=.7071067812,tilt=.62;
+const art={},cache={},PI=Math.PI,proj=Math.SQRT1_2,tilt=.5;
 const load=Promise.all(['base','mesa','north','props'].map(k=>new Promise((res,rej)=>{
  const img=art[k]=new Image();img.onload=res;img.onerror=rej;img.src='assets/'+k+'.webp'
 })));
@@ -142,7 +142,7 @@ function model(k,p,angle,phase=0,layer='all'){
 }
 function icon(c,k,p=0){
  const ctx=c.getContext('2d'),b=B[k];c.width=150;c.height=100;
- if(k==='concrete'){ctx.save();onTile(ctx,75,52,.44);ctx.drawImage(concrete(p),-half,-half);ctx.restore();return}
+ if(k==='concrete'){ctx.save();onTile(ctx,75,52,1.65);ctx.drawImage(concrete(0),-half,-half,tile,tile);ctx.restore();return}
  ctx.drawImage(b?buildingSprite(k,p):model(k,p,-.48),...(!b&&U[k].home==='barracks'?[-78,-68,300,300]:b?[22,0,106,103]:[0,-13,150,150]));
 }
 function label(x,y,t,col='#fff'){
@@ -268,8 +268,9 @@ function shadowFog(s,p){
  c.globalCompositeOperation='source-over';g.drawImage(fog,0,0,W,H)
 }
 
+const buildingWidth=b=>Math.min(b.r*2.65,Rules.span(b.k)*Rules.grid*Math.SQRT2);
 function paint(e,a,s,ui,now,blend){
- const b=B[e.k],u=types[e.k],paintId=Rules.tint(s,e.p),color=colors[paintId],selected=ui.ids.includes(e.id),hover=ui.hover===e.id,r=b?b.r*1.35:u.r*1.15;
+ const b=B[e.k],u=types[e.k],paintId=Rules.tint(s,e.p),color=colors[paintId],selected=ui.ids.includes(e.id),hover=ui.hover===e.id,r=b?buildingWidth(b)/1.96:u.r*1.15;
  if(a.x<-170||a.x>W+170||a.y<-140||a.y>H+220)return;
  const air=e.k==='wing',alt=air?51+Math.sin(now*3)*3:0;
  g.save();g.translate(a.x,a.y);g.scale(cam.z,cam.z);
@@ -281,8 +282,8 @@ function paint(e,a,s,ui,now,blend){
  const c=sh.getContext('2d');c.filter='blur(5px) brightness(0)';
  c.drawImage(buildingSprite(e.k,0),12,12,232,232);
  }
- soft(r*.13,0,1.26*r,.65*r,.81);
- g.save();g.globalAlpha=.33;g.transform(1,0,-.52,.62,0,0);
+ soft(r*.13,0,1.26*r,tilt*r,.81);
+ g.save();g.globalAlpha=.33;g.transform(1,0,-.52,tilt,0,0);
  g.drawImage(sh,-w*.53,-h*.64,w*1.1,h*1.11);g.restore()
  }else{
  soft(air?12:r*.32,4,r*1.6,r*.79,.74);
@@ -290,14 +291,15 @@ function paint(e,a,s,ui,now,blend){
  }
  }
  if(selected||hover){
- oval(g,0,1,r+5,(r+5)*tilt,color+'1b',selected?'#caefff':color,2);
+ if(b)diamond({x:0,y:0},Rules.span(e.k),color+'1b',selected?'#caefff':color,2);
+ else oval(g,0,1,r+5,(r+5)*tilt,color+'1b',selected?'#caefff':color,2);
  if((b?.dmg||ui.opts.ranges)&&u.dmg)oval(g,0,0,Rules.range(s,e),Rules.range(s,e)*tilt,null,color+'77',1.3)
  }
  g.translate(0,-alt);
  let top=-r-16;
  if(b){
  const w=r*1.96,h=w*.97;top=-h*.72;
- if(e.build){g.globalAlpha=.52;oval(g,0,3,r,r*tilt,'#172a3877',color,2)}
+ if(e.build){g.globalAlpha=.52;diamond({x:0,y:0},Rules.span(e.k),'#172a3877',color,2)}
  const sprite=buildingSprite(e.k,paintId);
  g.drawImage(sprite,-w/2,-h*.725,w,h);g.globalAlpha=1;
  if(e.build){
@@ -390,7 +392,7 @@ function burst(f,s,blend,detailed){
  }else if(f.kind==='heal'&&t<1.4)label(pt.x,pt.y-40-t*42,'+ REPAIR','#94ffbc');
  else if(f.kind==='income'&&t<1.4)label(pt.x,pt.y-40-t*42,'+ SUPPLY','#ffdc78')
 }
-const rx=252/size,ry=313.6/size;
+const rx=252/size,ry=rx;
 function radar(s,p,arr){
  const trans=a=>{const b=plane(a);return [180+b.x*rx,140+b.y*ry]};
  m.fillStyle='#10191c';m.fillRect(0,0,360,280);
@@ -411,38 +413,26 @@ function radar(s,p,arr){
  m.lineWidth=2;m.strokeStyle='#fffc';m.strokeRect(180+(cam.x-W/2/cam.z)*rx,140+(cam.y-center()/cam.z)*ry,W/cam.z*rx,H/cam.z*ry)
 }
 function miniPoint(x,y){const r=mini.getBoundingClientRect();return flat(((x-r.x)/r.width*360-180)/rx,((y-r.y)/r.height*280-140)/ry)}
-// The art is painted once in map space. The minimap, ghost and mouse hit test
-// all use the same centers as the simulation.
+// One surface per simulation tile. All edges share the same 2:1 projection.
 const slabCache=new Map(),tile=Rules.grid,half=tile/2;
-function concrete(p){
- if(slabCache.has(p))return slabCache.get(p);
- const a=off(tile),c=a.getContext('2d');
- c.fillStyle='#353e3e';c.fillRect(0,0,tile,tile);
- for(let i=0;i<16;i++){
-  const x=i%4*56,y=Math.floor(i/4)*56,n=Math.floor(119+rand(i+8)*24);
-  c.fillStyle='#c1c1ad';c.fillRect(x+1,y+1,55,55);
-  c.fillStyle='rgb('+n+','+(n+1)+','+(n-7)+')';c.fillRect(x+2,y+2,54,54);
-  c.fillStyle='#26282055';c.fillRect(x+2,y+54,54,2);
-  for(const u of [6,49])for(const v of [6,49]){
-   c.fillStyle='#e3e5cd77';c.fillRect(x+u,y+v+1,2,2);
-   c.fillStyle='#20262a99';c.fillRect(x+u,y+v,2,2)
-  }
+function concrete(variant){
+ if(slabCache.has(variant))return slabCache.get(variant);
+ const a=off(112),c=a.getContext('2d'),seed=variant*733;
+ const n=155+Math.round(rand(seed+77)*12);
+ const shade=c.createLinearGradient(0,0,105,107);
+ shade.addColorStop(0,'rgb('+(n+15)+','+(n+14)+','+(n+5)+')');
+ shade.addColorStop(1,'rgb('+(n-14)+','+(n-15)+','+(n-23)+')');
+ c.fillStyle=shade;c.fillRect(0,0,112,112);
+ for(let i=0;i<910;i++){
+  c.fillStyle=i%2?'#3a302020':'#fffbe32c';
+  c.fillRect(rand(seed+i+600)*112,rand(seed+i+9887)*112,1+rand(i)*3,1.8)
  }
- for(let i=0;i<4700;i++){
-  c.fillStyle=i%2?'#36281220':'#f6edd722';
-  c.fillRect(rand(i+600)*tile,rand(i+9887)*tile,1+rand(i)*2,1.3)
+ c.fillStyle='#fffee899';c.fillRect(1,1,110,2);c.fillRect(1,1,2,110);
+ c.fillStyle='#41393486';c.fillRect(0,109,112,3);c.fillRect(109,0,3,109);
+ if(variant%3===0)for(const x of [10,101])for(const y of [10,101]){
+  oval(c,x,y+1,2,2,'#efe8d2');oval(c,x,y,2,2,'#6a665b')
  }
- const shade=c.createLinearGradient(0,0,tile,tile);
- shade.addColorStop(0,'#e1ddc637');shade.addColorStop(1,'#15181760');
- c.fillStyle=shade;c.fillRect(0,0,tile,tile);
- c.strokeStyle='#282f30';c.lineWidth=4;c.strokeRect(2,2,tile-4,tile-4);
- c.translate(half,half);
- for(let i=0;i<4;i++){
-  c.rotate(PI/2);c.fillStyle='#253031';c.fillRect(-half,-half,46,10);c.fillRect(-half,-half,10,46);
-  c.fillStyle=colors[p];c.fillRect(-half+2,-half+2,40,4);c.fillRect(-half+2,-half+2,4,40);
-  for(let n=0;n<5;n++)poly(c,[[n*9-24,-110],[n*9-20,-110],[n*9-24,-102],[n*9-28,-102]],'#eec155')
- }
- slabCache.set(p,a);return a
+ slabCache.set(variant,a);return a
 }
 function onTile(ctx,x,y,z){
  ctx.translate(x,y);ctx.scale(z,z*tilt);ctx.rotate(PI/4)
@@ -451,40 +441,59 @@ function diamond(pt,z,fill,stroke,width){
  const r=half*z/proj;
  poly(g,[[pt.x,pt.y-r*tilt],[pt.x+r,pt.y],[pt.x,pt.y+r*tilt],[pt.x-r,pt.y]],fill,stroke,width)
 }
+let gridCache;
 function drawGrid(s,p,plan,z){
  const visible=pt=>pt.x>-tile*z&&pt.y>-half*z&&pt.x<W+tile*z&&pt.y<H+half*z;
+ const surfaces=[];
  for(const f of s.foundations){
   const pt=screen(f);if(!visible(pt)||!seen(s,p,f))continue;
-  diamond({x:pt.x,y:pt.y+4*z},z,'#282823');
-  g.save();onTile(g,pt.x,pt.y,z);g.drawImage(concrete(Rules.tint(s,f.p)),-half,-half);g.restore()
+  const variant=Math.abs(Math.round((f.x*13+f.y*23)/tile))%7;
+  surfaces.push({pt,variant});
+  diamond({x:pt.x,y:pt.y+3*z},z,'#3b3730','#322e28',1)
+ }
+ for(const {pt,variant} of surfaces){
+  g.save();onTile(g,pt.x,pt.y,z);
+  g.drawImage(concrete(variant),-half-.25,-half-.25,tile+.5,tile+.5);
+  g.restore()
  }
  if(!plan)return;
- for(const a of Rules.planGrid(s,p,plan)){
-  const pt=screen(a);if(!visible(pt))continue;
-  const ok=!a.reason,ready=Rules.slabAt(s,a)?.p===p;
-  diamond(pt,z*.987,ok?'#16f3b92b':ready?'#629dc011':'#0b151a20',ok?'#80ffdbdc':ready?'#78d2ee9c':'#d8ece36c',ok?1.8:1);
-  if(ok){
-   g.fillStyle='#d5fff1c0';g.fillRect(pt.x-5,pt.y-1,10,2);g.fillRect(pt.x-1,pt.y-5,2,10)
-  }
+ const key=[p,plan,s.t,s.foundations.length,s.terrainVersion,s.ps[p].cash].join(':');
+ if(gridCache?.state!==s||gridCache.key!==key)gridCache={state:s,key,cells:Rules.planGrid(s,p,plan)};
+ for(const a of gridCache.cells){
+  const pt=screen(a);if(!visible(pt)||a.reason)continue;
+  diamond(pt,z,plan==='concrete'?'#16494340':'#20e5a84c',plan==='concrete'?'#94f4d381':'#b0ffe3ce',1)
  }
 }
 function drawBlueprint(s,p,ui,z){
- const a=Rules.snap(ui.plot||world(ui.pointer.x,ui.pointer.y)),pt=screen(a),b=B[ui.plan];
- const why=Rules.allowed(s,p,ui.plan,a),color=why?'#ff8b76':'#96ffe3';
- const team=Rules.tint(s,p);
- g.save();g.globalAlpha=why ? .42 : .72;
+ const b=B[ui.plan],point=ui.plot||world(ui.pointer.x,ui.pointer.y);
+ const a=ui.plot||Rules.placement(s,p,ui.plan,point),pt=screen(a);
+ let msg,color;
  if(b){
-  const w=b.r*z*2.65;
-  g.drawImage(buildingSprite(ui.plan,team),pt.x-w/2,pt.y-w*.7,w,w*.97);
+  const n=Rules.span(ui.plan),why=Rules.allowed(s,p,ui.plan,a);
+  color=why?'#ff8b76':'#96ffe3';
+  diamond(pt,z*n,color+'3b',color,2);
+  g.save();g.globalAlpha=why?.42:.76;
+  const w=buildingWidth(b)*z;
+  g.drawImage(buildingSprite(ui.plan,Rules.tint(s,p)),pt.x-w/2,pt.y-w*.97*.725,w,w*.97);
   if(b.range)oval(g,pt.x,pt.y,b.range*z,b.range*tilt*z,null,color)
- }else{onTile(g,pt.x,pt.y,z);g.drawImage(concrete(team),-half,-half)}
- g.restore();
- diamond(pt,z,color+'25',color,2.4);
- const msg=why||(b?b.name+' · $'+b.cost:'Concrete · $'+Rules.concreteCost);
- const pad=msg.length*4+10;
+  g.restore();
+  msg=why||(b.name+' · $'+b.cost)
+ }else{
+  const c=ui.plot?Rules.siteOrder(ui.practice,a):{...(ui.pourStart||a),x2:a.x,y2:a.y};
+  const key=[c.x,c.y,c.x2,c.y2].join(':');
+  if(gridCache.order!==key){
+   gridCache.order=key;gridCache.preview=Rules.pourPlan(s,p,c)
+  }
+  const area=gridCache.preview;
+  color=area.reason?'#ff9880':'#96ffe3';
+  for(const f of area.blocked)diamond(screen(f),z,'#ff553444','#ff8b76',1.4);
+  for(const f of area.tiles)diamond(screen(f),z,area.reason?'#dc3e2688':'#23ebac88',color,1.5);
+  if(!area.tiles.length&&!area.blocked.length)diamond(pt,z,'#ef6f433d',color,1.5);
+  msg=area.reason||(area.w+'×'+area.h+' · '+area.tiles.length+' new · $'+area.cost);
+ }
  if(!ui.plot){
-  const below=pt.y+tile*.44*z+19,above=pt.y-tile*.44*z-12;
-  label(clamp(pt.x,pad,W-pad),clamp(below<H-260?below:above,76,H-255),msg,color)
+  const pad=Math.min(W/2,msg.length*4+10),top=pt.y-(b?buildingWidth(b)*z*.76:40*z)-20;
+  label(clamp(pt.x,pad,W-pad),clamp(top<100?pt.y+50*z+22:top,64,H-120),msg,color)
  }
 }
 function draw(s,ui,blend,now){

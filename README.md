@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.7.1 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.8.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -63,7 +63,7 @@ To check the bundle without publishing, run `npm run build:cloudflare`, then `np
 | Stop selected units | X |
 | Select all combat units | F |
 | Construction / tech tree | B / T |
-| Lay a concrete foundation | C, then click a green tile. Shift-click to repeat |
+| Lay a concrete foundation | C, then tap one tile or drag a rectangle. Hold Shift to repeat |
 | Store / recall a control group | Ctrl + 1–9 / 1–9 |
 | Pan / zoom | WASD, arrows, middle-drag / mouse wheel |
 | Return to headquarters | Space |
@@ -73,13 +73,17 @@ To check the bundle without publishing, run `npm run build:cloudflare`, then `np
 
 New battles use a 5,600 × 5,600 map. Start with one Command Center and one Constructor. The tutorial adds a practice tank. The Command Center trains extra Constructors.
 
-1. Press **C** and click a green plot. Each concrete slab costs $50. Hold Shift to place several. Slabs snap to a 25 × 25 grid.
-2. Open **Build** with **B**, choose **Power** and place it on your slab. An idle Constructor will travel there and build it. Select the construction site to check progress.
-3. Build a **Supply Depot**, then **Barracks** and a **Vehicle Factory**. Each needs its own slab. Barracks also unlock Guard Towers. The Factory unlocks the Research Lab, which unlocks the Airfield.
+The Command Center occupies 3 × 3 tiles with one row of concrete around it. Each tile is a 2:1 diamond.
 
-You can lay slabs and start construction within two tiles of the center of any completed building you own. Empty concrete and unfinished structures cannot extend that distance. An unused slab is passable. Sold or destroyed buildings leave their slab available for reuse while in range. Clear any units from the building footprint. Teammates have separate build ranges and foundations.
+1. Choose **Concrete** or press **C**. Tap once for one tile or drag between opposite corners. The preview shows the size, number of new tiles and price. Release to spend $10 per new tile. Existing concrete and blocked tiles cost nothing. If the total exceeds your balance, the whole order is cancelled. Hold Shift to keep placing concrete.
+2. Lay a 2 × 2 foundation, choose **Power** under **Build** and tap the prepared site. An idle Constructor travels there to build the Power Station. Select the construction site to check progress.
+3. Build a **Supply Depot**, then **Barracks** and a **Vehicle Factory**. Barracks also unlock Guard Towers. The Factory unlocks the Research Lab, which unlocks the Airfield.
 
-Start a new match to use the larger starting distances. Older solo saves keep their existing positions and structures. Older tutorial checkpoints restart at the first lesson. For multiplayer, all players should reload and create a fresh room after upgrading.
+Guard Towers need one tile. Power Stations, Supply Depots, Barracks and Research Labs use 2 × 2 tiles. Factories and Airfields need 3 × 3. Clear any units from the building footprint.
+
+You can lay concrete and start construction within eight tiles of the center of any completed building you own. Only finished buildings extend your reach. Empty tiles are passable. Sold or destroyed buildings leave their concrete available for reuse while in range. Teammates have separate build ranges and foundations.
+
+Older solo saves keep their existing positions and structures. Previously purchased slabs convert to individual tiles when loaded. Older tutorial checkpoints restart at the first lesson. For multiplayer, all players should reload and create a fresh room after upgrading.
 
 Keep the Command Center alive. A Supply Depot includes a hauler. The gold caches are finite. A Constructor builds and repairs structures. Build a Vehicle Factory and a Research Lab to reach the advanced branches of the tech tree. Maintain power to keep towers firing and queues moving. In the Support tab, use a recon sweep to scout. Repair drones and emergency credit grants unlock at two and five eliminations.
 

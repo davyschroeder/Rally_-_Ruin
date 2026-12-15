@@ -60,6 +60,18 @@ function restore(s) {
  // Existing bases in old saves keep their locations. New construction always
  // uses the current grid, including when expanding an older save.
  if(!s.foundations)s.foundations=[];
+ if(!s.tileSize){
+  // Old saves had a single record per 224-unit slab. Keep the paid area
+  // usable, and give the original HQ its one-tile perimeter.
+  const legacy=s.foundations;
+  s.foundations=[];s.tileSize=grid;
+  for(const a of legacy){
+   const hq=s.es.some(e=>e.k==='hq'&&e.p===a.p&&atCell(e,a));
+   for(const cell of square(snapCenter(a,hq?5:4),hq?5:4)){
+    if(!slabAt(s,cell))s.foundations.push({...cell,p:a.p})
+   }
+  }
+ }
  if(!s.trees){s.terrainVersion=0;prepareWorld(s)}
  for (const v of s.ps) {
   if (Number.isInteger(v.tp)) continue;
@@ -89,19 +101,36 @@ const allied=(s,p,q)=>p===q||!!(s.coop&&s.ps[p]&&s.ps[q]&&s.ps[p].ai===s.ps[q].a
 const tint=(s,p)=>!s.coop?p:s.ps[p].ai?(p===s.humans?1:4):[0,2,3,5][p];
 const scans=(s,p)=>s.ps.filter((v,i)=>allied(s,p,i)&&!v.out&&v.scan?.until>s.t).map(v=>v.scan);
 // Grid centers are shared by every map, faction and network peer.
-const grid=224,concreteCost=50,reach=2*grid;
-const snap=a=>({x:(Math.floor(a.x/grid)+.5)*grid,y:(Math.floor(a.y/grid)+.5)*grid});
+const grid=56,concreteCost=10,reach=8*grid;
+const widths={hq:3,plant:2,depot:2,barracks:2,factory:3,sentry:1,lab:2,pad:3};
+const span=k=>widths[k]||1;
+const snap=(a,k)=>snapCenter(a,span(k));
+function snapCenter(a,n){
+ const offset=n%2?0:grid/2;
+ const axis=n=>Math.round((n-offset)/grid)*grid+offset;
+ return {x:axis(a.x),y:axis(a.y)}
+}
 const atCell=(a,b)=>a.x===b.x&&a.y===b.y;
 const slabAt=(s,a)=>s.foundations.find(f=>atCell(f,a));
 const inRange=(s,p,a)=>s.es.some(e=>e.p===p&&e.hp>0&&B[e.k]&&!e.build&&dist(e,a)<=reach);
 const plot=(v,i,j)=>({x:v.x+grid*i,y:v.y+grid*j});
-function plots(s,p){
+function square(center,n){
+ const cells=[],r=(n-1)/2;
+ for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)cells.push(plot(center,i,j));
+ return cells
+}
+function siteOrder(k,a){
+ const cells=square(snap(a,k),span(k)),last=cells.at(-1);
+ return {cmd:'concrete',...cells[0],x2:last.x,y2:last.y}
+}
+const cellKey=a=>a.x*size+a.y;
+function plots(s,p,k){
  const cells=new Map();
  for(const e of s.es)if(e.p===p&&e.hp>0&&B[e.k]&&!e.build){
-  const center=snap(e);
-  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+  const center=snap(e,k);
+  for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++){
    const a=plot(center,i,j);
-   if(a.x>0&&a.x<size&&a.y>0&&a.y<size&&dist(a,e)<=reach)cells.set(a.x+','+a.y,a)
+   if(a.x>0&&a.x<size&&a.y>0&&a.y<size&&dist(a,e)<=reach)cells.set(cellKey(a),a)
   }
  }
  return [...cells.values()]
@@ -126,7 +155,7 @@ function init(opt={}){
  const coop=mode==='online'&&!!opt.coop&&players?.length>=2&&players.length<=4;
  const bases=coop?coopHomes(players.length,opt.bots===1?1:2):homes;
  const count=coop?bases.length:opt.count??2;
- const s={mode,mission,map,difficulty,fog,seq:1,t:0,es:[],ps:[],foundations:[],ore:[],rocks:[],fx:[],hold:0,winner:null};
+ const s={mode,mission,map,difficulty,fog,seq:1,t:0,es:[],ps:[],tileSize:grid,foundations:[],ore:[],rocks:[],fx:[],hold:0,winner:null};
  // Keep local camera, settings and selection out of the replicated state.
  if(coop){s.coop=true;s.humans=players.length}
  for(let i=0;i<bases.length;i++){
@@ -138,7 +167,7 @@ function init(opt={}){
   s.ps.push({f:seat?seat.f:(faction+i)%3,name:seat?seat.name:ai?'CPU '+index:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:mission===1?profile.guard:profile.first+Math.max(0,index)*85});
   const at=(k,a,b)=>make(s,i,k,x+a*dx,y+b*dy);
   at('hq',0,0);at('rig',105,-105);
-  s.foundations.push({x,y,p:i});
+  for(const a of square({x,y},5))s.foundations.push({...a,p:i});
   if(mode==='tutorial'&&i===0)at('tank',275,100);
   if(ai&&difficulty===3)at('tank',268,137)
  }
@@ -183,34 +212,83 @@ function permit(s,p,k){
  if(!s.es.some(e=>e.p===p&&e.k==='rig'&&e.hp>0&&!e.task))return 'No idle constructor';
  return ''
 }
-function area(s,p,k,a,obs){
- if(a.x<=0||a.y<=0||a.x>=size||a.y>=size)return 'Outside map';
- if(!inRange(s,p,a))return 'Beyond build range · Max 2 tiles';
- const slab=slabAt(s,a);
- if(slab&&slab.p!==p)return 'Concrete belongs to another base';
- if(k==='concrete'&&slab)return 'Concrete already laid';
- if(k!=='concrete'&&!slab)return 'Lay concrete first · C';
- if(dist(a,mid)<grid)return 'Relay site reserved';
+function survey(s){
+ return {slabs:new Map(s.foundations.map(f=>[cellKey(f),f])),nav:indexWorld(obstacles(s))}
+}
+function area(s,p,k,a,site,prepare=false){
+ const n=span(k),half=n*grid/2;
+ if(a.x<half||a.y<half||a.x>size-half||a.y>size-half)return 'Outside map';
+ if(!inRange(s,p,a))return 'Beyond build range · Max 8 tiles';
+ const at=cell=>site?site.slabs.get(cellKey(cell)):slabAt(s,cell);
  if(k==='concrete'){
-  // Keep the entire square clear of trees, rocks, resources and structures.
-  for(const o of obs||obstacles(s)){
-   const dx=Math.max(0,Math.abs(a.x-o.x)-grid/2),dy=Math.max(0,Math.abs(a.y-o.y)-grid/2);
+  const slab=at(a);
+  if(slab)return slab.p!==p?'Concrete belongs to another base':'Concrete already laid';
+  if(dist(a,mid)<224)return 'Relay site reserved';
+  for(const o of site?site.nav.bins[bin(a)]:obstacles(s)){
+   const dx=Math.max(0,Math.abs(a.x-o.x)-half),dy=Math.max(0,Math.abs(a.y-o.y)-half);
    if(dx*dx+dy*dy<o.r*o.r)return 'Area obstructed'
   }
  }else{
-  const r=footprint(B[k]);
-  if(s.es.some(e=>e.hp>0&&B[e.k]&&dist(a,e)<r+footprint(e)+12))return 'Plot occupied';
-  if(s.es.some(e=>U[e.k]&&!isAir(e)&&e.hp>0&&dist(e,a)<r+footprint(e)+1))return 'Unit in construction area'
+  if(s.es.some(e=>e.hp>0&&B[e.k]&&
+   Math.max(Math.abs(a.x-e.x),Math.abs(a.y-e.y))<half+span(e.k)*grid/2))return 'Plot occupied';
+  if(s.es.some(e=>U[e.k]&&!isAir(e)&&e.hp>0&&
+   Math.hypot(Math.max(0,Math.abs(a.x-e.x)-half),Math.max(0,Math.abs(a.y-e.y)-half))<footprint(e)+1))return 'Unit in construction area';
+  for(const cell of square(a,n)){
+   const f=at(cell);
+   if(f&&f.p!==p)return 'Concrete belongs to another base';
+   if(!f){
+    if(!prepare)return 'Lay '+n+'×'+n+' concrete first · C';
+    const why=area(s,p,'concrete',cell,site);if(why)return why
+   }
+  }
  }
  return ''
 }
 function allowed(s,p,k,a){
  const why=permit(s,p,k);
- return why||!a?why:area(s,p,k,snap(a))
+ return why||!a?why:area(s,p,k,snap(a,k))
+}
+// Pick a legal footprint under the pointer, even on the edge of a small pad.
+function placement(s,p,k,point){
+ const a=snap(point,k);
+ if(!B[k]||!area(s,p,k,a))return a;
+ const options=square(snap(point),span(k)).sort((x,y)=>dist(x,point)-dist(y,point));
+ return options.find(cell=>!area(s,p,k,cell))||a
 }
 function planGrid(s,p,k){
- const obs=obstacles(s),why=permit(s,p,k);
- return plots(s,p).map(a=>({...a,reason:why||area(s,p,k,a,obs)}))
+ const site=survey(s),why=permit(s,p,k);
+ if(k==='concrete')return plots(s,p,k).map(a=>({...a,reason:why||area(s,p,k,a,site)}));
+ // Show the union of buildable footprints, not overlapping building ghosts.
+ const cells=new Map();
+ if(!why)for(const f of s.foundations)if(f.p===p){
+  const n=span(k),a=plot(f,(n-1)/2,(n-1)/2);
+  if(!area(s,p,k,a,site))for(const cell of square(a,n))cells.set(cellKey(cell),cell)
+ }
+ return [...cells.values()]
+}
+// Preview and replay use the same rectangle and cost. Overlapping existing
+// pavement never costs extra. An unaffordable gesture commits nothing.
+function pourPlan(s,p,order,site=survey(s)){
+ const start=snap(order),end=snap({x:order.x2??order.x,y:order.y2??order.y});
+ const w=1+Math.abs(start.x-end.x)/grid,h=1+Math.abs(start.y-end.y)/grid;
+ const plan={w,h,tiles:[],blocked:[],cost:0,reason:''};
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w>24||h>24){
+  plan.reason='Choose up to 24 × 24 tiles';return plan
+ }
+ const left=Math.min(start.x,end.x),top=Math.min(start.y,end.y);
+ let first='';
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const a={x:left+i*grid,y:top+j*grid},why=area(s,p,'concrete',a,site);
+  if(!why)plan.tiles.push(a);
+  else{
+   if(!first)first=why;
+   if(why!=='Concrete already laid')plan.blocked.push(a)
+  }
+ }
+ plan.cost=plan.tiles.length*concreteCost;
+ if(!plan.tiles.length)plan.reason=first||'No clear tiles';
+ else if(plan.cost>s.ps[p].cash)plan.reason='Insufficient credits';
+ return plan
 }
 const bounded=a=>({x:clamp(Math.round(a.x),40,size-40),y:clamp(Math.round(a.y),40,size-40)});
 function goal(e,a,attack=false,target=0){
@@ -239,11 +317,12 @@ function action(s,p,c){
  v.cool[k]=s.t+cooldown;return '';
  }
  if((c.cmd==='concrete'||c.cmd==='build'&&Object.hasOwn(B,k))&&pos){
- const cell=snap(c),kind=c.cmd==='concrete'?'concrete':k;
- const why=allowed(s,p,kind,cell);if(why)return why;
- if(kind==='concrete'){
-  s.foundations.push({...cell,p});v.cash-=concreteCost;return ''
+ if(c.cmd==='concrete'){
+  const plan=pourPlan(s,p,c);if(plan.reason)return plan.reason;
+  for(const tile of plan.tiles)s.foundations.push({...tile,p});
+  v.cash-=plan.cost;return ''
  }
+ const cell=snap(c,k),why=allowed(s,p,k,cell);if(why)return why;
  const rig=nearest(cell,all.filter(x=>x.k==='rig'&&!x.task));
  const b=make(s,p,k,cell.x,cell.y,true);v.cash-=B[k].cost;s.terrainVersion++;
  goal(rig,b);rig.task=b.id;return '';
@@ -289,7 +368,8 @@ function action(s,p,c){
 // Footprints are measured on the ground, before isometric projection.
 // Plants tall enough to hide a vehicle are part of the shared world.
 const hull={tank:33,siege:33,rover:22,hauler:25,rig:25,team:15,lancer:15,wing:27};
-const footprint=e=>B[e.k]?Math.round(1.13*B[e.k].r):hull[e.k];
+// A building cannot block a clear tile immediately beside its foundation.
+const footprint=e=>B[e.k]?span(e.k)*grid/2:hull[e.k];
 const isAir=e=>e.k==='wing';
 const tau=2*Math.PI;
 const turnDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -660,11 +740,13 @@ function aiBuild(s,p,v,all,level){
  if(!k||level===0&&k==='sentry'&&s.t<1250||permit(s,p,k))return;
  const dx=v.x<mid.x?1:-1,dy=v.y<mid.y?1:-1;
  const [i,j]={plant:[0,-1],depot:[-1,-1],barracks:[1,0],factory:[0,1],sentry:[1,1],lab:[-1,0]}[k];
- const ideal=plot(snap(v),i*dx,j*dy);
- const choices=plots(s,p).sort((a,b)=>dist(a,ideal)-dist(b,ideal));
+ const ideal=plot(snap(v),4*i*dx,4*j*dy),ground=survey(s);
+ const choices=plots(s,p,k).sort((a,b)=>dist(a,ideal)-dist(b,ideal));
  for(const a of choices){
-  if(s.es.some(e=>U[e.k]&&!isAir(e)&&e.hp>0&&dist(e,a)<footprint(B[k])+footprint(e)+1))continue;
-  if(!slabAt(s,a)&&(v.cash<B[k].cost+concreteCost||action(s,p,{cmd:'concrete',...a})))continue;
+  if(area(s,p,k,a,ground,true))continue;
+  const order=siteOrder(k,a),plan=pourPlan(s,p,order,ground);
+  if(v.cash<B[k].cost+plan.cost)continue;
+  if(plan.cost&&action(s,p,order))continue;
   if(!action(s,p,{cmd:'build',k,...a}))break
  }
 }
@@ -739,5 +821,5 @@ function step(s){
  }
  if(!s.ps[0].out&&((s.mission===1&&s.t>=2400)||(s.mission===2&&s.ps[0].collected>=12000)||(s.mission===3&&s.hold>=750)))s.winner=0;
 }
-return {B,U,types,grid,concreteCost,reach,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();
