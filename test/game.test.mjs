@@ -1,3 +1,4 @@
+import {add,developed} from './fixtures.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import '../simulation.js';
@@ -8,13 +9,18 @@ function play(s,n){for(let i=0;i<n;i++)step(s)}
 const two=[{name:'Amber',f:0},{name:'Blue',f:1}];
 test('collect, construct across the base, train, rally, save, resume',()=>{
  const s=init({players:two});
- assert.equal(action(s,0,{cmd:'build',k:'factory',x:498,y:2529}),'');
- assert.equal(action(s,0,{cmd:'build',k:'factory',x:498,y:2529}),'No idle constructor');
- play(s,260);assert(has(s,0,'factory'));assert(s.ps[0].collected>400);
+ for(const [k,i,j] of [['plant',0,1],['depot',-1,1],['barracks',1,0],['factory',0,-1]]){
+  const cell=Rules.plot(s.ps[0],i,j);
+  assert.equal(action(s,0,{cmd:'concrete',...cell}),'');
+  assert.equal(action(s,0,{cmd:'build',k,...cell}),'');
+  assert.equal(action(s,0,{cmd:'build',k,...cell}),'No idle constructor');
+  play(s,260);assert(has(s,0,k))
+ }
+ assert(s.ps[0].collected>400);
  assert.equal(action(s,0,{cmd:'build',k:'tower',x:620,y:2180}),'Invalid order');
- assert.equal(action(s,0,{cmd:'build',k:'plant',x:620,y:2180}),'Area obstructed');
+ assert.equal(action(s,0,{cmd:'build',k:'plant',x:784,y:4816}),'Plot occupied');
  const fac=own(s,0).find(a=>a.k==='factory');
- const rally={x:1110,y:2120};
+ const rally={x:1240,y:4150};
  action(s,0,{cmd:'rally',id:fac.id,...rally});
  assert.equal(action(s,0,{cmd:'train',id:fac.id,k:'tank'}),'');
  play(s,30);const clone=JSON.parse(JSON.stringify(s));
@@ -23,7 +29,7 @@ test('collect, construct across the base, train, rally, save, resume',()=>{
  assert(dist(own(s,0).filter(a=>a.k==='tank').at(-1),rally)<80);
 });
 test('research costs, queue refunds, unlocks and low power',()=>{
- const s=init({players:two,funds:25000,mission:4});
+ const s=developed({players:two,funds:25000,mission:4});
  const fac=own(s,0).find(e=>e.k==='factory'),v=s.ps[0];
  v.tp=Object.values(tech).reduce((sum,t)=>sum+t[1],0);
  assert.match(action(s,0,{cmd:'train',id:fac.id,k:'siege'}),/Requires/);
@@ -43,7 +49,7 @@ test('campaign endings, elimination and timed objectives',()=>{
  const s=init({mission:i,players:two});
  if(i===1)s.t=2399;
  else if(i===2)s.ps[0].collected=12000;
- else if(i===3){s.hold=749;Object.assign(own(s,0).find(a=>a.k==='tank'),mid)}
+ else if(i===3){s.hold=749;add(s,0,'tank',mid.x,mid.y)}
  else own(s,1).find(a=>a.k==='hq').hp=0;
  step(s);assert.equal(s.winner,0)
  }
@@ -51,9 +57,10 @@ test('campaign endings, elimination and timed objectives',()=>{
 });
 test('attack-move crosses the map and resolves combat',()=>{
  const s=init({players:two});
+ add(s,0,'tank');
  const ids=own(s,0).filter(a=>Rules.U[a.k]?.dmg).map(a=>a.id);
- action(s,0,{cmd:'move',ids,attack:true,x:2180,y:620});
- play(s,640);
+ action(s,0,{cmd:'move',ids,attack:true,x:s.ps[1].x,y:s.ps[1].y});
+ play(s,1300);
  assert(s.ps[0].kills+s.ps[1].kills>0);
 });
 test('four players, authentication, host authority, duplicate orders, capacity and replays',async()=>{
@@ -103,12 +110,12 @@ test('a seat opens when a guest leaves the lobby',async()=>{
 test('support targets require rank, recharge and expire',()=>{
  const s=init({players:two});
  assert.equal(Rules.seen(s,0,s.ps[1]),false);
- assert.equal(action(s,0,{cmd:'support',k:'scan',x:2180,y:620}),'');
+ assert.equal(action(s,0,{cmd:'support',k:'scan',x:s.ps[1].x,y:s.ps[1].y}),'');
  assert.equal(Rules.seen(s,0,s.ps[1]),true);
- assert.match(action(s,0,{cmd:'support',k:'scan',x:2180,y:620}),/recharging/);
+ assert.match(action(s,0,{cmd:'support',k:'scan',x:s.ps[1].x,y:s.ps[1].y}),/recharging/);
  assert.match(action(s,0,{cmd:'support',k:'reserve'}),/eliminations/);
  play(s,181);assert.equal(Rules.seen(s,0,s.ps[1]),false);
- s.ps[0].kills=5;const t=own(s,0).find(a=>a.k==='tank');t.hp=12;
+ s.ps[0].kills=5;const t=add(s,0,'tank');t.hp=12;
  assert.equal(action(s,0,{cmd:'support',k:'field',x:t.x,y:t.y}),'');assert(t.hp>12);
  assert.equal(action(s,0,{cmd:'support',k:'reserve'}),'');
 });
@@ -135,7 +142,7 @@ test('research spends and refunds only TP, including with zero credits',()=>{
  play(s,509);assert.equal(v.tp,0);step(s);assert.equal(v.tp,1)
 });
 test('a powered lab doubles passive income and preserves progress across outages',()=>{
- const s=init({players:two,mission:4}),v=s.ps[0];
+ const s=developed({players:two,mission:4}),v=s.ps[0];
  play(s,299);assert.equal(v.tp,1);step(s);assert.equal(v.tp,2);
  play(s,40);assert.equal(v.tpTicks,80);
  for(const a of own(s,0))if(a.k==='plant')action(s,0,{cmd:'sell',id:a.id});
@@ -149,7 +156,8 @@ test('legacy saves migrate once and retain completed and active research',()=>{
 });
 test('tank shots, promotions, impact rank and elimination awards',()=>{
  const s=init({players:two}),v=s.ps[0];
- const tank=own(s,0).find(a=>a.k==='tank');
+ const tank=add(s,0,'tank');
+ for(let i=0;i<6;i++)add(s,1,'team',4560+i*50,980);
  const targets=own(s,1).filter(a=>Rules.U[a.k]);
  s.es=s.es.filter(a=>a.k==='hq'||a===tank||a.p===1);
  for(let i=0;i<7;i++){
@@ -191,7 +199,7 @@ function checkSegment(a,b,o,clearance){
 }
 function testLane(){
  const s=init({players:two,fog:false});
- const tank=own(s,0).find(a=>a.k==='tank');
+ const tank=add(s,0,'tank');
  s.es=s.es.filter(a=>a.k==='hq'||a===tank);
  s.rocks=[];s.trees=[];s.ore=[];
  Object.assign(tank,{x:825,y:1400,dir:Math.PI});
@@ -225,7 +233,7 @@ test('a blocked destination resolves to free ground and a sealed wall stays soli
  play(s,85);
  assert(!tank.dest);assert(dist(rock,tank)>=rock.r+Rules.footprint(tank));
  assert(dist(rock,tank)<160);
- for(let y=0;y<=2800;y+=100)s.rocks.push({x:1450,y,r:62});
+ for(let y=0;y<=Rules.size;y+=100)s.rocks.push({x:1450,y,r:62});
  action(s,0,{cmd:'move',ids:[tank.id],x:1760,y:1400});
  play(s,175);assert(tank.x<1400);
  action(s,0,{cmd:'stop',ids:[tank.id]});
@@ -233,13 +241,16 @@ test('a blocked destination resolves to free ground and a sealed wall stays soli
 });
 test('new construction forces a safe detour and cannot be placed on a unit',()=>{
  const s=init({players:two,fog:false});
- const tank=own(s,0).find(a=>a.k==='tank');
- Object.assign(tank,{x:1020,y:1400,dir:0});
+ const tank=add(s,0,'tank');
+ Object.assign(tank,{x:1008,y:1456,dir:0});
+ for(const a of [s.es[0],s.foundations[0]])Object.assign(a,{x:1232,y:1680});
  s.rocks=[];s.trees=[];s.ore=[];
- const to={x:1790,y:1400};
+ const to={x:1790,y:1456};
  action(s,0,{cmd:'move',ids:[tank.id],...to});play(s,8);
+ assert.equal(action(s,0,{cmd:'concrete',...Rules.snap(tank)}),'');
  assert.equal(Rules.allowed(s,0,'plant',tank),'Unit in construction area');
- assert.equal(action(s,0,{cmd:'build',k:'plant',x:1570,y:1400}),'');
+ assert.equal(action(s,0,{cmd:'concrete',x:1456,y:1456}),'');
+ assert.equal(action(s,0,{cmd:'build',k:'plant',x:1456,y:1456}),'');
  const plant=s.es.at(-1);
  const r=Rules.footprint(plant)+Rules.footprint(tank);
  for(let i=0;i<170&&tank.dest;i++){
@@ -249,14 +260,14 @@ test('new construction forces a safe detour and cannot be placed on a unit',()=>
 });
 test('all four formations pass the base and cross each map with separate slots',()=>{
  for(let map=0;map<3;map++)for(let formation=0;formation<Rules.formations.length;formation++){
-  const s=init({map,players:two,mission:4});
+  const s=developed({map,players:two,mission:4});
   const group=own(s,0).filter(a=>Rules.U[a.k]?.dmg);
   const obs=Rules.obstacles(s);
-  for(const [x,y] of [[345,1825],[1300,1450],[2100,1300],[1111,2100],[450,2485]]){
+  for(const [x,y] of [[440,4400],[1800,3110],[3810,2530],[1710,3800],[490,5250]]){
    action(s,0,{cmd:'move',ids:group.map(a=>a.id),x,y,formation});
    const slots=group.map(a=>a.dest);
    assert.equal(new Set(slots.map(p=>p.x+','+p.y)).size,group.length);
-   for(let i=0;i<470&&group.some(a=>a.dest);i++){
+   for(let i=0;i<700&&group.some(a=>a.dest);i++){
     const prev=group.map(a=>({x:a.x,y:a.y}));step(s);
     for(const [j,a] of group.entries()){
      const r=Rules.footprint(a);
@@ -275,7 +286,7 @@ test('all four formations pass the base and cross each map with separate slots',
 test('migrating an old map clears obsolete paths and routed games resume exactly',()=>{
  const s=init({players:two});
  delete s.trees;delete s.terrainVersion;
- const tank=own(s,0).find(a=>a.k==='tank');
+ const tank=add(s,0,'tank');
  tank.path=[{x:0,y:0}];Object.assign(tank,s.rocks[1]);
  Rules.restore(s);assert(s.trees.length>0);assert(!tank.path);
  assert(dist(tank,s.rocks[1])>=Rules.footprint(tank)+s.rocks[1].r);
@@ -285,17 +296,17 @@ test('migrating an old map clears obsolete paths and routed games resume exactly
 });
 test('large tank formations find parking around a crowded rock cluster',()=>{
  for(let map=0;map<3;map++)for(let formation=0;formation<4;formation++){
-  const s=init({players:two,map}),tank=s.es.find(a=>a.k==='tank');
+  const s=init({players:two,map}),tank=add(s,0,'tank');
   s.es=s.es.filter(a=>a.k==='hq');
   const group=[],obs=Rules.obstacles(s);
   for(let i=0;i<12;i++){
-   const unit={...tank,id:s.seq++,x:500+80*(i%4),y:1800-80*Math.floor(i/4)};
+   const unit={...tank,id:s.seq++,x:500+80*(i%4),y:4430-80*Math.floor(i/4)};
    if(obs.every(o=>dist(o,unit)>34+o.r)){group.push(unit);s.es.push(unit)}
   }
   assert(group.length>=10);
-  action(s,0,{cmd:'move',ids:group.map(e=>e.id),x:1710,y:1000,formation});
+  action(s,0,{cmd:'move',ids:group.map(e=>e.id),x:s.rocks[1].x,y:s.rocks[1].y,formation});
   const targets=group.map(e=>e.dest);
-  while(s.t<670&&group.some(a=>a.dest)){
+  while(s.t<1030&&group.some(a=>a.dest)){
    step(s);
    for(const a of group)for(const b of group)if(a.id<b.id)assert(dist(a,b)>=2*Rules.footprint(a)-.001)
   }

@@ -111,16 +111,17 @@ function enterStep(index){
  ui.box=null;ui.hover=0;ui.pointer=null;ui.plan=null;ui.armed='';ui.plot=null;
  const id=a.id;
  const selected={
-  move:'tank',home:'tank',build:'depot',blueprint:'depot',place:'depot',
+  move:'tank',home:'tank',build:'hq',
   train:'factory',tech:'factory',plates:'factory',army:'tank'
  }[id];
  const entity=selected&&Training.find(s,selected);
- ui.ids=entity?[entity.id]:index>=12?Training.army(s).map(e=>e.id):[];
+ const line=trainingSteps.findIndex(t=>t.id==='line');
+ ui.ids=entity?[entity.id]:index>=line?Training.army(s).map(e=>e.id):[];
  ui.tab=entity&&B[entity.k]?'produce':ui.ids.length?'units':'build';
- if(['blueprint','place'].includes(id))ui.tab='build';
+ if(a.construction)ui.tab='build';
  if(['scan','locate'].includes(id))ui.tab='support';
- ui.formation=index>12?1:0;
- if(id==='place'){ui.plan='factory';ui.plot=Training.mark(s,'site')}
+ ui.formation=index>line?1:0;
+ if(a.plan){ui.plan=a.plan;ui.plot=Training.mark(s,a.mark)}
  if(id==='locate')ui.armed='scan';
  if(id==='finish')ui.armed='attack';
  if(id==='attack'||id==='finish')s.ps[0].scan={...Training.mark(s,'base'),until:s.t+180};
@@ -144,7 +145,7 @@ function focusLesson(){
   id==='train'?Training.find(s,'factory'):
   id==='home'?Training.find(s,'tank'):
   ['army','line','support','scan'].includes(id)?Training.find(s,'tank'):
-  ['build','blueprint'].includes(id)?Training.find(s,'depot'):
+  id==='build'||a.construction?Training.find(s,'hq'):
   ['tech','plates'].includes(id)?Training.find(s,'factory'):s.ps[0]);
  const small=innerWidth<700;
  const zoom=clamp(Math.min(innerWidth/900,innerHeight/625),.54,1.22);
@@ -185,8 +186,8 @@ function placePin(){
  const pin=$('objectivePin'),a=trainingStep(),point=Training.mark(s,a.mark);
  if(!point||lesson.waiting||opened){pin.hidden=true;return}
  const {x,y}=View.screen(point),z=View.cam.z;
- const r=(B[point.k]?.r*1.35|| (a.mark==='site'?108:a.pick?49:58))*z;
- const above=B[point.k]||a.mark==='site'?r*1.35:r*.88;
+ const r=(B[point.k]?.r*1.35|| (a.plan?108:a.pick?49:58))*z;
+ const above=B[point.k]||a.plan?r*1.35:r*.88;
  const off=x<22||x>innerWidth-22||y<70||y>innerHeight-115;
  pin.hidden=false;
  if(pin.dataset.step!==a.id){
@@ -353,7 +354,8 @@ screenEl.oninput=e=>{
 function manual(){
  const help=[
  ['Guided training','Choose Tutorial in the main menu for a safe practice battle. Show target restores the view. Do it for me performs the current action. Open Menu to retry a step or leave.'],
- ['Establish your base','Keep your Command Center alive. Choose Build, select a structure and click clear ground in sight. An idle Constructor travels there. Select the Command Center to train another.'],
+ ['Establish your base','Start with your Command Center and one Constructor. Press C and click a green plot to lay $50 concrete. Hold Shift to repeat. Each finished building extends your reach by two tiles. Empty slabs stay usable after demolition.'],
+ ['Unlock buildings','Use Build [B] to place a Power Station on your concrete, then a Depot, Barracks and Factory. Each needs its own slab and an idle Constructor. Train extra Constructors at the Command Center.'],
  ['Gather supplies','Place a Supply Depot close to a gold cache. Its free hauler collects credits automatically. Select a hauler and right-click another cache to redirect it.'],
  ['Give orders','Click a unit or drag a box around several. Shift adds to your selection. Right-click terrain to move or an enemy to attack. Press Q then click to attack-move. X stops the group. On touchscreens tap a destination.'],
  ['Move in formation','Select several units. Use G or the formation button under Orders to cycle Compact, Line, Column and Wedge. Right-click to move. Compact lets units travel at their own speed. The other formations match the slowest unit.'],
@@ -406,9 +408,9 @@ function pause(){
 
 // Private room token stays in this tab. The short code is only for joining.
 async function request(data){
- const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:5}),signal:AbortSignal.timeout(6800)});
+ const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:6}),signal:AbortSignal.timeout(6800)});
  if(!r.headers.get('content-type')?.includes('json'))throw Error('Use the multiplayer server address to join.');
- const a=await r.json();if(!r.ok){const err=Error(a.error);err.fatal=[403,404].includes(r.status);throw err}return a
+ const a=await r.json();if(!r.ok){const err=Error(a.error);err.fatal=[403,404].includes(r.status)||r.status===409&&a.error?.includes('game version');throw err}return a
 }
 function rememberSeat(value){
  try{if(value)sessionStorage.setItem('rr.seat',JSON.stringify(value));else sessionStorage.removeItem('rr.seat')}catch{}
@@ -560,11 +562,13 @@ function updateHUD(){
  }
  if(s.coop||!room&&!lesson)detail+=' · '+difficultyNames[s.difficulty];
  $('mission').innerHTML='<small>'+detail+'</small>'+objective;
- $('mode').textContent=ui.plan?'Place '+B[ui.plan].name+' · Right-click to cancel':ui.armed?(ui.armed==='ping'?'Mark the map for your team':support[ui.armed]?.[0]||'Choose a destination')+' · Esc cancels':'';
+ $('mode').textContent=ui.plan?(ui.plan==='concrete'?'Concrete · $50 · Range 2 tiles · Shift to repeat':'Place '+B[ui.plan].name+' on concrete · Esc cancels'):ui.armed?(ui.armed==='ping'?'Mark the map for your team':support[ui.armed]?.[0]||'Choose a destination')+' · Esc cancels':'';
+ const next=['plant','depot','barracks','factory'].find(k=>!all.some(e=>e.k===k));
+ const instruction=next?'Next • '+B[next].name+'. Lay concrete [C] within two tiles of a finished building.':'Select a production building to train units. Use [C] to expand your base.';
  const meter=f=>'<span class="meter"><i style="width:'+clamp(f*100,0,100)+'%"></i></span>';
- $('detail').innerHTML=a?'<small>'+factions[v.f][0]+(sel.length===1&&a.k==='tank'?' · '+Explosions.ranks[a.level]:'')+'</small><h3>'+(sel.length>1?sel.length+' units selected':t.name)+'</h3>'+meter(a.hp/a.max)+'<p>'+(a.build?'Building · '+Math.ceil(a.build/10)+'s':a.queue.length?U[a.queue[0].k].name+' · '+Math.ceil(a.queue[0].left/10)+'s · Queue '+a.queue.length:sel.length>1?'Right-click to move or engage.':t.info)+'</p>':'<small>'+factions[v.f][0]+'</small><h3>Base operations</h3><p>Place a structure or select a production building to train units.</p>';
+ $('detail').innerHTML=a?'<small>'+factions[v.f][0]+(sel.length===1&&a.k==='tank'?' · '+Explosions.ranks[a.level]:'')+'</small><h3>'+(sel.length>1?sel.length+' units selected':t.name)+'</h3>'+meter(a.hp/a.max)+'<p>'+(a.build?'Building · '+Math.ceil(a.build/10)+'s':a.queue.length?U[a.queue[0].k].name+' · '+Math.ceil(a.queue[0].left/10)+'s · Queue '+a.queue.length:sel.length>1?'Right-click to move or engage.':t.info)+'</p>':'<small>'+factions[v.f][0]+'</small><h3>Base operations</h3><p>'+instruction+'</p>';
  const prod=b?Object.values(U).filter(t=>t.home===a.k):[];
- const sig=JSON.stringify([ui.tab,ui.formation,ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
+ const sig=JSON.stringify([ui.tab,ui.formation,ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,v.cash>=Rules.concreteCost,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
  if(sig===renderKey)return;renderKey=sig;
  let content='';
  if(ui.tab==='support'){
@@ -574,7 +578,8 @@ function updateHUD(){
  content+='<button class="key support" data-do="ability:'+k+'" data-tip="'+info+' Recharges in '+cool/10+' seconds.">'+ico(icon)+name+'<small>'+detail+'</small></button>';
  }
  }else if(ui.tab==='build'){
- for(const k of Object.keys(B).slice(1))content+=slot(k,!!Rules.allowed(s,p,k))
+ content+='<button data-do="slot:concrete" class="key slab '+(Rules.allowed(s,p,'concrete')?'unavailable ':ui.plan==='concrete'?'chosen':'')+'" data-tip="Concrete [C] · Lay a foundation within two tiles of a finished building. Hold Shift for multiple tiles."><canvas data-pic="concrete"></canvas>Concrete<small>$'+Rules.concreteCost+'</small></button>';
+ for(const k of ['plant','depot','barracks','factory','sentry','lab','pad'])content+=slot(k,!!Rules.allowed(s,p,k))
  }else if(ui.tab==='produce'&&b){
  if(!a.build){
  for(const u of prod)content+=slot(u.k,v.cash<u.cost||u.tech&&!v.tech[u.tech]);
@@ -682,7 +687,7 @@ function doAction(a){
  else{ui.armed=k;ui.plan=null}
  break}
  case 'slot':
- if(B[k]){const why=Rules.allowed(s,ui.me,k);if(why){toast(why);break}ui.plan=k;ui.armed=null}
+ if(B[k]||k==='concrete'){ui.tab='build';const why=Rules.allowed(s,ui.me,k);if(why){toast(why);break}ui.plan=k;ui.armed=null}
  else if(e)issue({cmd:'train',id:e.id,k});break;
  case 'sell':case 'cancel':if(e)issue({cmd,id:e.id});break;
  case 'move':case 'attack':case 'rally':
@@ -764,7 +769,13 @@ field.onpointerup=e=>{
  if(ui.plan||ui.armed)cancelOrder();else orderAt(pos,target);
  return
  }
- if(ui.plan){if(!issue({cmd:'build',k:ui.plan,...pos}))cancelOrder();return}
+ if(ui.plan){
+  const cell=Rules.snap(pos),why=Rules.allowed(s,ui.me,ui.plan,cell);
+  if(why){sound('deny');toast(why);return}
+  const slab=ui.plan==='concrete';
+  if(!issue(slab?{cmd:'concrete',...cell}:{cmd:'build',k:ui.plan,...cell})&&!(slab&&e.shiftKey))cancelOrder();
+  return
+ }
  if(ui.box){
  const {x,y,x2,y2}=ui.box;ui.box=null;
  const ids=own(s,ui.me).filter(a=>{const b=View.screen(a);return U[a.k]&&b.x>=Math.min(x,x2)&&b.x<=Math.max(x,x2)&&b.y>=Math.min(y,y2)&&b.y<=Math.max(y,y2)}).map(a=>a.id);
@@ -810,7 +821,7 @@ window.addEventListener('keydown',e=>{
  else if(group[k])selectUnits(group[k].filter(id=>living(s,id)));
  return
  }
- const a={' ':'center',t:'tree',q:'attack',v:'ping',b:'tab:build',f:'army',g:'formation',x:'stop'}[k];if(a)doAction(a)
+ const a={' ':'center',t:'tree',q:'attack',v:'ping',b:'tab:build',c:'slot:concrete',f:'army',g:'formation',x:'stop'}[k];if(a)doAction(a)
 });
 window.onkeyup=e=>hotkeys.delete(e.key.toLowerCase());
 window.onblur=()=>{hotkeys.clear();ui.pointer=null;field.onpointercancel()};

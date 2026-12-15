@@ -6,7 +6,7 @@ const code5=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>alphabet
 const response=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const error=(message,status=400)=>response({error:message},status);
 const stamp="CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)";
-const commands=new Set(['ping','support','train','build','cancel','research','abort','sell','rally','surrender','stop','move']);
+const commands=new Set(['ping','support','train','concrete','build','cancel','research','abort','sell','rally','surrender','stop','move']);
 function sanitize(c){
  if(!c||!commands.has(c.cmd))return null;
  const a={cmd:c.cmd};
@@ -37,6 +37,7 @@ async function rooms(req,db){
  await q('DELETE FROM rooms WHERE born<?',now-ttl).run();
  await q('DELETE FROM orders WHERE code NOT IN (SELECT code FROM rooms)').run();
  const ps=[makePlayer()],map=[0,1,2].includes(body.map)?body.map:0;
+ if(body.protocol===6)ps[0].protocol=6;
  if(body.coop===true)Object.assign(ps[0],{coop:true,bots:body.bots===1?1:2,difficulty:[0,1,2,3].includes(body.difficulty)?body.difficulty:1});
  for(let i=0;i<5;i++){
  const code=code5();
@@ -51,7 +52,7 @@ async function rooms(req,db){
  if(!room||now-room.born>ttl)return error('Room closed or expired.',404);
  const ps=JSON.parse(room.roster),p=ps.findIndex(x=>x.token===token);
  const update=async(start=room.start)=>!!(await q('UPDATE rooms SET roster=?,start=?,rev=rev+1 WHERE code=? AND rev=?',JSON.stringify(ps),start,code,room.rev).run()).meta.changes;
- if(ps[0].coop&&body.protocol!==5&&op!=='leave')return error('Update Rally & Ruin to join this co-op room.',409);
+ if(op!=='leave'&&((body.protocol??5)!==(ps[0].protocol??5)||ps[0].coop&&!body.protocol))return error('Update Rally & Ruin and start a new room with the same game version.',409);
  if(op==='join'){
  if(room.start)return error('Match already in progress.');
  if(ps.length>=4)return error('All four seats are taken.');

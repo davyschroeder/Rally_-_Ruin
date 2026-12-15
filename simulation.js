@@ -1,6 +1,6 @@
 // Rally & Ruin. Fixed-step rules shared by solo play, multiplayer and tests.
 globalThis.Rules = (() => {
-const size=2800, tick=100, cap=64, mid={x:size/2,y:size/2};
+const size=5600, tick=100, cap=64, mid={x:size/2,y:size/2};
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const maps=['Cinder Pass','Eden Valley','Frostline'];
 const factions=[
@@ -20,10 +20,10 @@ function building(k,name,hp,cost,time,radius,power,need,info){
  B[k]={k,name,hp,cost,time:time*10,r:radius,power,need,info,frame:Object.keys(B).length,b:true};
 }
 building('hq','Command Center',3200,0,0,85,12,null,'Trains constructors and funds your base. Protect it at all costs.');
-building('plant','Power Station',1150,600,7,63,24,null,'Produces 24 power. Low power stalls defenses and slows production.');
-building('barracks','Barracks',1200,650,8,66,-4,null,'Trains infantry and field specialists.');
+building('plant','Power Station',1150,600,7,63,24,'hq','Produces 24 power. Low power stalls defenses and slows production.');
+building('barracks','Barracks',1200,650,8,66,-4,'depot','Trains infantry and field specialists.');
 building('factory','Vehicle Factory',1800,1450,14,79,-8,'barracks','Produces armored vehicles and mobile artillery.');
-building('depot','Supply Depot',1200,900,10,66,-3,null,'Includes a hauler. Build close to a gold supply cache.');
+building('depot','Supply Depot',1200,900,10,66,-3,'plant','Includes a hauler. Build close to a gold supply cache.');
 building('lab','Research Lab',1350,1200,12,70,-7,'factory','Unlocks tiers II and III. Doubles passive Tech Points while powered.');
 building('sentry','Guard Tower',900,720,8,42,-5,'barracks','Automated defense against ground and air units.');
 building('pad','Airfield',1600,1650,15,80,-8,'lab','Produces Kestrel aircraft with Flight systems.');
@@ -57,6 +57,9 @@ function techRate(s,p) {
  return !s.ps[p].low && has(s,p,'lab') ? 2 : 1;
 }
 function restore(s) {
+ // Existing bases in old saves keep their locations. New construction always
+ // uses the current grid, including when expanding an older save.
+ if(!s.foundations)s.foundations=[];
  if(!s.trees){s.terrainVersion=0;prepareWorld(s)}
  for (const v of s.ps) {
   if (Number.isInteger(v.tp)) continue;
@@ -85,9 +88,27 @@ const levels=[
 const allied=(s,p,q)=>p===q||!!(s.coop&&s.ps[p]&&s.ps[q]&&s.ps[p].ai===s.ps[q].ai);
 const tint=(s,p)=>!s.coop?p:s.ps[p].ai?(p===s.humans?1:4):[0,2,3,5][p];
 const scans=(s,p)=>s.ps.filter((v,i)=>allied(s,p,i)&&!v.out&&v.scan?.until>s.t).map(v=>v.scan);
+// Grid centers are shared by every map, faction and network peer.
+const grid=224,concreteCost=50,reach=2*grid;
+const snap=a=>({x:(Math.floor(a.x/grid)+.5)*grid,y:(Math.floor(a.y/grid)+.5)*grid});
+const atCell=(a,b)=>a.x===b.x&&a.y===b.y;
+const slabAt=(s,a)=>s.foundations.find(f=>atCell(f,a));
+const inRange=(s,p,a)=>s.es.some(e=>e.p===p&&e.hp>0&&B[e.k]&&!e.build&&dist(e,a)<=reach);
+const plot=(v,i,j)=>({x:v.x+grid*i,y:v.y+grid*j});
+function plots(s,p){
+ const cells=new Map();
+ for(const e of s.es)if(e.p===p&&e.hp>0&&B[e.k]&&!e.build){
+  const center=snap(e);
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+   const a=plot(center,i,j);
+   if(a.x>0&&a.x<size&&a.y>0&&a.y<size&&dist(a,e)<=reach)cells.set(a.x+','+a.y,a)
+  }
+ }
+ return [...cells.values()]
+}
 function coopHomes(n,bots){
- const south=n===2?[[620,2220],[2180,2220]]:n===3?[[510,2140],[2290,2140],[1400,2400]]:[[495,2085],[2305,2085],[1100,2420],[1700,2420]];
- return south.concat(bots===1?[[1400,450]]:[[620,550],[2180,550]])
+ const south=n===2?[[784,4816],[4816,4816]]:n===3?[[784,4592],[4816,4592],[2800,4816]]:[[784,4592],[4816,4592],[2128,4816],[3472,4816]];
+ return south.concat(bots===1?[[2800,784]]:[[784,784],[4816,784]])
 }
 function make(s,p,k,x,y,site=false){
  const t=types[k], player=s.ps[p], max=Math.round(t.hp*(player.f===0&&t.home==='factory'?1.2:1));
@@ -98,39 +119,38 @@ const own=(s,p)=>s.es.filter(e=>e.p===p&&e.hp>0);
 const living=(s,id)=>s.es.find(e=>e.id===id&&e.hp>0);
 const has=(s,p,k)=>s.es.some(e=>e.p===p&&e.k===k&&e.hp>0&&!e.build);
 const nearest=(a,items,score=dist)=>{let d=Infinity,res;for(const b of items){const dd=score(a,b);if(dd<d){d=dd;res=b}}return res};
-const homes=[[620,2180],[2180,620],[620,620],[2180,2180]];
+const homes=[[784,4816],[4816,784],[784,784],[4816,4816]];
 function init(opt={}){
  const {map=0,faction=0,mode='skirmish',mission=-1,funds=5500,players=null,fog=true}=opt;
  const difficulty=Number.isInteger(opt.difficulty)&&levels[opt.difficulty]?opt.difficulty:1,profile=levels[difficulty];
  const coop=mode==='online'&&!!opt.coop&&players?.length>=2&&players.length<=4;
  const bases=coop?coopHomes(players.length,opt.bots===1?1:2):homes;
  const count=coop?bases.length:opt.count??2;
- const s={mode,mission,map,difficulty,fog,seq:1,t:0,es:[],ps:[],ore:[],rocks:[],fx:[],hold:0,winner:null};
+ const s={mode,mission,map,difficulty,fog,seq:1,t:0,es:[],ps:[],foundations:[],ore:[],rocks:[],fx:[],hold:0,winner:null};
  // Keep local camera, settings and selection out of the replicated state.
  if(coop){s.coop=true;s.humans=players.length}
  for(let i=0;i<bases.length;i++){
-  const [x,y]=bases[i],dx=x<1400?1:-1,dy=y<1400?1:-1;
-  s.ore.push({x:x-407*dx,y:y-220*dy,amount:36000});
+  const [x,y]=bases[i],dx=x<mid.x?1:-1,dy=y<mid.y?1:-1;
+  s.ore.push({x:x-470*dx,y:y-235*dy,amount:36000});
   if(i>=count)continue;
   const ai=coop?i>=s.humans:!players&&i!==0;
   const seat=players?.[i],index=coop?i-s.humans+1:i;
   s.ps.push({f:seat?seat.f:(faction+i)%3,name:seat?seat.name:ai?'CPU '+index:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:mission===1?profile.guard:profile.first+Math.max(0,index)*85});
   const at=(k,a,b)=>make(s,i,k,x+a*dx,y+b*dy);
-  at('hq',0,0);at('plant',-105,177);at('depot',-204,-28);at('barracks',55,-175);
-  at('hauler',-286,-100);at('rig',127,-49);at('tank',170,126);at('rover',254,22);
-  at('team',250,96);at('team',208,160);at('lancer',322,38);
-  if(ai||mission>0){at('factory',59,214)}
-  if(ai&&difficulty===3)at('tank',268,137);
-  if(ai&&difficulty>0)at('sentry',292,195);
-  if(mission===4&&!ai){at('tank',276,135);at('plant',-260,160);at('lab',-310,322)}
+  at('hq',0,0);at('rig',105,-105);
+  s.foundations.push({x,y,p:i});
+  if(mode==='tutorial'&&i===0)at('tank',275,100);
+  if(ai&&difficulty===3)at('tank',268,137)
  }
- for(let i=0;i<4;i++){
-  const a=i*Math.PI/2+map*.35;
-  const cache={x:Math.round(1400+Math.cos(a)*682),y:Math.round(1400+Math.sin(a)*682),amount:28000};
-  if(!coop||!s.es.some(e=>B[e.k]&&dist(cache,e)<footprint(e)+105))s.ore.push(cache);
+ // Two belts of neutral resources and scattered terrain flank the approach
+ // to the central relay. Keep a clear starting zone around every base.
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6+map*.24,r=i%2?1740:950;
+  s.ore.push({x:Math.round(mid.x+Math.cos(a)*r),y:Math.round(mid.y+Math.sin(a)*r),amount:i%2?24000:32000});
   for(let j=0;j<3;j++){
-   const angle=a+.48+j*.12,r=map===0?453:map===1?576:388;
-   s.rocks.push({x:Math.round(1400+Math.cos(angle)*r),y:Math.round(1400+Math.sin(angle)*r),r:34+j%2*13});
+   const angle=a+.26+j*.055,d=(i%2?1380:510)+map*68;
+   const o={x:Math.round(mid.x+Math.cos(angle)*d),y:Math.round(mid.y+Math.sin(angle)*d),r:34+j%2*13};
+   if(!s.ps.some(v=>dist(v,o)<730)&&s.ore.every(t=>dist(t,o)>130))s.rocks.push(o)
   }
  }
  s.terrainVersion=0;prepareWorld(s);power(s);return s;
@@ -146,23 +166,51 @@ function power(s){
  });
 }
 function range(s,e){return (types[e.k].range||0)*(s.ps[e.p].tech.optics?1.12:1)}
-function sight(e){return e.build?130:e.k==='rover'?545:e.k==='hq'?590:e.k==='siege'?470:types[e.k].b?380:365}
+function sight(e){return e.build?130:e.k==='rover'?545:e.k==='hq'?590:e.k==='siege'?470:types[e.k].b?reach+115:365}
 function seen(s,p,a){
  if(!s.fog||allied(s,p,a.p))return true;
  if(s.ps.some((v,i)=>!v.out&&v.scan?.until>s.t&&allied(s,p,i)&&dist(a,v.scan)<510))return true;
  return s.es.some(e=>allied(s,p,e.p)&&e.hp>0&&dist(e,a)<sight(e)+(types[a.k]?.r||0))
 }
-function allowed(s,p,k,a){
- const b=B[k];if(!b||k==='hq')return 'Invalid blueprint';
- if(s.ps[p].cash<b.cost)return 'Insufficient credits';
+// A paid plot is permanent and passable. Only completed structures project
+// build range. Reject invalid orders before changing any money or terrain.
+function permit(s,p,k){
+ const b=B[k];
+ if(k==='concrete')return s.ps[p].cash<concreteCost?'Insufficient credits':'';
+ if(!b||k==='hq')return 'Invalid blueprint';
  if(b.need&&!has(s,p,b.need))return 'Requires '+B[b.need].name;
- if(!own(s,p).some(e=>e.k==='rig'&&!e.task))return 'No idle constructor';
- if(!a)return '';
- if(!seen(s,p,a)||Math.min(a.x,a.y,size-a.x,size-a.y)<b.r+35)return 'Outside construction zone';
- const r=footprint(b);
- if(obstacles(s).some(e=>dist(e,a)<r+e.r+15)||dist(a,mid)<r+57)return 'Area obstructed';
- if(s.es.some(e=>U[e.k]&&!isAir(e)&&e.hp>0&&dist(e,a)<r+footprint(e)+1))return 'Unit in construction area';
- return '';
+ if(s.ps[p].cash<b.cost)return 'Insufficient credits';
+ if(!s.es.some(e=>e.p===p&&e.k==='rig'&&e.hp>0&&!e.task))return 'No idle constructor';
+ return ''
+}
+function area(s,p,k,a,obs){
+ if(a.x<=0||a.y<=0||a.x>=size||a.y>=size)return 'Outside map';
+ if(!inRange(s,p,a))return 'Beyond build range · Max 2 tiles';
+ const slab=slabAt(s,a);
+ if(slab&&slab.p!==p)return 'Concrete belongs to another base';
+ if(k==='concrete'&&slab)return 'Concrete already laid';
+ if(k!=='concrete'&&!slab)return 'Lay concrete first · C';
+ if(dist(a,mid)<grid)return 'Relay site reserved';
+ if(k==='concrete'){
+  // Keep the entire square clear of trees, rocks, resources and structures.
+  for(const o of obs||obstacles(s)){
+   const dx=Math.max(0,Math.abs(a.x-o.x)-grid/2),dy=Math.max(0,Math.abs(a.y-o.y)-grid/2);
+   if(dx*dx+dy*dy<o.r*o.r)return 'Area obstructed'
+  }
+ }else{
+  const r=footprint(B[k]);
+  if(s.es.some(e=>e.hp>0&&B[e.k]&&dist(a,e)<r+footprint(e)+12))return 'Plot occupied';
+  if(s.es.some(e=>U[e.k]&&!isAir(e)&&e.hp>0&&dist(e,a)<r+footprint(e)+1))return 'Unit in construction area'
+ }
+ return ''
+}
+function allowed(s,p,k,a){
+ const why=permit(s,p,k);
+ return why||!a?why:area(s,p,k,snap(a))
+}
+function planGrid(s,p,k){
+ const obs=obstacles(s),why=permit(s,p,k);
+ return plots(s,p).map(a=>({...a,reason:why||area(s,p,k,a,obs)}))
 }
 const bounded=a=>({x:clamp(Math.round(a.x),40,size-40),y:clamp(Math.round(a.y),40,size-40)});
 function goal(e,a,attack=false,target=0){
@@ -190,10 +238,14 @@ function action(s,p,c){
  }
  v.cool[k]=s.t+cooldown;return '';
  }
- if(c.cmd==='build'&&pos&&Object.hasOwn(B,k)){
- const why=allowed(s,p,k,pos);if(why)return why;
- const rig=nearest(pos,all.filter(x=>x.k==='rig'&&!x.task));
- const b=make(s,p,k,pos.x,pos.y,true);v.cash-=B[k].cost;s.terrainVersion++;
+ if((c.cmd==='concrete'||c.cmd==='build'&&Object.hasOwn(B,k))&&pos){
+ const cell=snap(c),kind=c.cmd==='concrete'?'concrete':k;
+ const why=allowed(s,p,kind,cell);if(why)return why;
+ if(kind==='concrete'){
+  s.foundations.push({...cell,p});v.cash-=concreteCost;return ''
+ }
+ const rig=nearest(cell,all.filter(x=>x.k==='rig'&&!x.task));
+ const b=make(s,p,k,cell.x,cell.y,true);v.cash-=B[k].cost;s.terrainVersion++;
  goal(rig,b);rig.task=b.id;return '';
  }
  if(c.cmd==='train'&&e&&Object.hasOwn(U,k)&&U[k].home===e.k&&!e.build){
@@ -246,11 +298,11 @@ function plantTrees(s) {
  let seed=127913+s.map*86471;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const trees=[];
- for(let i=0;i<464;i++){
+ for(let i=0;i<1430;i++){
   const x=Math.round(60+random()*(size-120)),y=Math.round(60+random()*(size-120));
   const w=Math.round(72+random()*64),r=Math.ceil(w*.325),a={x,y,w,r};
-  if(i>=158&&Math.min(x,y,size-x,size-y)>215)continue;
-  if((s.coop?s.ps.some(v=>dist(a,v)<425+r):homes.some(([hx,hy])=>dist(a,{x:hx,y:hy})<425+r))||dist(a,mid)<230)continue;
+  if(i>=555&&Math.min(x,y,size-x,size-y)>215)continue;
+  if(s.ps.some(v=>dist(a,v)<675+r)||dist(a,mid)<230)continue;
   if(s.rocks.some(b=>dist(a,b)<r+b.r+45)||s.ore.some(b=>dist(a,b)<r+110))continue;
   if(trees.some(b=>dist(a,b)<r+b.r+34))continue;
   if(s.es.some(b=>B[b.k]&&dist(a,b)<r+footprint(b)+18))continue;
@@ -269,7 +321,7 @@ const bucket=175,stride=size/bucket;
 function indexWorld(obs,units=[]){
  const bins=Array.from({length:stride*stride},()=>[]);
  for(const o of obs){
-  const reach=o.r+36;
+  const reach=o.r+78;
   const x0=Math.max(0,Math.floor((o.x-reach)/bucket)),x1=Math.min(stride-1,Math.floor((o.x+reach)/bucket));
   const y0=Math.max(0,Math.floor((o.y-reach)/bucket)),y1=Math.min(stride-1,Math.floor((o.y+reach)/bucket));
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)bins[x+y*stride].push(o)
@@ -286,7 +338,7 @@ function intersects(a,dx,dy,len,o,r){
 function clear(nav,a,b,r){
  if(outside(b))return false;
  const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy||1;
- const list=bin(a)===bin(b)&&r<=36?nav.bins[bin(b)]:nav.obs;
+ const list=r<=36&&(bin(a)===bin(b)||len<=42*42)?nav.bins[bin(b)]:nav.obs;
  for(const o of list)if(intersects(a,dx,dy,len,o,r+o.r))return false;
  return true
 }
@@ -440,7 +492,7 @@ function blocker(nav,e,b){
 function travel(s,e,to,stop,nav){
  const u=U[e.k],v=s.ps[e.p],air=isAir(e),r=footprint(e);
  const d=dist(e,to);
- if(d<=stop+1.5){e.path=null;e.retry=0;return true}
+ if(d<=stop+(stop>3?2.5:1.5)){e.path=null;e.retry=0;return true}
  const traffic=e.retry>=4;
  if(e.path&&e.planId!==s.terrainVersion){
   // Distant construction must not interrupt a convoy mid-turn.
@@ -575,7 +627,7 @@ function logistics(s,e,v,obs){
  if(!travel(s,e,target,footprint(target)+footprint(e)+13,obs))return;
  if(target.build){
  target.build--;target.hp=Math.min(target.max,target.hp+.82*target.max/B[target.k].time);
- if(!target.build){effect(s,'done',target);if(target.k==='depot'&&own(s,e.p).filter(x=>U[x.k]).length<cap)spawn(s,target,'hauler',obs.units)}
+ if(!target.build){e.task=e.dest=e.path=null;effect(s,'done',target);if(target.k==='depot'&&own(s,e.p).filter(x=>U[x.k]).length<cap)spawn(s,target,'hauler',obs.units)}
  }else if(v.cash>=2){v.cash-=2;target.hp=Math.min(target.max,target.hp+7)}
  return;
  }
@@ -596,21 +648,37 @@ function logistics(s,e,v,obs){
  }
  if(e.dest&&travel(s,e,e.dest,0,obs)){e.dest=e.focus=e.path=null;e.manual=false;e.pace=0}
 }
+function aiBuild(s,p,v,all,level){
+ const rig=all.find(e=>e.k==='rig'&&!e.task);
+ if(!rig){
+  if(!all.some(e=>e.k==='rig')){const h=all.find(e=>e.k==='hq');if(h&&!h.queue.length)action(s,p,{cmd:'train',k:'rig',id:h.id})}
+  return
+ }
+ const site=all.find(e=>e.build&&!all.some(a=>a.task===e.id));
+ if(site){goal(rig,site);rig.task=site.id;return}
+ const k=v.low?'plant':['plant','depot','barracks','factory','sentry','lab'].find(key=>!all.some(e=>e.k===key));
+ if(!k||level===0&&k==='sentry'&&s.t<1250||permit(s,p,k))return;
+ const dx=v.x<mid.x?1:-1,dy=v.y<mid.y?1:-1;
+ const [i,j]={plant:[0,-1],depot:[-1,-1],barracks:[1,0],factory:[0,1],sentry:[1,1],lab:[-1,0]}[k];
+ const ideal=plot(snap(v),i*dx,j*dy);
+ const choices=plots(s,p).sort((a,b)=>dist(a,ideal)-dist(b,ideal));
+ for(const a of choices){
+  if(s.es.some(e=>U[e.k]&&!isAir(e)&&e.hp>0&&dist(e,a)<footprint(B[k])+footprint(e)+1))continue;
+  if(!slabAt(s,a)&&(v.cash<B[k].cost+concreteCost||action(s,p,{cmd:'concrete',...a})))continue;
+  if(!action(s,p,{cmd:'build',k,...a}))break
+ }
+}
 function ai(s,p,v){
  const level=s.difficulty,profile=levels[level],all=own(s,p),others=s.ps.filter((x,i)=>!allied(s,p,i)&&!x.out);
  if(!others.length)return;
  if(s.t%profile.produce===0){
  if(v.kills>=5&&(!v.cool.reserve||s.t>=v.cool.reserve))action(s,p,{cmd:'support',k:'reserve'});
  if(v.kills>=2&&(!v.cool.field||s.t>=v.cool.field))action(s,p,{cmd:'support',k:'field',x:v.x,y:v.y});
- const q=all.find(e=>e.k===(s.t%90===0?'barracks':'factory')&&!e.queue.length);
- if(q&&all.length<profile.army)action(s,p,{cmd:'train',id:q.id,k:q.k==='factory'?s.t%120?'tank':'rover':s.t%180?'team':'lancer'});
- if(all.some(e=>e.k==='rig'&&!e.task)){
- let k=v.low?'plant':['depot','barracks','factory','sentry','lab'].find(k=>!all.some(e=>e.k===k));
- if(k&&!(level===0&&k==='sentry'&&s.t<1250))for(let j=0;j<20;j++){
- const a=j*2.4,r=170+j*11;
- if(!action(s,p,{cmd:'build',k,x:v.x+r*Math.cos(a),y:v.y+r*Math.sin(a)}))break;
- }
- }
+ aiBuild(s,p,v,all,level);
+ const ready=all.filter(e=>!e.build&&!e.queue.length);
+ const factory=ready.find(e=>e.k==='factory');
+ const q=(s.t%90===0||!factory?ready.find(e=>e.k==='barracks'):factory)||factory;
+ if(q&&all.length<profile.army&&(all.some(a=>a.k==='factory')||v.cash>=B.factory.cost+concreteCost+400||!all.some(a=>U[a.k]?.dmg)))action(s,p,{cmd:'train',id:q.id,k:q.k==='factory'?s.t%120?'tank':'rover':s.t%180?'team':'lancer'});
  if(!v.research&&v.tp>0&&(level>0||s.t>1000)){
   const priority=['plates','engine','optics','hull','over','cargo','grid','grant','flight'];
   const k=priority.find(k=>!v.tech[k]&&(!tech[k][3]||v.tech[tech[k][3]]&&has(s,p,'lab')));
@@ -620,6 +688,7 @@ function ai(s,p,v){
  if(s.t>=v.next){
  const target=s.mission===3?mid:nearest(v,others);
  const send=all.filter(e=>U[e.k]?.dmg&&!e.dest).slice(0,3+level+v.waves);
+ if(!send.length)return;
  action(s,p,{cmd:'move',ids:send.map(e=>e.id),x:target.x,y:target.y,attack:true});
  v.waves++;v.next=s.t+(s.mission===1?profile.relief:profile.interval);
  }
@@ -670,5 +739,5 @@ function step(s){
  }
  if(!s.ps[0].out&&((s.mission===1&&s.t>=2400)||(s.mission===2&&s.ps[0].collected>=12000)||(s.mission===3&&s.hold>=750)))s.winner=0;
 }
-return {B,U,types,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,grid,concreteCost,reach,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();

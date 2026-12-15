@@ -3,7 +3,7 @@ globalThis.View = (() => {
 const {B,U,types,size,colors,clamp,sight,seen,mid}=Rules;
 const el=id=>document.getElementById(id),canvas=el('field'),g=canvas.getContext('2d',{alpha:false}),mini=el('mini'),m=mini.getContext('2d');
 const off=(w,h=w)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a};
-const fog=off(1),fogCtx=fog.getContext('2d'),terrain=off(2400),ground=terrain.getContext('2d');
+const fog=off(1),fogCtx=fog.getContext('2d'),terrain=off(3072),ground=terrain.getContext('2d');
 const art={},cache={},PI=Math.PI,proj=.7071067812,tilt=.62;
 const load=Promise.all(['base','mesa','north','props'].map(k=>new Promise((res,rej)=>{
  const img=art[k]=new Image();img.onload=res;img.onerror=rej;img.src='assets/'+k+'.webp'
@@ -37,12 +37,12 @@ function makeMap(index){
  // The outer rim of the source textures contains painted cliffs. Keep them
  // beyond the playable area so solid objects always have a real footprint.
  const inset=index===1 ? .14 : .115;
- ground.drawImage(img,img.width*inset,(index===2?hh:0)+hh*inset,img.width*(1-2*inset),hh*(1-2*inset),0,0,2400,2400);ground.filter='none';
+ ground.drawImage(img,img.width*inset,(index===2?hh:0)+hh*inset,img.width*(1-2*inset),hh*(1-2*inset),0,0,terrain.width,terrain.height);ground.filter='none';
  // Crushed stone, scree and brush over the broad landscape texture.
- for(let i=0;i<17600;i++){
- const x=rand(i)*2400,y=rand(i+11)*2400,r=rand(i+231);
+ for(let i=0;i<57000;i++){
+ const x=rand(i)*terrain.width,y=rand(i+11)*terrain.height,r=rand(i+231);
  ground.fillStyle=i%2?'#21180b27':'#ffffdd33';ground.fillRect(x,y,1+r*2,1.3);
- if(i%11===0){oval(ground,x,y,r*5+1,r*2+1,'#130d0952');oval(ground,x-1,y-2,r*4+1,r*2,index===2?'#8a949e':index===1?'#777452':'#a67950');}
+ if(i%15===0){oval(ground,x,y,r*5+1,r*2+1,'#130d0952');oval(ground,x-1,y-2,r*4+1,r*2,index===2?'#8a949e':index===1?'#777452':'#a67950');}
  }
 }
 function buildingSprite(k,p){
@@ -142,6 +142,7 @@ function model(k,p,angle,phase=0,layer='all'){
 }
 function icon(c,k,p=0){
  const ctx=c.getContext('2d'),b=B[k];c.width=150;c.height=100;
+ if(k==='concrete'){ctx.save();onTile(ctx,75,52,.44);ctx.drawImage(concrete(p),-half,-half);ctx.restore();return}
  ctx.drawImage(b?buildingSprite(k,p):model(k,p,-.48),...(!b&&U[k].home==='barracks'?[-78,-68,300,300]:b?[22,0,106,103]:[0,-13,150,150]));
 }
 function label(x,y,t,col='#fff'){
@@ -166,7 +167,7 @@ function supplies(a,pt){
 }
 // Short ground cover can be crossed. Tall props are drawn in depth order with
 // buildings and mobile units using the exact locations from the simulation.
-const brush=Array.from({length:430},(_,i)=>({
+const brush=Array.from({length:1420},(_,i)=>({
  x:rand(i*2+71)*size,y:rand(i*3+917)*size,w:10+rand(i+667)*15
 }));
 function landscape(s,items){
@@ -389,10 +390,11 @@ function burst(f,s,blend,detailed){
  }else if(f.kind==='heal'&&t<1.4)label(pt.x,pt.y-40-t*42,'+ REPAIR','#94ffbc');
  else if(f.kind==='income'&&t<1.4)label(pt.x,pt.y-40-t*42,'+ SUPPLY','#ffdc78')
 }
+const rx=252/size,ry=313.6/size;
 function radar(s,p,arr){
- const trans=a=>{const b=plane(a);return [180+b.x*.09,140+b.y*.112]};
+ const trans=a=>{const b=plane(a);return [180+b.x*rx,140+b.y*ry]};
  m.fillStyle='#10191c';m.fillRect(0,0,360,280);
- m.save();m.translate(180,140);m.scale(.09,.112*tilt);m.rotate(PI/4);
+ m.save();m.translate(180,140);m.scale(rx,ry*tilt);m.rotate(PI/4);
  m.globalAlpha=.58;m.drawImage(terrain,-size/2,-size/2,size,size);m.restore();
  m.lineWidth=1;m.strokeStyle='#c1e4dc1a';
  for(let i=0;i<360;i+=30){m.beginPath();m.moveTo(i,0);m.lineTo(i,280);m.moveTo(0,i);m.lineTo(360,i);m.stroke()}
@@ -406,9 +408,85 @@ function radar(s,p,arr){
   oval(m,x,y,r,r,null,colors[Rules.tint(s,i)],3);oval(m,x,y,5,5,'#fff')
  }
  if(s.mission===3)oval(m,180,140,12,12,null,'#fff',3);
- m.lineWidth=2;m.strokeStyle='#fffc';m.strokeRect(180+(cam.x-W/2/cam.z)*.09,140+(cam.y-center()/cam.z)*.112,W/cam.z*.09,H/cam.z*.112)
+ m.lineWidth=2;m.strokeStyle='#fffc';m.strokeRect(180+(cam.x-W/2/cam.z)*rx,140+(cam.y-center()/cam.z)*ry,W/cam.z*rx,H/cam.z*ry)
 }
-function miniPoint(x,y){const r=mini.getBoundingClientRect();return flat(((x-r.x)/r.width*360-180)/.09,((y-r.y)/r.height*280-140)/.112)}
+function miniPoint(x,y){const r=mini.getBoundingClientRect();return flat(((x-r.x)/r.width*360-180)/rx,((y-r.y)/r.height*280-140)/ry)}
+// The art is painted once in map space. The minimap, ghost and mouse hit test
+// all use the same centers as the simulation.
+const slabCache=new Map(),tile=Rules.grid,half=tile/2;
+function concrete(p){
+ if(slabCache.has(p))return slabCache.get(p);
+ const a=off(tile),c=a.getContext('2d');
+ c.fillStyle='#353e3e';c.fillRect(0,0,tile,tile);
+ for(let i=0;i<16;i++){
+  const x=i%4*56,y=Math.floor(i/4)*56,n=Math.floor(119+rand(i+8)*24);
+  c.fillStyle='#c1c1ad';c.fillRect(x+1,y+1,55,55);
+  c.fillStyle='rgb('+n+','+(n+1)+','+(n-7)+')';c.fillRect(x+2,y+2,54,54);
+  c.fillStyle='#26282055';c.fillRect(x+2,y+54,54,2);
+  for(const u of [6,49])for(const v of [6,49]){
+   c.fillStyle='#e3e5cd77';c.fillRect(x+u,y+v+1,2,2);
+   c.fillStyle='#20262a99';c.fillRect(x+u,y+v,2,2)
+  }
+ }
+ for(let i=0;i<4700;i++){
+  c.fillStyle=i%2?'#36281220':'#f6edd722';
+  c.fillRect(rand(i+600)*tile,rand(i+9887)*tile,1+rand(i)*2,1.3)
+ }
+ const shade=c.createLinearGradient(0,0,tile,tile);
+ shade.addColorStop(0,'#e1ddc637');shade.addColorStop(1,'#15181760');
+ c.fillStyle=shade;c.fillRect(0,0,tile,tile);
+ c.strokeStyle='#282f30';c.lineWidth=4;c.strokeRect(2,2,tile-4,tile-4);
+ c.translate(half,half);
+ for(let i=0;i<4;i++){
+  c.rotate(PI/2);c.fillStyle='#253031';c.fillRect(-half,-half,46,10);c.fillRect(-half,-half,10,46);
+  c.fillStyle=colors[p];c.fillRect(-half+2,-half+2,40,4);c.fillRect(-half+2,-half+2,4,40);
+  for(let n=0;n<5;n++)poly(c,[[n*9-24,-110],[n*9-20,-110],[n*9-24,-102],[n*9-28,-102]],'#eec155')
+ }
+ slabCache.set(p,a);return a
+}
+function onTile(ctx,x,y,z){
+ ctx.translate(x,y);ctx.scale(z,z*tilt);ctx.rotate(PI/4)
+}
+function diamond(pt,z,fill,stroke,width){
+ const r=half*z/proj;
+ poly(g,[[pt.x,pt.y-r*tilt],[pt.x+r,pt.y],[pt.x,pt.y+r*tilt],[pt.x-r,pt.y]],fill,stroke,width)
+}
+function drawGrid(s,p,plan,z){
+ const visible=pt=>pt.x>-tile*z&&pt.y>-half*z&&pt.x<W+tile*z&&pt.y<H+half*z;
+ for(const f of s.foundations){
+  const pt=screen(f);if(!visible(pt)||!seen(s,p,f))continue;
+  diamond({x:pt.x,y:pt.y+4*z},z,'#282823');
+  g.save();onTile(g,pt.x,pt.y,z);g.drawImage(concrete(Rules.tint(s,f.p)),-half,-half);g.restore()
+ }
+ if(!plan)return;
+ for(const a of Rules.planGrid(s,p,plan)){
+  const pt=screen(a);if(!visible(pt))continue;
+  const ok=!a.reason,ready=Rules.slabAt(s,a)?.p===p;
+  diamond(pt,z*.987,ok?'#16f3b92b':ready?'#629dc011':'#0b151a20',ok?'#80ffdbdc':ready?'#78d2ee9c':'#d8ece36c',ok?1.8:1);
+  if(ok){
+   g.fillStyle='#d5fff1c0';g.fillRect(pt.x-5,pt.y-1,10,2);g.fillRect(pt.x-1,pt.y-5,2,10)
+  }
+ }
+}
+function drawBlueprint(s,p,ui,z){
+ const a=Rules.snap(ui.plot||world(ui.pointer.x,ui.pointer.y)),pt=screen(a),b=B[ui.plan];
+ const why=Rules.allowed(s,p,ui.plan,a),color=why?'#ff8b76':'#96ffe3';
+ const team=Rules.tint(s,p);
+ g.save();g.globalAlpha=why ? .42 : .72;
+ if(b){
+  const w=b.r*z*2.65;
+  g.drawImage(buildingSprite(ui.plan,team),pt.x-w/2,pt.y-w*.7,w,w*.97);
+  if(b.range)oval(g,pt.x,pt.y,b.range*z,b.range*tilt*z,null,color)
+ }else{onTile(g,pt.x,pt.y,z);g.drawImage(concrete(team),-half,-half)}
+ g.restore();
+ diamond(pt,z,color+'25',color,2.4);
+ const msg=why||(b?b.name+' · $'+b.cost:'Concrete · $'+Rules.concreteCost);
+ const pad=msg.length*4+10;
+ if(!ui.plot){
+  const below=pt.y+tile*.44*z+19,above=pt.y-tile*.44*z-12;
+  label(clamp(pt.x,pad,W-pad),clamp(below<H-260?below:above,76,H-255),msg,color)
+ }
+}
 function draw(s,ui,blend,now){
  makeMap(s.map);
  const p=ui.me,z=cam.z;
@@ -419,8 +497,9 @@ function draw(s,ui,blend,now){
  g.globalAlpha=1;g.drawImage(terrain,-size/2,-size/2,size,size);
  g.strokeStyle='#e3be7566';g.lineWidth=3;g.setLineDash([17,15]);g.strokeRect(-size*.5+36,-size*.5+36,size-72,size-72);g.restore();
  const items=[],arr=s.es.filter(a=>seen(s,p,a));
+ landscape(s,items);drawGrid(s,p,ui.plan,z);
  if(ui.opts.effects)drawTracks(s,ui);
- landscape(s,items);drawOrders(arr,ui);
+ drawOrders(arr,ui);
  for(const scan of Rules.scans(s,p)){
  const a=screen(scan);const r=510*z;
  oval(g,a.x,a.y,r,r*tilt,'#64ddfc0a','#96ecffa6',1.3);
@@ -458,13 +537,7 @@ function draw(s,ui,blend,now){
  const r=(ui.armed==='scan'?510:265)*z;
  oval(g,ui.pointer.x,ui.pointer.y,r,r*tilt,'#90efc325','#d4fff1',1.6)
  }
- if(ui.plan&&(ui.pointer||ui.plot)){
- const a=ui.plot||world(ui.pointer.x,ui.pointer.y),pt=screen(a),b=B[ui.plan],r=b.r*z,w=r*2.65;
- const color=Rules.allowed(s,p,ui.plan,a)?'#ff604d':'#5bedbc';
- oval(g,pt.x,pt.y,r*1.32,r*.77,color+'44',color,2);g.globalAlpha=.68;
- g.drawImage(buildingSprite(ui.plan,p),pt.x-w/2,pt.y-w*.7,w,w*.97);g.globalAlpha=1;
- if(b.range)oval(g,pt.x,pt.y,b.range*z,b.range*tilt*z,null,color)
- }
+ if(ui.plan&&(ui.pointer||ui.plot))drawBlueprint(s,p,ui,z);
  if(ui.box){const {x,y,x2,y2}=ui.box;g.fillStyle='#65d9ee28';g.fillRect(x,y,x2-x,y2-y);g.strokeStyle='#a1f2ff';g.lineWidth=1.5;g.strokeRect(x,y,x2-x,y2-y)}
  if(ui.ping&&now-ui.ping.t<.65){const a=screen(ui.ping),r=9+30*(now-ui.ping.t);oval(g,a.x,a.y,r,r*tilt,null,ui.ping.red?'#ff6348':'#74ffdb',2)}
  radar(s,p,arr)

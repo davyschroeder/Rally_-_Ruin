@@ -121,3 +121,8 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  .network .line{flex-wrap:wrap;gap:6px}
  .network .line label[for="joincode"]{display:none}
 }
+
+.keys:has(.slab) .key{font-size:clamp(11px,1vw,15px);letter-spacing:0}
+.key.slab{background-color:#32d4b419;border-color:#76dfc469}
+.key.slab.chosen,.key.slab:hover{border-color:#8affe6;background-color:#32d4b438}
+@media(max-width:1110px){.keys:has(.slab){overflow-x:auto}.keys:has(.slab) .key{min-width:52px}}

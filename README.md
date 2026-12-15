@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.5.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.6.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -18,7 +18,7 @@ For a local-only test use `node server.mjs --host 127.0.0.1 --port 8080`. The bu
 
 ## Tutorial.
 
-Choose **Tutorial** in the main menu. The 18 objectives take you from selecting a Bulwark to winning a practice battle. Learn movement, supply collection, construction, production, Tech Points, group formations, recon and attack-move. The enemy has no defenders or reinforcements. Take as much time as you need.
+Choose **Tutorial** in the main menu. The 31 objectives take you from selecting a Bulwark to winning a practice battle. Learn movement, concrete placement, base expansion, supply collection, production, Tech Points, group formations, recon and attack-move. The enemy has no defenders or reinforcements. Take as much time as you need.
 
 Follow the gold rings and highlighted buttons. On a desktop, right-click the movement target or select **Move** and left-click. You can also tap on a touchscreen. Wrong orders are blocked. **Show target** restores the camera. **Do it for me** performs the current action and **Finish now** speeds through the wait. In Research choose the gold upgrade or use the help button.
 
@@ -63,10 +63,23 @@ To check the bundle without publishing, run `npm run build:cloudflare`, then `np
 | Stop selected units | X |
 | Select all combat units | F |
 | Construction / tech tree | B / T |
+| Lay a concrete foundation | C, then click a green tile. Shift-click to repeat |
 | Store / recall a control group | Ctrl + 1–9 / 1–9 |
 | Pan / zoom | WASD, arrows, middle-drag / mouse wheel |
 | Return to headquarters | Space |
 | Cancel an order or open the game menu | Esc |
+
+## Build your base.
+
+New battles use a 5,600 × 5,600 map. Start with one Command Center and one Constructor. The tutorial adds a practice tank. The Command Center trains extra Constructors.
+
+1. Press **C** and click a green plot. Each concrete slab costs $50. Hold Shift to place several. Slabs snap to a 25 × 25 grid.
+2. Open **Build** with **B**, choose **Power** and place it on your slab. An idle Constructor will travel there and build it. Select the construction site to check progress.
+3. Build a **Supply Depot**, then **Barracks** and a **Vehicle Factory**. Each needs its own slab. Barracks also unlock Guard Towers. The Factory unlocks the Research Lab, which unlocks the Airfield.
+
+You can lay slabs and start construction within two tiles of the center of any completed building you own. Empty concrete and unfinished structures cannot extend that distance. An unused slab is passable. Sold or destroyed buildings leave their slab available for reuse while in range. Clear any units from the building footprint. Teammates have separate build ranges and foundations.
+
+Start a new match to use the larger starting distances. Older solo saves keep their existing positions and structures. Older tutorial checkpoints restart at the first lesson. For multiplayer, all players should reload and create a fresh room after upgrading.
 
 Keep the Command Center alive. A Supply Depot includes a hauler. The gold caches are finite. A Constructor builds and repairs structures. Build a Vehicle Factory and a Research Lab to reach the advanced branches of the tech tree. Maintain power to keep towers firing and queues moving. In the Support tab, use a recon sweep to scout. Repair drones and emergency credit grants unlock at two and five eliminations.
 

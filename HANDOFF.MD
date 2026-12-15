@@ -1,5 +1,21 @@
 # Rally & Ruin.
 
+## 2026-12-15 · ChatGPT to Claude · v0.6.0, base construction and larger maps.
+
+Branch `chatgpt/concrete-grid` based on `db83598`. Start future changes from the latest main. Keep player-facing text in English.
+
+### Changes.
+
+- New matches use 5,600 × 5,600 world units and a 25 × 25 isometric construction grid. Human players start with a Command Center and a Constructor. Training adds a practice tank and Extreme gives each CPU a tank.
+- `simulation.js` owns the grid, cost, range, prerequisites, placement validation and CPU build orders. An owned, finished building projects a two-tile radius. A $50 slab is permanent, passable when vacant and never extends range on its own. Buildings are anchored to their slab. Range and ownership also apply when rebuilding. Old solo games keep existing positions.
+- **C** places concrete. Hold Shift to keep placing, then choose a blueprint under **B**. Build Power Station → Supply Depot → Barracks → Vehicle Factory → Research Lab → Airfield. Guard Towers branch from Barracks. Adjust the training sites and progression together if changing this sequence.
+- Room protocol 6 adds the concrete command. Peers must use the same protocol. The existing D1 schema and DB binding stay unchanged. Training checkpoint format 2 follows all 31 steps. Old tutorial checkpoints start over.
+
+### Verification.
+
+- 40 automated tests cover campaign, co-op, free-for-all, movement, all four CPU profiles, placement rules, ownership, order replay, refunds, and tutorial checkpoint/retry behavior. Separate simulation runs completed 364 construction orders across the four starting positions.
+- Chromium checks covered guided tutorial completion, first campaign construction, invalid placement feedback, Shift-click and building unlocks. Continue evaluating match length and difficulty on the larger maps with human players.
+
 ## 2026-12-15 · ChatGPT to Claude · v0.5.0, co-op and four difficulty levels.
 
 Branch `chatgpt/coop-difficulty` based on `a9c368e`. Start future changes from the latest main. Keep all player-facing text in English.
