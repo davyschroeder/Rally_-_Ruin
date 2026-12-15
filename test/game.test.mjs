@@ -13,7 +13,7 @@ test('collect, construct across the base, train, rally, save, resume',()=>{
   const cell=Rules.plot(s.ps[0],i,j);
   assert.equal(action(s,0,Rules.siteOrder(k,cell)),'');
   assert.equal(action(s,0,{cmd:'build',k,...cell}),'');
-  assert.equal(action(s,0,{cmd:'build',k,...cell}),'No idle constructor');
+  assert.equal(action(s,0,{cmd:'build',k,...cell}),'Plot occupied');
   play(s,260);assert(has(s,0,k))
  }
  assert(s.ps[0].collected>400);
@@ -123,6 +123,8 @@ test('all map and AI configurations sustain valid state',()=>{
  for(let map=0;map<3;map++){
  const s=init({map,count:4,difficulty:map});
  play(s,1120);
+ assert(s.ps.slice(1).every(v=>!v.waves));
+ add(s,0,'factory');play(s,1000);
  assert(s.ps.slice(1).some(v=>v.waves>0));
  assert(s.es.every(a=>a.x>0&&a.y>0&&a.x<Rules.size&&a.y<Rules.size&&a.hp>0));
  assert(s.ps.every(v=>Number.isFinite(v.cash)&&v.cash>=0))
@@ -318,7 +320,7 @@ test('large tank formations find parking around a crowded rock cluster',()=>{
 
 test('a CPU sends at least six local fighters at a common pace and keeps a garrison',()=>{
  for(let difficulty=0;difficulty<4;difficulty++){
-  const s=init({difficulty}),v=s.ps[1];v.next=1;
+  const s=init({difficulty}),v=s.ps[1];s.t=Rules.levels[difficulty].grace;s.factoryAt=1;
   const local=()=>own(s,1).filter(e=>Rules.U[e.k]?.dmg&&dist(e,v)<640);
   const reserve=difficulty>=2?3:2;
   for(const [i,k] of ['team','tank','rover','tank','lancer','team','team','rover'].entries()){
@@ -428,7 +430,7 @@ test('a raid postpones a CPU wave and the constructor repairs a damaged headquar
  const s=init({difficulty:1}),v=s.ps[1],hq=own(s,1)[0],rig=own(s,1)[1];
  for(let i=0;i<8;i++)add(s,1,'team',v.x-220,v.y-190+i*54);
  const foe=add(s,0,'tank',v.x-432,v.y);
- v.next=1;hq.hp-=710;step(s);
+ s.t=Rules.levels[1].grace;s.factoryAt=1;hq.hp-=710;step(s);
  assert.equal(v.waves,0);assert(v.alert>s.t);
  assert(own(s,1).some(e=>e.guard&&e.dest));
  s.es=s.es.filter(a=>a!==foe);
@@ -448,6 +450,7 @@ test('a lone scout draws only the closest guards, and aircraft only draw capable
 test('a CPU rebuilds its local defense while still launching full attacks',()=>{
  for(const difficulty of [1,2,3]){
   const s=init({difficulty}),v=s.ps[1];
+  add(s,0,'factory');
   while(s.t<1800&&s.winner===null){
    const before=v.waves;
    step(s);

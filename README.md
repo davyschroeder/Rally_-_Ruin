@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.11.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.12.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -42,6 +42,15 @@ Each player controls a separate base, army, economy and research queue. Your tea
 
 Choose **Easy**, **Normal**, **Hard** or **Extreme** in **Settings → Game**, Campaign, Skirmish or Co-op. The default is Normal. Harder levels shorten the attack timers, speed up production and raise army limits. A CPU sends six or more units together and keeps at least two defenders at home on Easy and Normal or three on Hard and Extreme. It delays departures during a raid, repairs damaged structures and can replace a lost hauler. Each group moves at the pace of its slowest member. Extreme also gives each CPU an extra tank. A change in the pause menu affects new games. Saved games, the next mission after a victory and running multiplayer matches retain their current difficulty. Training is untimed.
 
+In Campaign and Play vs CPU, opponents can defend immediately. The first attack requires the first completed **human Vehicle Factory**. In co-op the first human teammate to finish one starts the shared clock. A CPU Factory has no effect on that clock. Subsequent opponents wait an extra 8.5 seconds per seat. A ready group still needs enough troops and a secure base. The clock continues if the Factory is later sold or destroyed.
+
+| Difficulty | Earliest first attack after your Factory | CPU vs CPU, from match start |
+| --- | --- | --- |
+| Easy | 90 s | 150 s |
+| Normal | 60 s | 120 s |
+| Hard | 40 s | 105 s |
+| Extreme | 20 s | 90 s |
+
 ## Cloudflare multiplayer.
 
 The Cloudflare build serves the game and its room API from one address. Workers Static Assets delivers the game files. A Worker and a D1 database store the room roster and ordered commands. Clients poll the server and run the same simulation locally. This version uses HTTP and supports two to four players. Players can use different networks.
@@ -66,7 +75,7 @@ To check the bundle without publishing, run `npm run build:cloudflare`, then `np
 | Action | Control |
 | --- | --- |
 | Select / add units | Click, drag a selection box or hold Shift |
-| Select all visible units of a type | Double-click a unit |
+| Select all visible units of a type | Double-click or double-tap a unit |
 | Move / focus fire / repair / set rally point | Right-click the target with the appropriate selection |
 | Attack-move | Q then click the terrain or minimap |
 | Cycle formation for the next group move | G or the formation button under Orders |
@@ -75,9 +84,11 @@ To check the bundle without publishing, run `npm run build:cloudflare`, then `np
 | Construction / tech tree | B / T |
 | Lay a concrete foundation | C, then tap one tile or drag a rectangle. Hold Shift to repeat |
 | Store / recall a control group | Ctrl + 1–9 / 1–9 |
-| Pan / zoom | WASD, arrows, middle-drag / mouse wheel |
+| Pan / zoom | Move the mouse to the screen edge, WASD, arrows, middle-drag / mouse wheel |
 | Return to headquarters | Space |
 | Cancel an order or open the game menu | Esc |
+
+Mouse edge scrolling is on by default. Change it in **Settings → Controls → Pan at screen edges**.
 
 ## Build your base.
 
@@ -87,9 +98,11 @@ The Command Center occupies 3 × 3 tiles with one row of concrete around it. Eac
 
 1. Choose **Concrete** or press **C**. Tap once for one tile or drag between opposite corners. The preview shows the size, number of new tiles and price. Release to spend $10 per new tile. Existing concrete and blocked tiles cost nothing. If the total exceeds your balance, the whole order is cancelled. Hold Shift to keep placing concrete.
 2. Lay a 2 × 2 foundation, choose **Power** under **Build** and tap the prepared site. An idle Constructor travels there to build the Power Station. Select the construction site to check progress.
-3. Build a **Supply Depot**, then **Barracks** and a **Vehicle Factory**. Barracks also unlock Guard Towers. The Factory unlocks the Research Lab, which unlocks the Airfield.
+3. Build a **Supply Depot**, then **Barracks** and a **Vehicle Factory**. Barracks also unlock Guard Towers. The Factory unlocks the Repair Station and Research Lab. The Lab unlocks the Airfield.
 
-Guard Towers need one tile. Power Stations, Supply Depots, Barracks and Research Labs use 2 × 2 tiles. Factories and Airfields need 3 × 3. Clear any units from the building footprint.
+Guard Towers need one tile. Power Stations, Supply Depots, Barracks, Repair Stations and Research Labs use 2 × 2 tiles. Factories and Airfields need 3 × 3. Clear any units from the building footprint.
+
+Place up to six additional sites while your Constructors are busy. The build queue above the controls shows progress and missing prerequisites. Click a project to locate it. On a phone, swipe across the queue to see more. Each placement reserves its footprint and charges the full price. Cancel a waiting project with **×** for a full refund. Each free Constructor takes a ready project, so you can build several structures at once.
 
 Start on a green tile along an edge of your own concrete. Touching a corner is insufficient. You can drag in either direction. A rock, another player’s tile or a gap can cut off part of the rectangle. You only pay for the connected tiles. Stay within eight tiles of a completed building.
 
@@ -101,9 +114,15 @@ Older solo saves keep their terrain, positions and structures. Start a new match
 
 Keep the Command Center alive. A Supply Depot includes a hauler. The gold caches are finite. A Constructor builds and repairs structures. Build a Vehicle Factory and a Research Lab to reach the advanced branches of the tech tree. Maintain power to keep towers firing and queues moving. In the Support tab, use a recon sweep to scout. Repair drones and emergency credit grants unlock at two and five eliminations.
 
-The game has three factions with different bonuses, eight structures, eight unit types, nine technologies and three support powers. A unit gains a rank every two eliminations, up to three. Each rank increases its damage.
+The game has three factions with different bonuses, nine structures, eight unit types, eighteen technologies and three support powers. A unit gains a rank every two eliminations, up to three. Each rank increases its damage.
+
+## Vehicle repairs.
+
+Build a **Repair Station** for $1,000 and supply 4 power. Select the station and set **Repair when below** for your ground vehicles. The default is 35% HP. Set it to 0% to disable automatic trips. Vehicles below the threshold travel to a powered station, repair to full health, then resume their orders or return to their post. Constructors keep their jobs and haulers keep their loads. Manual move or stop orders interrupt a trip. Low power suspends automatic service.
 
 ## Movement and formations.
+
+Under **Orders**, set **Autonomous mode** for your selected combat units. **Defend Base** assigns posts near your HQ. **Attack Bases** targets a rival HQ and chooses another when it falls. **Off** cancels the autonomous assignment. **Fire at will** starts enabled. Toggle it to limit fire to explicit orders. **Hold Position** stops movement and pursuit. **Attack** lets you designate a target or attack-move to a location.
 
 Idle combat units automatically protect nearby workers, troops and structures. Up to three units intercept each visible intruder, then return to their posts. Others can still fire within range. A move or attack order takes priority. Use **Stop** or **X** to hold position until the next order.
 
@@ -112,6 +131,8 @@ Select multiple units, press **G** to choose a formation, then right-click a des
 Follow the gaps in the sandstone ridges of Cinder Pass, forested bluffs of Eden Valley or ice spurs of Frostline. The highway and its side trails follow clear ground through the passes. You can see roads and barriers on the minimap. Roads are landmarks with normal movement speed. Start a new match to see the network. Old saves keep their original obstacles without overlaying new roads. Ground units steer around them, structures, construction sites, rocks, trees, stocked supply caches and parked units. Aircraft can fly over them. Short grass and gravel are passable. The dashed lines show the current planned route and the rings show the group's target positions. Vehicle tracks fade after a few seconds. Disable **Smoke, dust and explosions** in Graphics to turn off tracks and dust.
 
 ## Research and tank ranks.
+
+Choose **Economy**, **Operations** or **Defense**. Each category contains two paths of three upgrades. Work down a path to unlock the next tier. A completed Research Lab is required for tiers II and III.
 
 During a match, press **T** or click **TECH ★** in the top bar to open Research. Start with 1 Tech Point. Earn another every 60 seconds of game time and every three eliminations. A powered Research Lab reduces the passive interval to 30 seconds. Additional labs give no further speed bonus. Each upgrade costs 1, 2 or 3 TP according to tier. Cancel an active project to recover the points. Research leaves your credits untouched.
 

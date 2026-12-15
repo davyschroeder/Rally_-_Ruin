@@ -28,7 +28,9 @@ test('each CPU, including the first, builds and fights independently with full s
    assert.equal(v.cash,5500);assert(seen(s,0,v));
    for(const q of s.ps.keys())assert.equal(allied(s,p,q),p===q)
   }
-  for(let i=0;i<1000;i++)step(s);
+  for(let i=0;i<Rules.levels[s.difficulty].first-1;i++)step(s);
+  assert(s.ps.every(v=>!v.waves));
+  for(let i=0;i<200;i++)step(s);
   for(const [p,v] of s.ps.entries()){
    assert(v.collected>0);assert(has(s,p,'plant'));assert(has(s,p,'barracks'));
    assert(v.waves>0);assert(v.tpTicks>0||Object.keys(v.tech).length>0)

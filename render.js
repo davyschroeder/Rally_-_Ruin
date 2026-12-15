@@ -173,7 +173,22 @@ function makeMap(s){
 function buildingSprite(k,p){
  const key=k+p;if(cache[key])return cache[key];
  const a=off(442,429),c=a.getContext('2d'),i=B[k].frame;
- c.drawImage(art.base,(i%4)*443.5,i>=4?443:0,442,429,0,0,442,429);
+ if(k==='station'){
+  // A mirrored service bay with a lit maintenance sign and caution apron.
+  c.save();c.translate(429,63);c.scale(-.94,.84);
+  c.drawImage(art.base,3*443.5,0,442,429,0,0,442,429);c.restore();
+  c.save();c.transform(1,.17,0,1,206,117);
+  c.fillStyle='#192e30';c.fillRect(7,66,8,45);c.fillRect(104,66,8,45);
+  c.fillStyle='#27292b';c.fillRect(-6,-6,132,90);
+  c.fillStyle='#bbb399';c.fillRect(-3,-3,126,82);
+  c.fillStyle='#0b5544';c.fillRect(0,0,120,76);
+  c.shadowBlur=14;c.shadowColor='#36ea8f';c.fillStyle='#e2ffe6';
+  c.fillRect(48,6,24,64);c.fillRect(28,26,64,24);c.restore();
+  c.save();c.transform(1,.18,.66,.85,192,361);
+  c.fillStyle='#332f26';c.fillRect(0,0,121,13);c.fillStyle='#f6bc50';
+  for(let j=0;j<6;j++)c.fillRect(j*21,0,10,13);
+  c.restore()
+ }else c.drawImage(art.base,(i%4)*443.5,i>=4?443:0,442,429,0,0,442,429);
  // Recolor only cyan recognition markings, retaining their luminance.
  if(p!==0&&location.protocol!=='file:'){
  const img=c.getImageData(0,0,a.width,a.height),d=img.data,n=parseInt(colors[p].slice(1),16);
@@ -446,14 +461,14 @@ function drawTracks(s,ui){
 }
 function drawOrders(arr,ui){
  for(const e of arr){
-  if(!ui.ids.includes(e.id)||!(e.rally||e.dest))continue;
-  const points=e.path?.length?e.path:[e.rally||e.dest];
+  if(!ui.ids.includes(e.id)||!(e.service||e.rally||e.dest))continue;
+  const points=e.path?.length?e.path:[e.rally||e.dest||e];
   const pt=screen(e),d=screen(points.at(-1)),z=cam.z;
   g.save();
   g.setLineDash([5,6]);
   g.beginPath();g.moveTo(pt.x,pt.y);
   for(const p of points){const b=screen(p);g.lineTo(b.x,b.y)}
-  g.strokeStyle=e.focus?'#ff8b67a0':'#bdeaf281';g.lineWidth=1.25;g.stroke();
+  g.strokeStyle=e.service?'#80ffb8bb':e.focus?'#ff8b67a0':'#bdeaf281';g.lineWidth=1.25;g.stroke();
   g.setLineDash([]);
   const radius=e.focus?11:Math.max(7,(e.rally?13:Rules.footprint(e)*.64)*z);
   oval(g,d.x,d.y,radius,radius*tilt,'#adeeff12',e.focus?'#ff8b67':'#99f7d8',1.5);
@@ -506,11 +521,11 @@ function paint(e,a,s,ui,now,blend){
  let top=-r-16;
  if(b){
  const w=r*1.96,h=w*.97;top=-h*.72;
- if(e.build){g.globalAlpha=.52;diamond({x:0,y:0},Rules.span(e.k),'#172a3877',color,2)}
+ if(e.build){g.globalAlpha=e.queued?.24:.52;diamond({x:0,y:0},Rules.span(e.k),'#172a3877',color,2)}
  const sprite=buildingSprite(e.k,paintId);
  g.drawImage(sprite,-w/2,-h*.725,w,h);g.globalAlpha=1;
  if(e.build){
- const line=top+(1-e.build/b.time)*h;g.fillStyle='#ffe58099';g.fillRect(-w*.4,line,.8*w,2)
+ const line=top+(1-e.build/(e.total||b.time))*h;g.fillStyle='#ffe58099';g.fillRect(-w*.4,line,.8*w,2)
  }
  const x=w*.29,y=-h*.33;g.save();g.translate(x,y);g.scale(.81,.81);g.translate(-x,-y);
  poly(g,[[x,y],[x,y-54]],null,'#1c1b19',2);
@@ -552,14 +567,20 @@ function paint(e,a,s,ui,now,blend){
  if(e.hp<e.max*.5&&!e.build&&ui.opts.effects)for(let i=0;i<6;i++){
  const t=(i/6+now*.54)%1;oval(g,t*23,top*.49-t*55,4+t*14,5+t*12,'rgba(38,35,34,'+(.6*(1-t))+')')
  }
- if(selected||hover||ui.opts.bars||e.hp<e.max*.96||e.build){
+ if(e.service){
+  g.save();g.translate(28,top-3);
+  oval(g,0,0,9,9,'#061d1aef','#64de92',1);
+  g.fillStyle=e.servicing?'#afffbc':'#44c895';g.fillRect(-2,-6,4,12);g.fillRect(-6,-2,12,4);g.restore()
+ }
+ if(selected||hover||ui.opts.bars||e.hp<e.max*.96||e.build||e.service){
  const w=b?72:36;
  g.fillStyle='#0b1014db';g.fillRect(-w/2-2,top-6,w+4,7);
  g.fillStyle=e.hp<e.max*.3?'#ff692d':color;g.fillRect(-w/2,top-4,w*e.hp/e.max,3);
  if(e.level)label(0,top-12,'★'.repeat(e.level),'#ffc54f');
  }
  if(e.build||e.queue.length){
- const f=e.build?1-e.build/u.time:1-e.queue[0].left/U[e.queue[0].k].time;
+ if(e.queued)label(0,top-12,'QUEUED','#ffcf7e');
+ const f=e.build?1-e.build/(e.total||u.time):1-e.queue[0].left/(e.queue[0].total||U[e.queue[0].k].time);
  g.fillStyle='#162024';g.fillRect(-36,top+2,72,5);g.fillStyle='#ffbc46';g.fillRect(-36,top+3,72*f,3)
  }
  g.restore()

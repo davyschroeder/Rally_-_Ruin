@@ -27,6 +27,7 @@ building('depot','Supply Depot',1200,900,10,66,-3,'plant','Includes a hauler. Bu
 building('lab','Research Lab',1350,1200,12,70,-7,'factory','Unlocks tiers II and III. Doubles passive Tech Points while powered.');
 building('sentry','Guard Tower',900,720,8,42,-5,'barracks','Automated defense against ground and air units.');
 building('pad','Airfield',1600,1650,15,80,-8,'lab','Produces Kestrel aircraft with Flight systems.');
+building('station','Repair Station',1200,1000,10,64,-4,'factory','Restores ground vehicles. Select this building to set the fleet repair threshold.');
 Object.assign(B.sentry,{range:295,dmg:35,reload:8});
 function unit(k,name,home,cost,hp,time,speed,range,dmg,reload,r,info,tech){
  U[k]={k,name,home,cost,hp,time:time*10,speed,range,dmg,reload,r,info,tech};
@@ -48,8 +49,22 @@ const tech={
  hull:['Field service',2,15,'plates','Idle vehicles and aircraft slowly regenerate.'],
  grant:['Trade routes',3,20,'grid','Receive 24 extra credits every second.'],
  flight:['Flight systems',3,19,'optics','Unlock Kestrel production at the Airfield.'],
- over:['Overdrive',3,20,'hull','All combat units gain 25% damage.']
+ over:['Overdrive',3,20,'hull','All combat units gain 25% damage.'],
+ handling:['Fast loading',1,10,null,'Haulers spend 25% less time loading and unloading.'],
+ prefab:['Prefabrication',2,14,'handling','New construction projects take 20% less time.'],
+ industry:['Assembly lines',3,18,'prefab','Factory vehicles take 20% less time to produce.'],
+ recon:['Wide sweep',1,9,null,'Recon sweeps last 27 seconds instead of 18.'],
+ drills:['Training camps',2,14,'recon','Infantry take 20% less time to train.'],
+ uplink:['Support network',3,18,'drills','Support powers recharge 25% faster.'],
+ masonry:['Reinforced walls',1,11,null,'Structures take 15% less damage.'],
+ tools:['Service crews',2,15,'masonry','Stations and Constructors repair 50% faster.'],
+ watch:['Tower sensors',3,19,'tools','Guard Towers gain 20% range.']
 };
+const branches=[
+ ['Economy','cash',['cargo','grid','grant'],['handling','prefab','industry']],
+ ['Operations','formation',['engine','optics','flight'],['recon','drills','uplink']],
+ ['Defense','shield',['plates','hull','over'],['masonry','tools','watch']]
+];
 // Tech Points are per player, per match. A half-second of lab work is never
 // discarded when a power outage, sale or construction changes the income rate.
 const tpInterval = 600, tpKillStep = 3;
@@ -74,6 +89,7 @@ function restore(s) {
  }
  if(!s.trees){s.terrainVersion=0;prepareWorld(s)}
  for (const v of s.ps) {
+  v.repairAt??=35;
   if (Number.isInteger(v.tp)) continue;
   // v0.1.0 saves already paid cash for any order in progress. Convert that
   // payment back once. Keep the remaining duration and completed upgrades.
@@ -92,17 +108,17 @@ const support={
 };
 const types={...B,...U}, colors=['#48dafa','#ff6250','#b3e654','#cf92ff','#ff9b40','#748dff'];
 const levels=[
- {name:'Easy',first:940,interval:740,army:22,produce:40,guard:410,relief:650},
- {name:'Normal',first:670,interval:540,army:33,produce:30,guard:260,relief:460},
- {name:'Hard',first:475,interval:385,army:49,produce:25,guard:210,relief:345},
- {name:'Extreme',first:330,interval:265,army:64,produce:20,guard:150,relief:245}
+ {name:'Easy',first:1500,interval:740,army:22,produce:40,grace:900,relief:650},
+ {name:'Normal',first:1200,interval:540,army:33,produce:30,grace:600,relief:460},
+ {name:'Hard',first:1050,interval:385,army:49,produce:25,grace:400,relief:345},
+ {name:'Extreme',first:900,interval:265,army:64,produce:20,grace:200,relief:245}
 ];
 const allied=(s,p,q)=>p===q||!!(s.coop&&s.ps[p]&&s.ps[q]&&s.ps[p].ai===s.ps[q].ai);
 const tint=(s,p)=>!s.coop?p:s.ps[p].ai?(p===s.humans?1:4):[0,2,3,5][p];
 const scans=(s,p)=>s.ps.filter((v,i)=>allied(s,p,i)&&!v.out&&v.scan?.until>s.t).map(v=>v.scan);
 // Grid centers are shared by every map, faction and network peer.
 const grid=56,concreteCost=10,reach=8*grid;
-const widths={hq:3,plant:2,depot:2,barracks:2,factory:3,sentry:1,lab:2,pad:3};
+const widths={hq:3,plant:2,depot:2,barracks:2,factory:3,sentry:1,lab:2,pad:3,station:2};
 const span=k=>widths[k]||1;
 const snap=(a,k)=>snapCenter(a,span(k));
 function snapCenter(a,n){
@@ -249,8 +265,8 @@ function init(opt={}){
   const pick=spectate?opt.cpuFactions?.[i]:null;
   const f=seat?seat.f:Number.isInteger(pick)&&factions[pick]?pick:(faction+i)%factions.length;
   // Stagger the opponents in human matches. In a CPU exhibition no seat gets a head start.
-  const firstWave=profile.first+(spectate?1:Math.max(0,index))*85;
-  s.ps.push({f,name:seat?seat.name:ai?'CPU '+index:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:mission===1?profile.guard:firstWave});
+  const firstWave=spectate?profile.first:0;
+  s.ps.push({f,name:seat?seat.name:ai?'CPU '+index:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:firstWave,repairAt:35});
   const at=(k,a,b)=>make(s,i,k,x+a*dx,y+b*dy);
   at('hq',0,0);at('rig',105,-105);
   for(const a of square({x,y},5))s.foundations.push({...a,p:i});
@@ -285,7 +301,7 @@ function power(s){
  v.low=v.used>v.produced;
  });
 }
-function range(s,e){return (types[e.k].range||0)*(s.ps[e.p].tech.optics?1.12:1)}
+function range(s,e){return (types[e.k].range||0)*(s.ps[e.p].tech.optics?1.12:1)*(e.k==='sentry'&&s.ps[e.p].tech.watch?1.2:1)}
 function sight(e){return e.build?130:e.k==='rover'?545:e.k==='hq'?590:e.k==='siege'?470:types[e.k].b?reach+115:365}
 function seen(s,p,a){
  if(!s.fog||allied(s,p,a.p))return true;
@@ -297,9 +313,10 @@ function permit(s,p,k){
  const b=B[k];
  if(k==='concrete')return s.ps[p].cash<concreteCost?'Insufficient credits':'';
  if(!b||k==='hq')return 'Invalid blueprint';
- if(b.need&&!has(s,p,b.need))return 'Requires '+B[b.need].name;
+ if(b.need&&!has(s,p,b.need)&&(s.ps[p].ai||!own(s,p).some(e=>e.k===b.need)))return 'Requires '+B[b.need].name;
  if(s.ps[p].cash<b.cost)return 'Insufficient credits';
- if(!s.es.some(e=>e.p===p&&e.k==='rig'&&e.hp>0&&!e.task))return 'No idle constructor';
+ if(!s.es.some(e=>e.p===p&&e.k==='rig'&&e.hp>0))return 'Train a Constructor';
+ if(own(s,p).filter(e=>e.queued).length>=6)return 'Build queue full';
  return ''
 }
 function survey(s){
@@ -408,10 +425,73 @@ const bounded=a=>({x:clamp(Math.round(a.x),40,size-40),y:clamp(Math.round(a.y),4
 function goal(e,a,attack=false,target=0){
  e.dest=bounded(a);e.attack=attack;e.focus=target;e.path=null;e.task=null;e.retry=0;e.pace=0;e.manual=e.k==='hauler';
 }
+// Sites are reserved and paid for on placement. Assign the oldest ready
+// project to the closest free Constructor. A replacement can finish a site.
+function dispatch(s,p){
+ const all=own(s,p),rigs=all.filter(a=>a.k==='rig');
+ for(const site of all){
+  if(!site.build||rigs.some(a=>a.task===site.id))continue;
+  const need=B[site.k].need;
+  if(site.queued&&need&&!has(s,p,need))continue;
+  const rig=nearest(site,rigs.filter(a=>!a.task&&!a.dest&&!a.service));
+  if(!rig)return;
+  delete rig.stand;goal(rig,site);rig.task=site.id;delete site.queued
+ }
+}
+const vehicle=e=>!!U[e.k]&&['hq','depot','factory'].includes(U[e.k].home);
+// Navigation to a service bay is a detour, not a new order. The original
+// destination, target, resource, load, job and group assignment stay intact.
+function serviceVehicle(s,e,v,nav){
+ const needed=e.hp*100<e.max*v.repairAt;
+ if(!e.service&&(!needed||e.afterService>s.t||v.low))return false;
+ const usable=b=>b?.p===e.p&&b.k==='station'&&!b.build&&b.hp>0;
+ let station=e.service&&living(s,e.service.id);
+ if(!usable(station))station=nearest(e,s.es.filter(usable));
+ if(e.service&&(v.low||!station||!e.service.manual&&!v.repairAt||e.hp>=e.max)){
+  const from=e.service;
+  delete e.service;e.path=null;e.retry=0;e.servicing=false;
+  if(!e.dest&&!e.task&&(e.k!=='hauler'||e.manual))e.dest={x:from.x,y:from.y};
+  return false
+ }
+ if(!station)return false;
+ if(!e.service)e.service={x:e.x,y:e.y};
+ if(e.service.id!==station.id){
+  e.service.id=station.id;e.path=null;e.retry=0
+ }
+ const pace=e.pace;e.pace=0;
+ e.servicing=travel(s,e,station,footprint(station)+footprint(e)+38,nav);
+ e.pace=pace;
+ if(e.servicing){
+  e.hp=Math.min(e.max,e.hp+(v.tech.tools?12:8));
+  if(e.hp===e.max)effect(s,'heal',e)
+ }
+ return true
+}
+function autonomous(s,p,group){
+ if(!group.length)return;
+ const defending=group[0].auto==='defend',v=s.ps[p];
+ const center={x:0,y:0};
+ for(const a of group){center.x+=a.x/group.length;center.y+=a.y/group.length}
+ const target=defending?v:nearest(center,s.es.filter(b=>b.k==='hq'&&b.hp>0&&!allied(s,p,b.p)));
+ if(!target)return;
+ const at=defending?offset(v,Math.atan2(mid.y-v.y,mid.x-v.x),310):target;
+ const assigned=slots(s,group,at,group[0].orderFormation);
+ const pace=Math.min(...group.map(a=>U[a.k].speed*.1*(v.f===2?1.18:1)*(v.tech.engine?1.15:1)));
+ for(const a of group){
+  const pt=assigned.get(a);
+  goal(a,pt,true);a.pace=pace;
+  if(defending)a.post=pt;
+  else a.objective=target.id
+ }
+}
 function action(s,p,c){
  const v=s.ps[p];if(!v||v.out||s.winner!==null||!c)return 'Unavailable';
  const all=own(s,p),e=all.find(x=>x.id===c.id),k=c.k;
  const pos=Number.isFinite(c.x)&&Number.isFinite(c.y)?bounded(c):null;
+ if(c.cmd==='threshold'){
+  if(!Number.isInteger(c.value)||c.value<0||c.value>100)return 'Invalid threshold';
+  v.repairAt=c.value;return ''
+ }
  if(c.cmd==='ping'&&s.coop&&pos){
   if(v.ping?.until>s.t+40)return 'Wait a moment before pinging again';
   v.ping={...pos,until:s.t+60};return ''
@@ -422,13 +502,13 @@ function action(s,p,c){
  if(v.cool[k]>s.t)return 'Support is recharging';
  if(k==='reserve'){v.cash+=1200;effect(s,'income',{...v,p})}
  else if(!pos)return 'Select a location';
- else if(k==='scan'){v.scan={...pos,until:s.t+180};effect(s,'scan',{...pos,p})}
+ else if(k==='scan'){v.scan={...pos,until:s.t+(v.tech.recon?270:180)};effect(s,'scan',{...pos,p})}
  else{
  const nearby=s.es.filter(a=>allied(s,p,a.p)&&a.hp>0&&U[a.k]&&dist(a,pos)<=265&&a.hp<a.max);
  if(!nearby.length)return 'No damaged units in range';
  for(const a of nearby){a.hp=Math.min(a.max,a.hp+a.max*.35);effect(s,'heal',a)}
  }
- v.cool[k]=s.t+cooldown;return '';
+ v.cool[k]=s.t+Math.ceil(cooldown*(v.tech.uplink?.75:1));return '';
  }
  if((c.cmd==='concrete'||c.cmd==='build'&&Object.hasOwn(B,k))&&pos){
  if(c.cmd==='concrete'){
@@ -437,16 +517,18 @@ function action(s,p,c){
   v.cash-=plan.cost;return ''
  }
  const cell=snap(c,k),why=allowed(s,p,k,cell);if(why)return why;
- const rig=nearest(cell,all.filter(x=>x.k==='rig'&&!x.task));
  const b=make(s,p,k,cell.x,cell.y,true);v.cash-=B[k].cost;s.terrainVersion++;
- goal(rig,b);rig.task=b.id;return '';
+ b.total=b.build=Math.ceil(b.build*(v.tech.prefab?.8:1));b.queued=true;
+ dispatch(s,p);return '';
  }
  if(c.cmd==='train'&&e&&Object.hasOwn(U,k)&&U[k].home===e.k&&!e.build){
  const u=U[k];if(u.tech&&!v.tech[u.tech])return 'Requires '+tech[u.tech][0];
  if(e.queue.length>=6)return 'Queue full';
  if(all.reduce((a,b)=>a+Number(!!U[b.k])+b.queue.length,0)>=cap)return 'Unit limit reached';
  if(v.cash<u.cost)return 'Insufficient credits';
- e.queue.push({k,left:u.time});v.cash-=u.cost;return '';
+ const fast=(v.tech.industry&&e.k==='factory')||(v.tech.drills&&e.k==='barracks');
+ const total=Math.ceil(u.time*(fast?.8:1));
+ e.queue.push({k,left:total,total});v.cash-=u.cost;return '';
  }
  if(c.cmd==='cancel'&&e&&e.queue.length){v.cash+=U[e.queue.pop().k].cost;return ''}
  if(c.cmd==='research'&&Object.hasOwn(tech,k)){
@@ -457,24 +539,56 @@ function action(s,p,c){
  v.tp-=cost;v.research={k,left:t*10};return '';
  }
  if(c.cmd==='abort'&&v.research){v.tp+=tech[v.research.k][1];v.research=null;return ''}
+ if(c.cmd==='unqueue'&&e?.queued){
+  v.cash+=B[e.k].cost;s.es.splice(s.es.indexOf(e),1);s.terrainVersion++;return ''
+ }
  if(c.cmd==='sell'&&e&&B[e.k]&&e.k!=='hq'){
- v.cash+=Math.floor(B[e.k].cost*(e.build?.8:.5))+e.queue.reduce((n,q)=>n+U[q.k].cost,0);e.hp=0;return '';
+ v.cash+=Math.floor(B[e.k].cost*(e.queued?1:e.build?.8:.5))+e.queue.reduce((n,q)=>n+U[q.k].cost,0);e.hp=0;return '';
  }
  if(c.cmd==='rally'&&e&&B[e.k]&&pos){e.rally=pos;return ''}
  if(c.cmd==='surrender'){all.forEach(a=>a.hp=0);v.out=true;return ''}
  if(!Array.isArray(c.ids))return 'Invalid order';
  const units=all.filter(a=>U[a.k]&&c.ids.includes(a.id)),target=living(s,c.target);
  const formation=Number.isInteger(c.formation)&&formations[c.formation]?c.formation:0;
+ if(c.cmd==='auto'||c.cmd==='fire'){
+  const group=units.filter(a=>U[a.k].dmg);
+  if(!group.length)return 'Select combat units';
+  if(c.cmd==='fire'){
+   if(![0,1].includes(c.value))return 'Invalid fire order';
+   for(const a of group){
+    a.fireAtWill=!!c.value;
+    if(!a.fireAtWill&&a.guard){goal(a,a.guard);delete a.guard}
+   }
+   return ''
+  }
+  if(!['off','defend','attack'].includes(k))return 'Invalid mode';
+  const squad=k==='attack'?(s.orderSeq=(s.orderSeq||0)+1):null;
+  for(const a of group){
+   a.squad=squad;a.auto=k;a.orderFormation=formation;a.dest=a.path=a.focus=null;a.attack=false;a.pace=0;
+   delete a.stand;delete a.post;delete a.guard;delete a.objective;delete a.explicit;
+  }
+  if(k!=='off')autonomous(s,p,group);
+  return ''
+ }
  const space=c.cmd==='move'&&pos?slots(s,units,pos,formation):null;
  const pace=(formation||v.ai)?Math.min(...units.map(a=>U[a.k].speed*.1*(v.f===2&&U[a.k].dmg?1.18:1)*(v.tech.engine?1.15:1))):0;
  for(const a of units){
- if(c.cmd==='move'||c.cmd==='stop'){delete a.guard;delete a.stand}
+ if(c.cmd==='move'&&pos&&target?.k==='station'&&target.p===p&&!target.build&&vehicle(a)&&
+    a.hp<a.max&&(a.k!=='rig'||target.hp>=target.max)){
+  a.service={x:a.x,y:a.y,...a.service,id:target.id,manual:true};a.path=null;a.retry=0;continue
+ }
+ if(c.cmd==='move'&&pos||c.cmd==='stop'){
+  delete a.guard;delete a.post;delete a.stand;delete a.objective;delete a.explicit;
+  if(a.auto)a.auto='off';delete a.squad;
+  if(a.service){delete a.service;a.servicing=false;a.afterService=s.t+60}
+ }
  if(c.cmd==='stop'){a.stand=true;a.dest=a.task=a.focus=a.path=null;a.attack=false;a.manual=false;a.speed=a.pace=a.retry=0;continue}
  if(c.cmd!=='move'||!pos)continue;
- if(a.k==='rig'&&target&&allied(s,p,target.p)&&B[target.k]&&(!target.build||target.p===p)){goal(a,target);a.task=target.id;continue}
+ if(a.k==='rig'&&target&&!target.queued&&allied(s,p,target.p)&&B[target.k]&&(!target.build||target.p===p)){goal(a,target);a.task=target.id;continue}
  if(a.k==='hauler'&&Number.isInteger(c.ore)&&s.ore[c.ore]){a.ore=c.ore;a.dest=null;a.manual=false;a.path=null;a.pace=a.retry=0;continue}
  const enemy=target&&!allied(s,p,target.p)&&seen(s,p,target)&&U[a.k].dmg;
  goal(a,enemy?target:space.get(a),!!(c.attack||enemy),enemy?target.id:0);
+ if(c.attack||enemy)a.explicit=true;
  if(units.length>1&&!enemy)a.pace=pace;
  }
  return '';
@@ -787,7 +901,7 @@ function effect(s,kind,a,b=a) {
 }
 function hurt(s,e,t,dmg){
  if(t.hp<=0)return;
- t.hp-=dmg*(s.ps[t.p].tech.plates&&U[t.k]? .85:1);
+ t.hp-=dmg*((U[t.k]?s.ps[t.p].tech.plates:s.ps[t.p].tech.masonry)?.85:1);
  t.hurt=s.t;
  if(t.hp<=0){
   const v=s.ps[e.p];
@@ -800,8 +914,10 @@ function hurt(s,e,t,dmg){
 }
 function combat(s,e,v){
  const u=types[e.k];if(!u.dmg||e.k==='sentry'&&v.low||e.dest&&!e.attack)return false;
+ const restricted=e.fireAtWill===false&&!e.explicit;
+ if(restricted&&e.auto!=='attack')return false;
  const r=range(s,e);
- const can=t=>t.hp>0&&!allied(s,e.p,t.p)&&!(t.k==='wing'&&['tank','siege'].includes(e.k));
+ const can=t=>t.hp>0&&(!restricted||t.id===e.objective)&&!allied(s,e.p,t.p)&&!(t.k==='wing'&&['tank','siege'].includes(e.k));
  let target=e.focus?living(s,e.focus):null;
  if(target&&(!can(target)||!seen(s,e.p,target)))target=null;
  if(target&&dist(e,target)>r+types[target.k].r){e.dest=bounded(target);return false}
@@ -825,9 +941,13 @@ function logistics(s,e,v,obs){
  if(!target||target.hp>=target.max&&!target.build){e.task=e.dest=e.path=null;return}
  if(!travel(s,e,target,footprint(target)+footprint(e)+13,obs))return;
  if(target.build){
- target.build--;target.hp=Math.min(target.max,target.hp+.82*target.max/B[target.k].time);
- if(!target.build){e.task=e.dest=e.path=null;effect(s,'done',target);if(target.k==='depot'&&own(s,e.p).filter(x=>U[x.k]).length<cap)spawn(s,target,'hauler',obs.units)}
- }else if(v.cash>=2){v.cash-=2;target.hp=Math.min(target.max,target.hp+7)}
+ target.build--;target.hp=Math.min(target.max,target.hp+.82*target.max/(target.total||B[target.k].time));
+ if(!target.build){
+  target.hp=Math.round(target.hp);e.task=e.dest=e.path=null;effect(s,'done',target);
+  if(target.k==='factory'&&!v.ai)s.factoryAt??=s.t;
+  if(target.k==='depot'&&own(s,e.p).filter(x=>U[x.k]).length<cap)spawn(s,target,'hauler',obs.units)
+ }
+ }else if(v.cash>=2){v.cash-=2;target.hp=Math.min(target.max,target.hp+(v.tech.tools?10.5:7))}
  return;
  }
  if(e.k==='hauler'&&!e.manual){
@@ -837,15 +957,15 @@ function logistics(s,e,v,obs){
  if(e.loaded){
  if(travel(s,e,depot,footprint(depot)+footprint(e)+12,obs)){
  const money=Math.floor(e.loaded*(v.tech.cargo?1.4:1)*(v.f===1?1.25:1));
- v.cash+=money;v.collected+=money;e.loaded=0;e.wait=17;effect(s,'income',e)
+ v.cash+=money;v.collected+=money;e.loaded=0;e.wait=v.tech.handling?13:17;effect(s,'income',e)
  }
  }else{
  let node=s.ore[e.ore];if(!node?.amount)node=nearest(e,s.ore.filter(b=>b.amount));
- if(node&&travel(s,e,node,56+footprint(e)+9,obs)){e.loaded=Math.min(node.amount,155);node.amount-=e.loaded;if(!node.amount)s.terrainVersion++;e.wait=31}
+ if(node&&travel(s,e,node,56+footprint(e)+9,obs)){e.loaded=Math.min(node.amount,155);node.amount-=e.loaded;if(!node.amount)s.terrainVersion++;e.wait=v.tech.handling?23:31}
  }
  return;
  }
- if(e.dest&&travel(s,e,e.dest,0,obs)){e.dest=e.focus=e.path=null;e.manual=false;e.pace=0}
+ if(e.dest&&travel(s,e,e.dest,0,obs)){e.dest=e.focus=e.path=null;e.manual=false;e.pace=0;delete e.explicit}
 }
 // Look for visible threats to structures, workers or units under fire.
 // Guards remember their post. A fresh player order always takes precedence.
@@ -855,13 +975,14 @@ function defend(s,p,v){
  const threats=s.es.filter(a=>U[a.k]?.dmg&&a.hp>0&&!allied(s,p,a.p)&&
   posts.some(b=>dist(a,b.guard||b)<(B[b.k]?490:U[b.k].dmg?345:410))&&seen(s,p,a));
  if(v.ai&&threats.some(a=>dist(a,v)<850))v.alert=s.t+45;
- const idle=all.filter(e=>U[e.k]?.dmg&&(!e.dest||e.guard)&&!e.stand);
+ const idle=all.filter(e=>U[e.k]?.dmg&&!e.service&&e.fireAtWill!==false&&
+  (!e.dest||e.guard||e.auto==='defend')&&!e.stand&&e.auto!=='attack'&&e.auto!=='off');
  // Assign nearby responders per enemy. One scout cannot pull a whole
  // army away from the opposite entrance. In-range fire is independent.
  const assignments=new Map();
  for(const enemy of threats.sort((a,b)=>dist(a,v)-dist(b,v))){
   const candidates=idle.filter(e=>!assignments.has(e)&&
-   dist(e.guard||e,enemy)<(v.ai?850:610)&&
+   dist(e.auto==='defend'?v:e.guard||e,enemy)<(v.ai||e.auto==='defend'?850:610)&&
    !(isAir(enemy)&&['tank','siege'].includes(e.k)));
   candidates.sort((a,b)=>dist(a,enemy)-dist(b,enemy));
   for(const e of candidates.slice(0,3))assignments.set(e,enemy)
@@ -869,7 +990,7 @@ function defend(s,p,v){
  for(const e of idle){
   const enemy=assignments.get(e);
   if(enemy){
-   if(!e.guard)e.guard={x:e.x,y:e.y};
+   if(!e.guard)e.guard=e.post||{x:e.x,y:e.y};
    if(!e.dest||dist(e.dest,enemy)>50)goal(e,enemy,true)
   }else if(e.guard){
    goal(e,e.guard,true);delete e.guard
@@ -877,12 +998,12 @@ function defend(s,p,v){
  }
 }
 function aiBuild(s,p,v,all,level){
- const rig=all.find(e=>e.k==='rig'&&!e.task);
+ const rig=all.find(e=>e.k==='rig'&&!e.task&&!e.service);
  if(!rig){
   if(!all.some(e=>e.k==='rig')){const h=all.find(e=>e.k==='hq');if(h&&!h.queue.length)action(s,p,{cmd:'train',k:'rig',id:h.id})}
   return
  }
- const site=all.find(e=>e.build&&!all.some(a=>a.task===e.id));
+ const site=all.find(e=>e.build&&!e.queued&&!all.some(a=>a.task===e.id));
  if(site){goal(rig,site);rig.task=site.id;return}
  const towers=all.filter(e=>e.k==='sentry').length;
  const damaged=all.filter(a=>B[a.k]&&!a.build&&a.hp<a.max*.86);
@@ -892,9 +1013,10 @@ function aiBuild(s,p,v,all,level){
  }
  let k=v.low?'plant':['plant','depot','barracks','factory','sentry','lab'].find(key=>!all.some(e=>e.k===key));
  if((!k||k==='lab')&&level>0&&v.waves&&towers<2)k=v.produced-v.used<5?'plant':'sentry';
+ if(!k&&v.waves&&v.cash>=1200&&!has(s,p,'station'))k=v.produced-v.used<4?'plant':'station';
  if(!k||level===0&&k==='sentry'&&s.t<1250||permit(s,p,k))return;
  const dx=v.x<mid.x?1:-1,dy=v.y<mid.y?1:-1;
- const [i,j]={plant:[0,-1],depot:[-1,-1],barracks:[1,0],factory:[0,1],sentry:towers?[-1,0]:[1,1],lab:[-1,0]}[k];
+ const [i,j]={plant:[0,-1],depot:[-1,-1],barracks:[1,0],factory:[0,1],sentry:towers?[-1,0]:[1,1],lab:[-1,0],station:[1,-1]}[k];
  const ideal=plot(snap(v),4*i*dx,4*j*dy),ground=survey(s);
  const choices=plots(s,p,k).sort((a,b)=>dist(a,ideal)-dist(b,ideal));
  for(const a of choices){
@@ -930,15 +1052,21 @@ function ai(s,p,v){
    action(s,p,{cmd:'train',id:factory.id,k:s.t%120?'tank':'rover'})
  }
  if(!v.research&&v.tp>0&&(level>0||s.t>1000)){
-  const priority=['plates','engine','optics','hull','over','cargo','grid','grant','flight'];
+  const priority=['plates','engine','optics','hull','over','cargo','grid','masonry','tools','watch','handling','prefab','industry','grant','recon','drills','uplink','flight'];
   const k=priority.find(k=>!v.tech[k]&&(!tech[k][3]||v.tech[tech[k][3]]&&has(s,p,'lab')));
   if(k&&v.tp>=tech[k][1])action(s,p,{cmd:'research',k});
  }
  }
+ // The opening timer belongs to the human team. A CPU Factory never
+ // starts it. In an exhibition there is no human so use the match clock.
+ if(!v.waves&&!s.spectate){
+  if(s.factoryAt==null)return;
+  v.next=s.factoryAt+profile.grace+85*(p-s.ps.findIndex(a=>a.ai))
+ }
  if(s.t>=v.next&&!(v.alert>s.t)){
  // Leave local defenders including an anti-air unit. Never scrape together
  // a tiny attack from the remainder or count stragglers from a previous wave.
- const ready=all.filter(e=>U[e.k]?.dmg&&!e.dest&&!e.guard&&dist(e,v)<=640);
+ const ready=all.filter(e=>U[e.k]?.dmg&&!e.dest&&!e.guard&&!e.service&&dist(e,v)<=640);
  if(ready.length<minimum+reserve)return;
  // Recheck on the exact departure tick, even between normal patrol scans.
  if(s.t%5!==1){defend(s,p,v);if(v.alert>s.t||ready.some(a=>a.guard))return}
@@ -957,6 +1085,17 @@ function step(s){
  s.t++;s.fx=s.fx.filter(x=>s.t-x.t<(x.kind==='blast'?32:22));power(s);
  for(const [p,v] of s.ps.entries()){
  if(v.out)continue;
+ if(!v.ai&&s.factoryAt==null&&has(s,p,'factory'))s.factoryAt=s.t;
+ if(s.es.some(a=>a.p===p&&a.build))dispatch(s,p);
+ if(s.t%10===1){
+  const squads=new Map();
+  for(const a of own(s,p)){
+   if(a.auto!=='attack'||a.service||a.dest&&living(s,a.objective))continue;
+   if(!squads.has(a.squad))squads.set(a.squad,[]);
+   squads.get(a.squad).push(a)
+  }
+  for(const group of squads.values())autonomous(s,p,group)
+ }
  v.tpTicks+=techRate(s,p);
  if(v.tpTicks>=tpInterval){v.tpTicks-=tpInterval;v.tp++}
  if(s.t%10===0)v.cash+=7+(v.tech.grant?24:0);
@@ -971,6 +1110,7 @@ function step(s){
  for(const e of [...s.es]){
  const v=s.ps[e.p],u=types[e.k];if(e.hp<=0||e.build)continue;
  if(e.cd>0)e.cd--;e.moving=false;e.aim=null;
+ if(vehicle(e)&&serviceVehicle(s,e,v,obs))continue;
  if(e.focus&&!living(s,e.focus)){e.focus=0;if(!e.attack)e.dest=null}
  if(e.queue.length&&(!v.low||s.t%3===0)&&--e.queue[0].left<=0){
   if(spawn(s,e,e.queue[0].k,units))e.queue.shift();else e.queue[0].left=1
@@ -999,5 +1139,5 @@ function step(s){
  }
  if(!s.ps[0].out&&((s.mission===1&&s.t>=2400)||(s.mission===2&&s.ps[0].collected>=12000)||(s.mission===3&&s.hold>=750)))s.winner=0;
 }
-return {B,U,types,roads,onRoad,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,vehicle,branches,roads,onRoad,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();
