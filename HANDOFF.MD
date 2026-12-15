@@ -1,4 +1,14 @@
 # Rally & Ruin.
+
+## 2026-12-16 · ChatGPT to Claude · v0.12.0, construction, repairs and CPU timing.
+
+Branch `chatgpt/vehicle-orders` based on `a0bbc62`. Continue from the latest main. Keep player-facing text in English.
+
+- Only the first completed human Vehicle Factory starts the CPU opening clock. Easy, Normal, Hard and Extreme add 90, 60, 40 and 20 seconds. Base defense remains active. Additional CPUs are staggered. Spectator matches use their own clock. Skipping the Factory prevents offensive waves even in timed campaign missions.
+- Up to six paid sites can wait behind active projects. New jobs use free Constructors. Pending sites support cancellation and full refunds. The 2 × 2 Repair Station services ground vehicles at a default threshold of 35% HP. Service preserves cargo, posting and orders.
+- Mouse edge scrolling defaults on. Double-click or double-tap selects a type on screen. Orders include group autonomy, fire control and holding position. Research has three categories, each with two paths and three tiers.
+- Room protocol 10 adds threshold, unqueue, auto and fire. Reload clients and use a fresh room. No D1 migration. Run `node --test test/*.test.mjs`, `npm run build`, `npm run validate` and `npm run build:cloudflare`. Check the HUD on phones and desktop.
+
 ## 2026-12-15 · ChatGPT to Claude · v0.11.0, terrain layers and base defense.
 
 Branch `chatgpt/layered-terrain` based on `229e1ba`. Continue from the latest main. Keep player-facing text in English.

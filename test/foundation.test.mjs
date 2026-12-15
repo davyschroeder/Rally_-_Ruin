@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {add} from './fixtures.mjs';
 import assert from 'node:assert/strict';
 import '../simulation.js';
 import {database} from '../server.mjs';
@@ -97,12 +98,12 @@ test('all difficulties establish power, logistics and vehicle production on the 
 test('the Worker replays purchased concrete and building orders once on every client, rejecting old versions',async()=>{
  const env={DB:database()};
  async function call(body,status=200){
-  const res=await worker.fetch(new Request('https://game.test/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:9,...body})}),env);
+  const res=await worker.fetch(new Request('https://game.test/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:10,...body})}),env);
   assert.equal(res.status,status);return res.json()
  }
  for(const coop of [true,false]){
   const host=await call({op:'host',coop,bots:1}),{code,token}=host;
-  await call({op:'join',code,protocol:8},409);
+  await call({op:'join',code,protocol:9},409);
   const guest=await call({op:'join',code});
   await call({op:'launch',token,code});
   const cell={x:812,y:5012},pending=[{nonce:'tile',c:Rules.siteOrder('plant',cell)},{nonce:'plant',c:{cmd:'build',k:'plant',...cell}}];
@@ -118,6 +119,18 @@ test('the Worker replays purchased concrete and building orders once on every cl
     step(s)
    }
    assert(has(s,0,'plant'));assert.equal(slabAt(s,snap(cell)).p,0);states.push(s)
+  }
+  assert.deepEqual(states[0],states[1]);
+  const ids=states.map(s=>add(s,0,'tank').id);
+  const changes=[{cmd:'threshold',value:57},{cmd:'auto',k:'defend',formation:2,ids:[ids[0]]},{cmd:'fire',value:0,ids:[ids[0]]}];
+  const pendingOrders=changes.map((c,i)=>({nonce:'order-'+i,c}));
+  await call({op:'sync',token,code,pending:pendingOrders});
+  for(const [i,seat] of [host,guest].entries()){
+   const r=await call({op:'sync',token:seat.token,code,after:0}),s=states[i];
+   const received=r.events.slice(2).map(event=>event[3]);assert.deepEqual(received,changes);
+   for(const c of received)assert.equal(action(s,0,c),'');
+   tick(s,25);assert.equal(s.ps[0].repairAt,57);
+   const tank=Rules.living(s,ids[i]);assert.equal(tank.auto,'defend');assert.equal(tank.fireAtWill,false)
   }
   assert.deepEqual(states[0],states[1])
  }

@@ -21,7 +21,9 @@ test('all co-op layouts offer valid spawns, distinct colors, functioning haulers
   }
   play(s,680);
   assert.ok(s.ps.every((v,p)=>v.ai===(p>=n)&&(v.ai?v.collected>0:v.collected===0)),JSON.stringify({map,n,bots,collected:s.ps.map(v=>v.collected)}));
-  play(s,160); // Allow the sixth unit to finish training.
+  assert.ok(s.ps.slice(n).every(v=>!v.waves));
+  add(s,n-1,'factory');
+  play(s,410);
   assert.ok(s.ps.slice(n).every(v=>v.waves>0));
   assert.equal(s.winner,null)
  }
@@ -64,11 +66,17 @@ test('team victory survives one lost base and defeat needs the last allied HQ',(
 test('each difficulty has a progressively earlier and more frequent response',()=>{
  assert.deepEqual(levels.map(v=>v.name),['Easy','Normal','Hard','Extreme']);
  for(let i=0;i<4;i++){
-  const s=init({difficulty:i}),v=s.ps[1],t=v.next;
-  assert.ok(!i||t<init({difficulty:i-1}).ps[1].next);
+  const s=init({difficulty:i}),v=s.ps[1];
+  assert.ok(!i||levels[i].grace<levels[i-1].grace);
   assert.equal(own(s,1).filter(e=>e.k==='tank').length,i===3?1:0);
-  play(s,t-1);assert.equal(v.waves,0);while(!v.waves&&s.t<1200)step(s);assert.equal(v.waves,1);assert.equal(v.next-s.t,levels[i].interval);
-  const mission=init({mode:'campaign',mission:1,difficulty:i});assert.equal(mission.ps[1].next,levels[i].guard);
+  play(s,1300);assert.ok(Rules.has(s,1,'factory'));assert.equal(v.waves,0);
+  const factory=add(s,0,'factory');factory.build=100;
+  play(s,50);assert.equal(s.factoryAt,undefined);assert.equal(v.waves,0);
+  factory.build=0;step(s);assert.equal(s.factoryAt,s.t);
+  play(s,levels[i].grace-1);assert.equal(v.waves,0);
+  step(s);assert.equal(v.waves,1);assert.equal(v.next-s.t,levels[i].interval);
+  const mission=init({mode:'campaign',mission:1,difficulty:i});
+  play(mission,1100);assert.equal(mission.ps[1].waves,0);
   assert.ok(!i||levels[i].interval<levels[i-1].interval)
  }
 });
