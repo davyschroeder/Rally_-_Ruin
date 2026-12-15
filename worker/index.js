@@ -95,6 +95,6 @@ export async function serve(req,env,asset){
  if(!['GET','HEAD'].includes(req.method))return error('Method not allowed.',405);
  const entry=asset(path==='/'?'index.html':path.slice(1));
  if(!entry)return new Response('Not found',{status:404});
- const mime={html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',ttf:'font/ttf',webp:'image/webp',txt:'text/plain'}[entry.ext];
+ const mime={html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',ttf:'font/ttf',webp:'image/webp',mp3:'audio/mpeg',txt:'text/plain'}[entry.ext];
  return new Response(req.method==='HEAD'?null:entry.bytes,{headers:{'Content-Type':mime,'Cache-Control':path.startsWith('/assets/')?'public,max-age=86400':'no-cache','X-Content-Type-Options':'nosniff'}});
 }
