@@ -64,3 +64,35 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
 #blastPreview{width:100%;display:block;max-height:24vh;object-fit:contain;background:#0d1416;border:1px solid var(--line);clip-path:var(--cut)}
 #sampleStatus{font-size:14px;color:#94e1ce}
 @media(max-width:640px){.examples .tab{font-size:14px;padding:8px;flex:1}.examples small{width:100%;padding-bottom:6px}#points{padding:5px 4px;gap:2px;font-size:14px}#points span{font-size:12px}.researchInfo{gap:4px;font-size:14px}#stock{gap:6px}header{gap:4px}}
+
+/* Training uses the same controls as live games. Keep the play area open. */
+.training #mission,.training #mode{display:none}
+#coach{position:fixed;left:18px;top:72px;width:min(338px,37vw);background:linear-gradient(125deg,#152126fa,#0a1014ed);border:1px solid #97bfcb4a;border-top:3px solid #ffbc49;clip-path:var(--cut);padding:14px 17px 12px;z-index:3;pointer-events:auto}
+.lessonTop,.lessonTools{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.lessonTop small,.trainingPrompt small{color:#ffbf56;letter-spacing:1px}
+.lessonTop b{font:700 15px Barlow;white-space:nowrap;color:#cbd8db}
+.lessonMeter{height:3px;background:#ffffff1a;margin:9px 0 14px}
+.lessonMeter i{display:block;height:100%;background:#ffbc49}
+#coach h3{font-size:clamp(20px,2.1vw,26px);letter-spacing:.5px}
+#coach p{font-size:15px;line-height:1.45;margin:7px 0 11px;color:#e1e9e9}
+.lessonTools{border-top:1px solid #ffffff24;padding-top:8px}
+.lessonTools button{gap:6px;color:#c7e6ea;padding:5px 1px;font-size:15px;letter-spacing:.5px}
+.lessonTools button:first-child{color:#ffca73}
+.lessonTools button:hover{color:white}
+.lessonTools button .ico{width:17px}
+#objectivePin{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:calc(2 * var(--r));height:calc(1.24 * var(--r));border-radius:50%;border:2px solid #ffdc72;box-shadow:0 0 0 2px #5035079c,0 0 14px #ffcf4980,inset 0 0 24px #ffc9494a;z-index:1}
+#objectivePin:after{content:'';position:absolute;inset:-3px;border:2px solid #ffb82c;border-radius:50%;animation:sonar 1.65s ease-out infinite}
+#objectivePin span{position:absolute;left:50%;bottom:calc(50% + var(--up));transform:translateX(-50%);white-space:nowrap;background:#ffc65a;color:#171c1d;font:700 16px Barlow;letter-spacing:1px;padding:4px 11px 5px;text-transform:uppercase;box-shadow:0 3px 8px #0007}
+#objectivePin span:after{content:'';position:absolute;bottom:-7px;left:calc(50% - 8px);border:8px solid transparent;border-top-color:#ffc65a;border-bottom:0}
+#objectivePin.outside{display:none}
+@keyframes sonar{from{transform:scale(.97);opacity:1}to{transform:scale(1.26);opacity:0}}
+@keyframes trainingGlow{0%,100%{background-color:#ffb82c14}50%{background-color:#ffb82c42}}
+#hud button.guided,#screen button.guided{border-color:#ffca67;color:#ffdc91;box-shadow:inset 0 0 0 2px #ffc357;animation:trainingGlow 1.8s ease-in-out infinite}
+.trainingPrompt{color:#fff3dd;font-size:16px;background:#ffc35712;padding:9px 13px;border-left:3px solid #ffc357;margin-bottom:12px}
+.trainingPrompt small{display:block;margin-bottom:4px}
+.pass{text-align:center}.pass .ico{color:#ffc357;width:50px;height:50px}.pass small{color:#ffc357}.pass h3{margin:12px 0}
+@media(min-width:641px) and (max-height:800px){.splash{gap:4vh;max-width:52vh}#choices button{height:6.5vh;min-height:31px}}
+@media(max-width:930px),(max-height:650px){#coach{top:52px;left:9px;width:min(310px,41vw);padding:9px 12px 7px}#coach p{font-size:14px;line-height:1.32}.lessonMeter{margin:5px 0 8px}.lessonTools{padding-top:4px}.lessonTools button{font-size:14px}.lessonTop small{letter-spacing:0}}
+@media(max-width:699px){#coach{width:calc(100% - 18px);max-width:410px}#coach p{margin:4px 0 6px}#objectivePin span{font-size:14px}#coach h3{font-size:19px}}
+@media(max-height:500px){#coach{top:41px;width:40vw;max-height:calc(100vh - 161px);overflow:auto;touch-action:pan-y}#coach h3{font-size:17px}.lessonMeter{margin:3px 0}.lessonTools button .ico{display:none}#coach p{margin:3px 0;font-size:14px}.lessonTools{padding-top:0}.lessonTop small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#objectivePin:after,#hud button.guided,#screen button.guided{animation:none}}

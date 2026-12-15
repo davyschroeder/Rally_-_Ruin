@@ -1,6 +1,7 @@
 import fs from 'node:fs';
+import {staticFiles} from './static-files.mjs';
 const assets={};
-for(const file of ['index.html','style.css','client.js','audio.js','explosions.js','simulation.js','render.js',...fs.readdirSync('assets').map(f=>'assets/'+f)]){
+for(const file of staticFiles){
  assets[file]=fs.readFileSync(file).toString('base64');
 }
 const code=fs.readFileSync('worker/index.js','utf8')+'\nconst assets='+JSON.stringify(assets)+';\n'+`

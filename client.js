@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const {B,U,types,tech,support,missions,maps,factions,colors,clamp,dist,seen,own,living,mid}=Rules;
 const shapes={
+ training:'M1 9l11-6 11 6-11 6zM5 11v6l7 4 7-4v-6M22 10v7',
  formation:'M9 2h6v5H9zM2 10h6v5H2zm14 0h6v5h-6zM9 17h6v5H9z',
  campaign:'M5 22V3m0 1c5-5 9 5 16 0v11c-7 5-11-5-16 0',
  skirmish:'M3 3l4 1 11 12-2 2L4 7zM14 20l6-6m-3 3 4 4M14 8l3-4 4-1-1 4-4 4M4 14l6 6m-3-3-4 4 5-5',
@@ -26,6 +27,13 @@ const shapes={
 const ico=k=>'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[k]+'"/></svg>';
 const btn=(a,t,ic='',cl='btn',off=false)=>'<button data-do="'+a+'" class="'+cl+'" '+(off?'disabled':'')+'>'+(ic?ico(ic):'')+t+'</button>';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem('rr.'+k))??f}catch{return f}};
+function soloSave(){
+ const b=read('save',null);
+ if(!b||!['campaign','skirmish'].includes(b.mode)||b.config?.mode!==b.mode||b.winner!==null)return null;
+ if(!Number.isSafeInteger(b.t)||!Array.isArray(b.es)||!Array.isArray(b.ps)||!b.ps[0]?.tech)return null;
+ if(!b.es.every(a=>a&&Object.hasOwn(types,a.k)&&Array.isArray(a.queue))||!Rules.has(b,0,'hq'))return null;
+ return b
+}
 const save=(k,v)=>{try{localStorage.setItem('rr.'+k,JSON.stringify(v));return true}catch{return false}};
 const opts={quality:1,ambient:true,effects:true,shadows:true,bars:false,ranges:false,speed:1,scroll:65,edge:false,volume:55,music:50,muted:false,hints:true,zoom:100,...read('options',{})};
 let s=null,opened='',group={},room=null,lastSettings='Game',unlocked=read('progress',0),current=Math.min(4,unlocked);
@@ -70,9 +78,211 @@ function previewRank(rank,play=true){
  if(play)previewFrame=requestAnimationFrame(paint);
  else View.preview(canvas,rank,.09+Explosions.profiles[rank].life*.15);
 }
+// Guided play is local. Each checkpoint is made before the requested action,
+// so a refresh during construction or combat can safely repeat that order.
+let lesson=null;
+const trainingSteps=Training.lessons;
+const trainingStep=()=>trainingSteps[lesson.index];
+function openTraining(){
+ const cp=read('training',null);
+ if(!Training.valid(cp))return startTraining();
+ const a=trainingSteps[cp.index];
+ dialog('training','Tutorial','<small>Checkpoint · '+(cp.index+1)+' / '+trainingSteps.length+'</small><h3>'+a.title+'</h3><p>Training leaves your regular battle save untouched.</p>',
+ btn('resume-training','Resume training','resume','btn primary')+btn('new-training','Start over','skirmish')+btn('back','Back'),'narrow')
+}
+function startTraining(cp=null){
+ if(!ready){toast('Loading terrain…');View.load.then(()=>startTraining(cp));return}
+ const resume=Training.valid(cp);
+ begin({mode:'tutorial'},resume?cp.world:Training.start());
+ lesson={index:0,waiting:false,persisted:true};
+ hud.classList.add('training');
+ enterStep(resume?cp.index:0)
+}
+function endTraining(){
+ lesson=null;ui.plot=null;hud.classList.remove('training');
+ $('coach').hidden=$('objectivePin').hidden=true;
+ document.querySelectorAll('.guided').forEach(el=>el.classList.remove('guided'))
+}
+function enterStep(index){
+ const a=trainingSteps[index];
+ Object.assign(lesson,{index,waiting:false,mistakes:0,since:s.t});
+ ui.box=null;ui.hover=0;ui.pointer=null;ui.plan=null;ui.armed='';ui.plot=null;
+ const id=a.id;
+ const selected={
+  move:'tank',home:'tank',build:'depot',blueprint:'depot',place:'depot',
+  train:'factory',tech:'factory',plates:'factory',army:'tank'
+ }[id];
+ const entity=selected&&Training.find(s,selected);
+ ui.ids=entity?[entity.id]:index>=12?Training.army(s).map(e=>e.id):[];
+ ui.tab=entity&&B[entity.k]?'produce':ui.ids.length?'units':'build';
+ if(['blueprint','place'].includes(id))ui.tab='build';
+ if(['scan','locate'].includes(id))ui.tab='support';
+ ui.formation=index>12?1:0;
+ if(id==='place'){ui.plan='factory';ui.plot=Training.mark(s,'site')}
+ if(id==='locate')ui.armed='scan';
+ if(id==='finish')ui.armed='attack';
+ if(id==='attack'||id==='finish')s.ps[0].scan={...Training.mark(s,'base'),until:s.t+180};
+ const cp=Training.checkpoint(s,index);
+ lesson.snapshot=JSON.stringify(cp);
+ lesson.persisted=save('training',cp);
+ renderKey='';updateHUD();renderCoach();focusLesson();
+ if(id==='plates'){
+  tree();
+  const choice=screenEl.querySelector('[data-tech="plates"]');
+  choice.classList.add('guided');
+  choice.scrollIntoView({block:'nearest'});
+  choice.focus({preventScroll:true})
+ }
+}
+function focusLesson(){
+ if(!lesson)return;
+ const a=trainingStep(),id=a.id;
+ const target=Training.mark(s,a.mark)||(
+  id==='attack'?Training.mark(s,'base'):
+  id==='train'?Training.find(s,'factory'):
+  id==='home'?Training.find(s,'tank'):
+  ['army','line','support','scan'].includes(id)?Training.find(s,'tank'):
+  ['build','blueprint'].includes(id)?Training.find(s,'depot'):
+  ['tech','plates'].includes(id)?Training.find(s,'factory'):s.ps[0]);
+ const small=innerWidth<700;
+ const zoom=clamp(Math.min(innerWidth/900,innerHeight/625),.54,1.22);
+ View.cam.z=zoom;
+ View.focus(target);
+ const pt=View.screen(target);
+ const targetX=innerWidth*(small ? .53 : .59);
+ const targetY=innerHeight*(small&&innerHeight>580 ? .54 : .48);
+ View.cam.x+=(pt.x-targetX)/zoom;
+ View.cam.y+=(pt.y-targetY)/zoom;
+ hotkeys.clear();ui.pointer=null;
+ if(id==='move'||id==='finish'){
+  // Keep the origin and destination in the same frame on larger screens.
+  if(id==='move')View.cam.x-=Math.min(96,innerWidth*.11)/zoom;
+  if(id==='finish'&&!small)View.cam.x-=Math.min(208,innerWidth*.18)/zoom
+ }
+}
+function renderCoach(){
+ const a=trainingStep(),panel=$('coach'),waiting=lesson.waiting;
+ const i=lesson.index;
+ panel.hidden=false;
+ panel.innerHTML='<div class="lessonTop"><small>Training · '+a.chapter+'</small><b>'+(i+1)+' / '+trainingSteps.length+'</b></div>'+
+  '<div class="lessonMeter"><i style="width:'+100*(i+1)/trainingSteps.length+'%"></i></div>'+
+  '<h3>'+a.title+'</h3><p id="lessonCopy" aria-live="polite">'+(waiting?a.wait+'…':a.text)+'</p>'+
+  '<div class="lessonTools">'+btn('locate-training','Show target','target','')+
+  btn('assist-training',waiting?'Finish now':'Do it for me',waiting?'time':'resume','')+'</div>';
+ $('hint').hidden=true;field.style.cursor=a.mark&&!waiting?'crosshair':'default';
+ highlightLesson()
+}
+function highlightLesson(){
+ const a=trainingStep();
+ const key=!lesson.waiting?a.button:null;
+ const target=key&&document.querySelector((a.id==='plates'?'#screen':'#hud')+' [data-do="'+key+'"]');
+ for(const el of document.querySelectorAll('.guided'))if(el!==target)el.classList.remove('guided');
+ if(target)target.classList.add('guided')
+}
+function placePin(){
+ const pin=$('objectivePin'),a=trainingStep(),point=Training.mark(s,a.mark);
+ if(!point||lesson.waiting||opened){pin.hidden=true;return}
+ const {x,y}=View.screen(point),z=View.cam.z;
+ const r=(B[point.k]?.r*1.35|| (a.mark==='site'?108:a.pick?49:58))*z;
+ const above=B[point.k]||a.mark==='site'?r*1.35:r*.88;
+ const off=x<22||x>innerWidth-22||y<70||y>innerHeight-115;
+ pin.hidden=false;
+ if(pin.dataset.step!==a.id){
+  pin.dataset.step=a.id;pin.querySelector('span').textContent=a.label
+ }
+ pin.classList.toggle('outside',off);
+ pin.style.cssText='left:'+clamp(x,65,innerWidth-65)+'px;top:'+clamp(y,116,innerHeight-130)+'px;--r:'+Math.max(31,r)+'px;--up:'+Math.max(45,above)+'px'
+}
+function retryLesson(){
+ const cp=JSON.parse(lesson.snapshot);
+ startTraining(cp)
+}
+function nudge(){
+ if(!lesson||opened)return;
+ if(lesson.waiting)return;
+ lesson.mistakes++;
+ const a=trainingStep();
+ if(a.id==='move')ui.armed=null;
+ focusLesson();highlightLesson();
+ $('lessonCopy').textContent=(lesson.mistakes>1?'Need help? Try Do it for me. ':'Try again. ')+a.text;
+ sound('deny')
+}
+function progressTraining(skip=false){
+ if(!lesson?.waiting||opened)return;
+ const a=trainingStep();
+ if(skip){
+  // Use real simulation ticks also for fast forwarding. Stop immediately
+  // at the objective so an extra action cannot leak into the next step.
+  for(let i=0;i<600&&!Training.done(s,a.order)&&s.winner===null;i++)Rules.step(s);
+  ui.prev.clear();ui.trails=[];acc=0;last=performance.now()
+ }
+ if(Training.done(s,a.order)){
+  if(s.winner===0){completeTraining();return}
+  sound('done');enterStep(lesson.index+1);return
+ }
+ if(skip||s.t-lesson.since>600){
+  retryLesson();$('lessonCopy').textContent='Step reset. '+a.text;return
+ }
+ const info=a.wait+' · '+Training.progress(s,a.order);
+ if($('lessonCopy').textContent!==info)$('lessonCopy').textContent=info
+}
+function runLesson(){
+ if(!lesson||lesson.waiting)return;
+ const a=trainingStep();
+ if(a.id==='plates')close();
+ if(a.order){
+  const cmd=Training.command(s,a.order);
+  const error=issue(cmd);
+  if(error){retryLesson();return}
+  ui.plan=ui.armed=ui.plot=null;
+  sound('order');
+  if(a.wait){
+   lesson.waiting=true;lesson.since=s.t;
+   renderCoach();updateHUD();return
+  }
+ }
+ if(a.pick)sound('select');else sound('ui');
+ enterStep(lesson.index+1)
+}
+function lessonClick(pos,target,e){
+ const a=trainingStep();
+ const box=ui.box;ui.box=null;
+ if(lesson.waiting)return;
+ const center=Training.mark(s,a.mark);
+ const pt=center&&View.screen(center);
+ const inside=box&&pt&&pt.x>=Math.min(box.x,box.x2)&&pt.x<=Math.max(box.x,box.x2)&&pt.y>=Math.min(box.y,box.y2)&&pt.y<=Math.max(box.y,box.y2);
+ if(a.pick&&inside)return runLesson();
+ if(!center||e.button===2&&a.id!=='move')return nudge();
+ if(a.id==='move'&&e.pointerType==='mouse'&&e.button!==2&&ui.armed!=='move')return nudge();
+ // A label sits above the terrain and is outside the normal hit test.
+ const rect=$('objectivePin').querySelector('span').getBoundingClientRect();
+ const label=rect.width>0&&e.x>=rect.left&&e.x<=rect.right&&e.y>=rect.top&&e.y<=rect.bottom;
+ if(label||target===center||Training.accepts(a,pos,center,Math.max(32/View.cam.z,(B[center.k]?.r||0)*1.35)))return runLesson();
+ nudge()
+}
+function lessonAction(action){
+ if(action==='locate-training'){
+  focusLesson();renderCoach();
+  if(!lesson.waiting&&trainingStep().id==='move')ui.armed='';
+  return
+ }
+ if(action==='assist-training'){if(lesson.waiting)progressTraining(true);else runLesson();return}
+ if(lesson.waiting)return;
+ if(action===trainingStep().button)return runLesson();
+ if(action==='move'&&trainingStep().id==='move'){ui.armed='move';$('lessonCopy').textContent='Move is ready. Click the gold circle to send the tank there.';return}
+ nudge()
+}
+function completeTraining(){
+ ended=true;BattleAudio.hush();sound('win');
+ const total=trainingSteps.length;
+ save('training',null);endTraining();
+ dialog('end','Training complete','<div class="pass"><div>'+ico('logo')+'</div><small>'+total+' / '+total+' objectives complete</small><h3>Ready for First Light</h3><p>You built a factory, trained a tank, researched armor and took an outpost. In the campaign, keep your own Command Center safe.</p></div>',
+ btn('home','Main menu')+btn('new-training','Practice again','resume')+btn('first-operation','Start campaign','campaign','btn primary'),'narrow')
+}
+
 function main(){
- let list=[['campaign','Campaign','campaign'],['skirmish','Skirmish','skirmish'],['multi','Multiplayer','multiplayer'],['settings','Settings','settings']];
- if(read('save',null))list.unshift(['load','Continue','resume']);
+ let list=[['campaign','Campaign','campaign'],['tutorial','Tutorial','training'],['skirmish','Skirmish','skirmish'],['multi','Multiplayer','multiplayer'],['settings','Settings','settings']];
+ if(soloSave())list.unshift(['load','Continue','resume']);
  $('choices').innerHTML=list.map(([a,t,i],j)=>btn(a,t,i,j?'':'hot')).join('');
  for(const b of $('choices').children)b.onpointerenter=b.onfocus=()=>{
  for(const a of $('choices').children)a.classList.toggle('hot',b===a)
@@ -85,12 +295,13 @@ for(let i=0;i<42;i++){
 main();volume();
 View.load.then(()=>ready=true).catch(()=>toast('Failed to load map artwork. Check the assets folder.',8000));
 function dialog(id,title,content,footer='',cl=''){
- BattleAudio.hush();opened=id;ui.box=null;hotkeys.clear();$('hint').hidden=true;screenEl.hidden=false;
+ field.onpointercancel?.();hud.inert=menu.inert=true;BattleAudio.hush();opened=id;ui.box=null;hotkeys.clear();$('hint').hidden=true;screenEl.hidden=false;
  screenEl.innerHTML='<section role="dialog" aria-modal="true" aria-label="'+title+'" class="panel '+cl+'"><div class="heading"><h1>'+title+'</h1><div class="space"></div>'+(id==='end'?'':'<button data-do="back" aria-label="Close">'+ico('close')+'</button>')+'</div><div class="main">'+content+'</div>'+(footer?'<div class="foot">'+footer+'</div>':'')+'</section>';
 }
-function close(){screenEl.hidden=true;screenEl.innerHTML='';opened='';$('hint').hidden=true;last=performance.now()}
+function close(){hud.inert=menu.inert=false;screenEl.hidden=true;screenEl.innerHTML='';opened='';$('hint').hidden=true;last=performance.now()}
 function back(){
  if(opened==='end')return;
+ if(lesson&&opened==='tree'){close();enterStep(lesson.index-1);return}
  if(opened==='lobby'){depart();multiplayer();return}
  if(s&&['settings','manual','confirm'].includes(opened)){pause();return}
  close()
@@ -137,6 +348,7 @@ screenEl.oninput=e=>{
 };
 function manual(){
  const help=[
+ ['Guided training','Choose Tutorial in the main menu for a safe practice battle. Show target restores the view. Do it for me performs the current action. Open Menu to retry a step or leave.'],
  ['Establish your base','Keep your Command Center alive. Choose Build, select a structure and click clear ground in sight. An idle Constructor travels there. Select the Command Center to train another.'],
  ['Gather supplies','Place a Supply Depot close to a gold cache. Its free hauler collects credits automatically. Select a hauler and right-click another cache to redirect it.'],
  ['Give orders','Click a unit or drag a box around several. Shift adds to your selection. Right-click terrain to move or an enemy to attack. Press Q then click to attack-move. X stops the group. On touchscreens tap a destination.'],
@@ -158,8 +370,8 @@ function tree(){
  const v=s.ps[ui.me],research=v.research;
  const items=Object.entries(tech).map(([k,[name,cost,sec,prev,info]],i)=>
   '<button class="tech" data-tech="'+k+'" data-do="research:'+k+'"><b>'+ico(['cash','power','shield'][i%3])+name+'</b><em>'+info+'</em><small></small></button>').join('');
- const caption='<div class="researchInfo"><b id="availableTP"></b><span id="nextTP"></span></div><p>Earn 1 TP every minute and every three eliminations. A powered Research Lab doubles the passive rate and unlocks tiers II and III.</p>';
- dialog('tree','Research',caption+'<div class="tree">'+items+'</div>',btn('abort','Cancel research')+btn('back','Return to battle'));
+ const caption=(lesson?'<div class="trainingPrompt"><small>Training · Research · '+(lesson.index+1)+' / '+trainingSteps.length+'</small> Choose <strong>Composite plating</strong> for 1 TP. The gold border marks the upgrade.</div>':'')+'<div class="researchInfo"><b id="availableTP"></b><span id="nextTP"></span></div><p>Earn 1 TP every minute and every three eliminations. A powered Research Lab doubles the passive rate and unlocks tiers II and III.</p>';
+ dialog('tree','Research',caption+'<div class="tree">'+items+'</div>',btn('abort','Cancel research')+(lesson?btn('back','Back')+btn('assist-training','Do it for me','resume'):btn('back','Return to battle')));
  refreshResearch()
 }
 function refreshResearch(){
@@ -172,14 +384,18 @@ function refreshResearch(){
  for(const button of screenEl.querySelectorAll('[data-tech]')){
   const k=button.dataset.tech,[name,cost,sec,prev]=tech[k];
   const done=v.tech[k],busy=research?.k===k,locked=prev&&(!v.tech[prev]||!lab);
-  button.disabled=!!(done||research||locked||v.tp<cost);
+  button.disabled=!!(done||research||locked||v.tp<cost||lesson&&k!=='plates');
   button.classList.toggle('lock',!!locked);button.classList.toggle('done',!!done);
   const state=done?'Completed':busy?'Researching · '+Math.ceil(research.left*(v.low?3:1)/10)+'s':cost+' TP · '+(locked?(!lab?'Lab required':tech[prev][0]+' required'):sec+'s');
   button.querySelector('small').textContent=state;
  }
 }
 function pause(){
- dialog('pause',room?'Game menu':'Paused','<div class="column">'+(room?'<p>The online match continues while this menu is open.</p>':'')+btn('back','Resume','resume','btn primary')+(room?'':btn('save','Save game','save')+btn('load','Load game','resume','btn',!read('save',null))+btn('again','Restart','skirmish'))+btn('settings','Settings','settings')+btn('manual','Field manual','book')+btn('quit','Main menu','home')+'</div>','','narrow')
+ if(lesson){
+  const copy=lesson.persisted?'Your current step is saved automatically. Your regular save is unchanged.':'Browser storage is unavailable. You can still retry this step before leaving.';
+  return dialog('pause','Training paused','<div class="column"><p>'+copy+'</p>'+btn('back','Resume','resume','btn primary')+btn('retry-training','Retry this step','skirmish')+btn('restart-training','Restart tutorial','training')+btn('settings','Settings','settings')+btn('manual','Field manual','book')+btn('leave-training','Main menu','home')+'</div>','','narrow')
+ }
+ dialog('pause',room?'Game menu':'Paused','<div class="column">'+(room?'<p>The online match continues while this menu is open.</p>':'')+btn('back','Resume','resume','btn primary')+(room?'':btn('save','Save game','save')+btn('load','Load game','resume','btn',!soloSave())+btn('again','Restart','skirmish'))+btn('settings','Settings','settings')+btn('manual','Field manual','book')+btn('quit','Main menu','home')+'</div>','','narrow')
 }
 
 // Private room token stays in this tab. The short code is only for joining.
@@ -209,10 +425,14 @@ async function connect(op){
  try{
  const saved=seat();
  const a=op==='rejoin'?{...saved,...await request({...saved,op:'sync'})}:await request({op,code:$('joincode').value.trim().toUpperCase(),name:setup.name,map:setup.map,f:setup.faction});
+ if(opened!=='multi'){
+  // Closing a rejoin prompt must never surrender the active player.
+  if(op!=='rejoin')request({code:a.code,token:a.token,op:'leave'}).catch(()=>{})
+  return
+ }
  rememberSeat({code:a.code,token:a.token});
- if(opened!=='multi'){request({...a,op:'leave'}).catch(()=>{});return}
  room={...a,pending:[],after:0,horizon:0,log:[],next:0,fail:0};lobby();sync()
- }catch(err){if(err.fatal){rememberSeat(null);multiplayer()}toast(err.message)}finally{connecting=false}
+ }catch(err){if(err.fatal&&op==='rejoin'&&opened==='multi'){rememberSeat(null);multiplayer()}toast(err.message)}finally{connecting=false}
 }
 function lobby(){
  const r=room;
@@ -252,7 +472,9 @@ function issue(c){
 }
 function begin(config,stored=null,p=0){
  if(!ready){toast('Loading terrain…');View.load.then(()=>begin(config,stored,p));return}
+ endTraining();field.onpointercancel?.();
  s=stored?Rules.restore(stored):Rules.init(config);s.config=config;
+ if(s.mission>=0)current=s.mission;
  Object.assign(ui,{me:p,prev:new Map(),trails:[],formation:0,ids:[],plan:null,armed:'',hover:0,tab:'build',box:null,ping:null,pointer:null});
  group={};ended=false;renderKey='';acc=0;last=performance.now();close();menu.hidden=true;hud.hidden=false;field.style.cursor='default';
  View.resize(opts);View.focus(s.ps[p]);View.cam.z=clamp(Math.min(innerWidth/985,innerHeight/620),.67,1.35)*opts.zoom/100;
@@ -262,14 +484,14 @@ function begin(config,stored=null,p=0){
  updateHUD();sound('ready')
 }
 function home(){
- BattleAudio.hush();depart();s=null;ended=false;menu.hidden=false;hud.hidden=true;close();main();hotkeys.clear()
+ endTraining();field.onpointercancel?.();BattleAudio.hush();depart();s=null;ended=false;menu.hidden=false;hud.hidden=true;close();main();hotkeys.clear()
 }
 function conclude(){
  ended=true;const v=s.ps[ui.me],win=s.winner===ui.me;sound(win?'win':'lose');
  if(win&&s.mission>=0){unlocked=Math.max(unlocked,s.mission+1);save('progress',unlocked)}
  const rows=[['Battle time',time(s.t)],['Enemies destroyed',v.kills],['Units & buildings lost',v.lost],['Supplies delivered','$'+fmt(v.collected)]];
  dialog('end',win?'Victory':'Defeat','<p>'+(s.mission>=0?missions[s.mission][0]:maps[s.map])+'</p>'+rows.map(([t,a])=>'<div class="line">'+t+'<b>'+a+'</b></div>').join(''),
- btn('home','Main menu')+(!room?(win&&s.mission>=0&&s.mission<4?btn('advance','Next mission','campaign','btn primary'):btn('again','Replay','resume','btn primary')):''),'narrow')
+ btn('home','Main menu')+(!room?(win&&s.mission>=0&&s.mission<missions.length-1?btn('advance','Next mission','campaign','btn primary'):btn('again','Replay','resume','btn primary')):''),'narrow')
 }
 function deploy(){
  const [,map,,,difficulty,enemies]=missions[current];begin({mode:'campaign',mission:current,difficulty,map,count:enemies+1,funds:current===4?11000:6500})
@@ -299,7 +521,7 @@ function updateHUD(){
  points.setAttribute('aria-label','Tech · '+tp+' · '+caption+' · T');
  points.style.setProperty('--research',study?100*(1-study.left/(tech[study.k][2]*10))+'%':'0%');
  if(opened==='tree')refreshResearch();
- $('under').textContent=v.low?'Low power · Build a Power Station':room?.fail?'Connection interrupted…':'';
+ $('under').textContent=room?.fail?'Connection interrupted…':room&&room.horizon-s.t>10?'Restoring match · '+time(s.t)+' / '+time(room.horizon):v.low?'Low power · Build a Power Station':'';
  let objective=s.mission>=0?missions[s.mission][3]:'Destroy all rival command centers.';
  if(s.mission===1)objective='Hold the line · '+time(Math.max(0,2400-s.t))+' remaining';
  if(s.mission===2)objective='Supply deliveries · $'+fmt(v.collected)+' / $12,000';
@@ -335,7 +557,8 @@ function updateHUD(){
  }
  const tab=(k,n)=>btn('tab:'+k,n,'',ui.tab===k?'on':'');
  $('orders').innerHTML='<div class="strip">'+tab('build','Build [B]')+(b?tab('produce',b.name):'')+tab('units','Orders')+tab('support','Support')+'</div><div class="keys">'+content+'</div>';
- for(const c of $('orders').querySelectorAll('canvas'))View.icon(c,c.dataset.pic,p)
+ for(const c of $('orders').querySelectorAll('canvas'))View.icon(c,c.dataset.pic,p);
+ if(lesson)highlightLesson()
 }
 function orderAt(pos,target,attack=false){
  if(support[ui.armed]){if(!issue({cmd:"support",k:ui.armed,...pos}))cancelOrder();return}
@@ -349,9 +572,17 @@ function orderAt(pos,target,attack=false){
 }
 function cancelOrder(){ui.plan=ui.armed=null;ui.box=null;updateHUD()}
 function doAction(a){
+ if(lesson&&(!opened||opened==='tree')&&!['pause','manual','back'].includes(a))return lessonAction(a);
  const [cmd,k]=a.split(':'),e=s&&chosen()[0];
  switch(cmd){
  case 'back':back();break;
+ case 'tutorial':openTraining();break;
+ case 'resume-training':startTraining(read('training',null));break;
+ case 'new-training':startTraining();break;
+ case 'retry-training':retryLesson();break;
+ case 'restart-training':dialog('confirm','Restart tutorial?','<p>Go back to the first step? Your normal battle save stays intact.</p>',btn('back','Keep playing')+btn('new-training','Restart','','btn primary'),'narrow');break;
+ case 'leave-training':if(lesson.persisted)home();else dialog('confirm','Leave training?','<p>Your browser could not save the checkpoint.</p>',btn('back','Stay')+btn('home','Leave','','btn primary'),'narrow');break;
+ case 'first-operation':current=0;deploy();break;
  case 'campaign':campaign();break;
  case 'pick':current=Number(k);campaign();break;
  case 'deploy':deploy();break;
@@ -376,13 +607,24 @@ function doAction(a){
  case 'full':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('Fullscreen is unavailable in this window.'));break;
  case 'multi':multiplayer();break;
  case 'host':case 'join':case 'rejoin':connect(cmd);break;
- case 'copy':navigator.clipboard?.writeText(room.code).then(()=>toast('Room code copied')).catch(()=>toast(room.code));break;
+ case 'copy':{
+  const code=room.code;
+  if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>toast('Room code copied')).catch(()=>toast(code));
+  else toast('Room code · '+code);
+  break
+ }
  case 'launch':request({op:'launch',token:room.token,code:room.code}).then(sync).catch(err=>toast(err.message));break;
  case 'pause':pause();break;
  case 'home':home();break;
  case 'quit':dialog('confirm','Leave battle?',room?'<p>Your forces will surrender.</p>':'<p>Unsaved progress in this battle will be lost.</p>',btn('back','Stay')+btn('home','Leave','','btn primary'),'narrow');break;
- case 'save':toast(save('save',s)?'Battle saved in this browser.':'Save failed. Browser storage unavailable.');break;
- case 'load':{const b=read('save',null);if(b)begin(b.config,b);break}
+ case 'save':{
+  if(save('save',s)){
+   screenEl.querySelector('[data-do="load"]').disabled=false;
+   toast('Battle saved in this browser.')
+  }else toast('Save failed. Browser storage unavailable.');
+  break
+ }
+ case 'load':{const b=soloSave();if(b)begin(b.config,b);else toast('Saved battle unavailable.');break}
  case 'again':begin(s.config);break;
  case 'tree':tree();break;
  case 'research':if(!issue({cmd:'research',k}))close();break;
@@ -416,11 +658,11 @@ function doAction(a){
  if(s)updateHUD()
 }
 document.addEventListener('click',ev=>{
- const btn=ev.target.closest('button[data-do]');if(!btn)return;audio();if(!/^(sample|preview):/.test(btn.dataset.do))sound('ui');$('hint').hidden=true;doAction(btn.dataset.do)
+ const btn=ev.target.closest('button[data-do]');if(!btn)return;audio();if(!lesson&&!/^(sample|preview):/.test(btn.dataset.do))sound('ui');$('hint').hidden=true;doAction(btn.dataset.do)
 });
 document.addEventListener('pointerover',ev=>{
  const b=ev.target.closest('[data-tip]'),a=$('hint');a.hidden=true;
- if(!b||!opts.hints||ev.pointerType==='touch'||!s)return;
+ if(lesson||!b||!opts.hints||ev.pointerType==='touch'||!s)return;
  const k=b.dataset.tip,t=types[k];
  a.innerHTML=t?'<h3>'+t.name+'</h3><p>'+t.info+'</p><small>$'+fmt(t.cost)+' · '+t.time/10+' s'+(t.power?' · '+(t.power>0?'+':'')+t.power+' power':'')+'</small><p class="gold">'+(B[k]?Rules.allowed(s,ui.me,k):t.tech&&!s.ps[ui.me].tech[t.tech]?'Requires '+tech[t.tech][0]:'')+'</p>':k;
  a.hidden=false;const r=b.getBoundingClientRect();a.style.left=clamp(r.left,4,innerWidth-a.offsetWidth-5)+'px';a.style.top=r.top-a.offsetHeight-12+'px'
@@ -471,6 +713,7 @@ field.onpointerup=e=>{
  if(multiTouch){if(!fingers.size)multiTouch=false;return}
  const d=drag;drag=null;if(!s||opened||!d||d.pan||d.button===1)return;
  const pos=View.world(e.x,e.y),target=hit(e.x,e.y);
+ if(lesson)return lessonClick(pos,target,e);
  if(d.button===2){
  if(ui.plan||ui.armed)cancelOrder();else orderAt(pos,target);
  return
@@ -488,7 +731,7 @@ field.onpointerup=e=>{
  }else selectUnits([])
 };
 field.ondblclick=e=>{
- if(!s||opened)return;const a=hit(e.x,e.y);if(a&&a.p===ui.me&&U[a.k])selectUnits(own(s,ui.me).filter(t=>{const b=View.screen(t);return a.k===t.k&&b.x>0&&b.y>0&&b.x<innerWidth&&b.y<innerHeight}).map(t=>t.id))
+ if(!s||opened||lesson)return;const a=hit(e.x,e.y);if(a&&a.p===ui.me&&U[a.k])selectUnits(own(s,ui.me).filter(t=>{const b=View.screen(t);return a.k===t.k&&b.x>0&&b.y>0&&b.x<innerWidth&&b.y<innerHeight}).map(t=>t.id))
 };
 field.onpointercancel=()=>{drag=ui.box=null;fingers.clear();multiTouch=false};
 field.onpointerleave=()=>{ui.pointer=null;ui.hover=null};
@@ -500,6 +743,7 @@ field.addEventListener('wheel',e=>{
 $('mini').oncontextmenu=e=>e.preventDefault();
 $('mini').onpointerdown=e=>{
  const pos=View.miniPoint(e.x,e.y);
+ if(lesson&&(e.button===2||ui.armed)){lessonClick(pos,null,e);return}
  if(e.button===2||ui.armed)orderAt(pos,null,ui.armed==='attack');
  else{View.focus(pos);$('mini').setPointerCapture(e.pointerId)}
 };
@@ -508,12 +752,13 @@ window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
  if(k==='t'&&opened==='tree'&&!e.repeat){back();return}
  if(k==='escape'){
- if(opened)back();else if(s){if(ui.plan||ui.armed)cancelOrder();else pause()}
+ if(opened)back();else if(lesson)pause();else if(s){if(ui.plan||ui.armed)cancelOrder();else pause()}
  return
  }
  if(opened||!s)return;
  if(k===' '||k.startsWith('arrow'))e.preventDefault();
  hotkeys.add(k);if(e.repeat)return;
+ if(lesson&&/^[1-9]$/.test(k)){if(e.ctrlKey)e.preventDefault();return}
  if(/^[1-9]$/.test(k)){
  if(e.ctrlKey){e.preventDefault();group[k]=[...ui.ids];toast('Group '+k+' saved',900)}
  else if(group[k])selectUnits(group[k].filter(id=>living(s,id)));
@@ -523,13 +768,14 @@ window.addEventListener('keydown',e=>{
 });
 window.onkeyup=e=>hotkeys.delete(e.key.toLowerCase());
 window.onblur=()=>{hotkeys.clear();ui.pointer=null;field.onpointercancel()};
-window.onresize=()=>View.resize(opts);
+window.onresize=()=>{View.resize(opts);if(lesson)focusLesson()};
 let last=performance.now(),acc=0,ended=false,lastHUD=0;
 function advance(){
  ui.prev.clear();for(const e of s.es)if(U[e.k])ui.prev.set(e.id,{x:e.x,y:e.y,dir:e.dir,turret:e.turret??e.dir});
  if(room)while(room.log.length&&room.log[0][1]<=s.t+1){
  const [,frame,p,c]=room.log.shift();const why=Rules.action(s,p,c);if(why&&p===ui.me&&room.horizon-frame<30)toast(why)
  }
+ if(lesson&&!lesson.waiting&&['attack','finish'].includes(trainingStep().id))s.ps[0].scan.until=s.t+180;
  Rules.step(s);
  if(ui.opts.effects&&!opened&&(!room||room.horizon-s.t<4))View.track(s,ui);
  if(!opened&&(!room||room.horizon-s.t<4))BattleAudio.field(s,ui.me);
@@ -541,14 +787,19 @@ function frame(now){
  const step=opts.scroll*.013*dt;
  const k=(a,b)=>Number(hotkeys.has(a)||hotkeys.has(b));
  let x=k('d','arrowright')-k('a','arrowleft'),y=k('s','arrowdown')-k('w','arrowup');
- if(opts.edge&&ui.pointer&&!drag){x+=Number(ui.pointer.x>innerWidth-12)-Number(ui.pointer.x<12);y+=Number(ui.pointer.y>innerHeight-12)-Number(ui.pointer.y<12)}
+ if(!lesson&&opts.edge&&ui.pointer&&!drag){x+=Number(ui.pointer.x>innerWidth-12)-Number(ui.pointer.x<12);y+=Number(ui.pointer.y>innerHeight-12)-Number(ui.pointer.y<12)}
  if(x||y)View.pan(x*step,y*step)
  }
- acc+=dt*(room?1:opts.speed);
+ acc+=dt*(room?1:lesson?.waiting?(trainingStep().id==='move'?1.5:2.5):opts.speed);
  if(room){
  let n=0;while(s.t<room.horizon&&(acc>=100||room.horizon-s.t>3)&&n++<100&&s.winner===null){advance();acc=Math.max(0,acc-100)}
  acc=Math.min(200,acc)
  }else while(acc>=100&&s.winner===null){advance();acc-=100}
+ if(lesson){
+  if(lesson.waiting)progressTraining();
+  if(ended||opened)return;
+  placePin()
+ }
  if(now-lastHUD>150){updateHUD();lastHUD=now}
  View.draw(s,ui,clamp(acc/100,0,1),now/1000);
  if(s.winner!==null||s.ps[ui.me].out)conclude()

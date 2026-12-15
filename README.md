@@ -1,10 +1,10 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.3.0 includes five campaign operations, a configurable skirmish against up to three CPU opponents and code-based free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.4.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based free-for-all multiplayer for two to four people.
 
 ## Play.
 
-Download the repository ZIP, extract it, and open **index.html** in a modern desktop browser to play solo. No install or external asset downloads are needed. Start with **Campaign → First Light**, or try **Skirmish** to choose a faction, starting credits, map, fog of war, opponents and difficulty.
+Download the repository ZIP, extract it, and open **index.html** in a modern desktop browser to play solo. No install or external asset downloads are needed. Choose **Tutorial** to learn the controls, **Campaign → First Light** to start the campaign or **Skirmish** to choose a faction, starting credits, map, fog of war, opponents and difficulty.
 
 To host multiplayer on a trusted network, use Node.js 22.13+ with built-in SQLite, preferably Node 24. From this folder, run the following command.
 
@@ -15,6 +15,31 @@ node server.mjs
 Open [localhost on port 8080](http://localhost:8080). Other computers on your LAN should open the host computer’s LAN address on port 8080. All players must connect to the same server. Choose **Multiplayer → Host room** and give the five-character code to the guests. They enter it and choose **Join**. The host can start with two to four people. After refreshing the same tab, choose **Multiplayer → Rejoin**. Leaving through the game menu counts as surrender.
 
 For a local-only test use `node server.mjs --host 127.0.0.1 --port 8080`. The built-in LAN server keeps rooms in memory. Restarting it clears matches. Static hosting and file URLs support solo play only. Do not expose the development server directly to the public internet.
+
+## Tutorial.
+
+Choose **Tutorial** in the main menu. The 18 objectives take you from selecting a Bulwark to winning a practice battle. Learn movement, supply collection, construction, production, Tech Points, group formations, recon and attack-move. The enemy has no defenders or reinforcements. Take as much time as you need.
+
+Follow the gold rings and highlighted buttons. On a desktop, right-click the movement target or select **Move** and left-click. You can also tap on a touchscreen. Wrong orders are blocked. **Show target** restores the camera. **Do it for me** performs the current action and **Finish now** speeds through the wait. In Research choose the gold upgrade or use the help button.
+
+Use **Menu** or **Esc** for **Retry this step**, settings, the manual, a full restart or the main menu. In Research, Esc returns to the previous step. With browser storage enabled you can resume from **Tutorial → Resume training** after closing the page. A checkpoint records the start of each step. Reloading during construction, for example, lets you place the factory again. Training uses its own slot and leaves your solo save and campaign unlocks alone.
+
+## Cloudflare multiplayer.
+
+The optional Cloudflare build serves the game and its room API from one address. Workers Static Assets delivers the game files. A Worker and a D1 database store the room roster and ordered commands. Clients poll the server and run the same simulation locally. This version uses HTTP and supports two to four players. Players can use different networks.
+
+To host a separate public copy under your own Cloudflare account, use Node 24 and run these commands from the repository root. Deployment will create or update a Worker and a D1 database and may incur charges under your Cloudflare plan. Check the selected account before deploying.
+
+```sh
+npx wrangler@4.173.1 login
+npm run deploy:cloudflare
+```
+
+On first use the build copies `wrangler.example.jsonc` to a local `wrangler.jsonc`. Keep that file for repeat deployments. Wrangler provisions the DB binding and may prompt to save the assigned database ID. Allow the configuration update and confirm the D1 migration when prompted. On a different machine use the same local configuration with the existing database ID. If the migration needs to be retried, run `npx wrangler@4.173.1 d1 migrations apply DB --remote`.
+
+Once the migration succeeds, share the Worker URL printed by Wrangler. Everyone should open that URL. Choose **Multiplayer → Host room** and share the five-character code. Friends enter the code under **Multiplayer → Join**. The host chooses **Start** when everyone is in the lobby. A room expires six hours after creation. Refresh the same tab and choose **Rejoin** to resume. Keep codes private. The public game URL is accessible to anyone with the address.
+
+To check the bundle without publishing, run `npm run build:cloudflare`, then `npx wrangler@4.173.1 deploy --dry-run`. Run `npx wrangler@4.173.1 d1 migrations apply DB --local` to check the schema locally. For details see [Wrangler provisioning](https://developers.cloudflare.com/workers/wrangler/configuration/#automatic-provisioning) and [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/).
 
 ## Field guide.
 

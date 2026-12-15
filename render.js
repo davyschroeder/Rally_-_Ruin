@@ -438,14 +438,14 @@ function draw(s,ui,blend,now){
   else paint(a,pt,s,ui,now,blend)
  }
  shadowFog(s,p);
- for(const v of s.ps)if(v!==s.ps[p]&&!v.out&&!seen(s,p,v)){const q=screen(v);label(q.x,q.y,'HOSTILE HQ',colors[s.ps.indexOf(v)])}
+ for(const v of s.ps)if(s.mode!=='tutorial'&&v!==s.ps[p]&&!v.out&&!seen(s,p,v)){const q=screen(v);label(q.x,q.y,'HOSTILE HQ',colors[s.ps.indexOf(v)])}
  for(const f of s.fx)if(seen(s,p,f)&&(ui.opts.effects||f.kind!=='blast'))burst(f,s,blend,ui.opts.effects);
  if(ui.pointer&&['field','scan'].includes(ui.armed)){
  const r=(ui.armed==='scan'?510:265)*z;
  oval(g,ui.pointer.x,ui.pointer.y,r,r*tilt,'#90efc325','#d4fff1',1.6)
  }
- if(ui.plan&&ui.pointer){
- const a=world(ui.pointer.x,ui.pointer.y),pt=screen(a),b=B[ui.plan],r=b.r*z,w=r*2.65;
+ if(ui.plan&&(ui.pointer||ui.plot)){
+ const a=ui.plot||world(ui.pointer.x,ui.pointer.y),pt=screen(a),b=B[ui.plan],r=b.r*z,w=r*2.65;
  const color=Rules.allowed(s,p,ui.plan,a)?'#ff604d':'#5bedbc';
  oval(g,pt.x,pt.y,r*1.32,r*.77,color+'44',color,2);g.globalAlpha=.68;
  g.drawImage(buildingSprite(ui.plan,p),pt.x-w/2,pt.y-w*.7,w,w*.97);g.globalAlpha=1;

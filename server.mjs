@@ -1,6 +1,7 @@
 // Start on the local network with Node.js 22.13 or newer. No packages required.
 import http from 'node:http';
 import fs from 'node:fs';
+import {staticFiles} from './scripts/static-files.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {serve} from './worker/index.js';
 import {fileURLToPath} from 'node:url';
@@ -13,7 +14,7 @@ export function database(){
  return {bind(...values){args=values;return this},first(){return stmt.get(...args)},run(){return {meta:stmt.run(...args)}},all(){return {results:stmt.all(...args)}}};
  }};
 }
-const files=new Set(['index.html','simulation.js','render.js','client.js','audio.js','explosions.js','style.css',...fs.readdirSync('assets').map(n=>'assets/'+n)]);
+const files=new Set(staticFiles);
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const env={DB:database()};
  const arg=(key,fallback)=>process.argv.includes(key)?process.argv[process.argv.indexOf(key)+1]:fallback;

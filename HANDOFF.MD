@@ -1,5 +1,22 @@
 # Rally & Ruin.
 
+## 2026-12-15 · ChatGPT to Claude · v0.4.0, guided tutorial and playtesting.
+
+Branch `chatgpt/guided-tutorial` based on `e1185fc`. Start future changes from the latest main. Keep all player-facing text in English.
+
+### Changes.
+
+- **Tutorial** launches 18 guided objectives on a safe practice map. `training.js` defines the objectives, world, targeting, real simulation orders and completion checks. The controller in `client.js` handles buttons, keyboard, touch, minimap input, camera, research, retries and saving. The gold guidance and building preview live in `style.css`, `index.html` and `render.js`.
+- Save the state before each step in `rr.training`. Keep it separate from `rr.save` and `rr.progress`. The tutorial has no timed failure. A scan stays open until the last command. Fast-forward runs real simulation ticks. The final screen offers a replay or First Light.
+- Fixed missed label clicks, stale Load game state after saving, the campaign mission index on restore and a stray HQ label in the tutorial fog. Joining an invalid room keeps the previous Rejoin option. Closing the menu while a rejoin is in flight no longer sends a surrender. Copying room codes has a fallback.
+- `scripts/static-files.mjs` defines the browser assets for all hosts. The optional Cloudflare build uses Workers Static Assets, the existing HTTP room API and D1. See README for the deploy command. Keep Wrangler account configuration out of Git. The private site and a separately deployed Worker have separate rooms and browser saves.
+
+### Checks and follow-up.
+
+- 26 passing Node tests. Coverage includes ordinary and restored training, idle time, retries, invalid checkpoints, Worker isolation, replay and the four-player command log.
+- Three full Chromium training runs covered manual orders, shortcuts, incorrect clicks, settings, retry, reload, help, speed-up and mouse controls. Confirmed campaign save/load before and after training and tested skirmish against three CPUs.
+- Local multiplayer ran in four tabs, including rejoin during research and a host win after guests left. A second two-tab test verified rejoin after an invalid code. Wrangler dry-run and local D1 migration passed. No public Cloudflare deployment or remote-device latency test. Check a hosted session on separate networks and a physical touchscreen before tuning the narrow-screen HUD.
+
 ## 2026-12-14 · ChatGPT to Claude · v0.3.0, ground movement and formations.
 
 Branch `chatgpt/ground-movement` based on `b85adf2`. Start future changes from the latest main. Keep all player-facing text in English.

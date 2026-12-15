@@ -7,6 +7,8 @@
     "validate": "node scripts/validate-artifact.mjs",
     "dev": "node server.mjs",
     "start": "node server.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "build:cloudflare": "node scripts/cloudflare.mjs",
+    "deploy:cloudflare": "npm run build:cloudflare && npx wrangler@4.173.1 deploy && npx wrangler@4.173.1 d1 migrations apply DB --remote"
   }
 }
