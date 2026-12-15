@@ -165,3 +165,54 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  #screen{padding-block:max(5px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-bottom))}
  #screen .foot,#screen .heading{padding-block:5px}
 }
+
+/* Skirmish setup and the read-only spectator console. */
+.skirmish .gameModes .tab{flex:1;padding:10px 6px;gap:7px;letter-spacing:.6px}
+.skirmish .gameModes .tab.on{color:#ffbf59}
+.skirmish .brief{min-width:0}
+.skirmish .line label[for^="item-cpu"],.skirmish .line label[for="item-faction"]{font-weight:bold}
+.skirmish .line label[for="item-cpu1"]{color:#ff8678}
+.skirmish .line label[for="item-cpu2"]{color:#b3e654}
+.skirmish .line label[for="item-cpu3"]{color:#cf92ff}
+.skirmish .line label[for="item-faction"]{color:#48dafa}
+.watchResult{max-width:min(100%,560px)}
+.watching #detail{display:none}
+.watching .watchSpeed{min-height:32px;min-width:48px;color:var(--accent);border:1px solid #ffbc475e;background:#ffbc4710}
+.watching #orders{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+.cpuSeat{min-width:0;flex-direction:column;align-items:stretch;text-align:left;gap:7px;letter-spacing:.4px;background:#ffffff06;padding:9px 12px;border:1px solid #ffffff20;border-top:3px solid var(--team)}
+.cpuSeat[aria-pressed=true],.cpuSeat:hover:enabled{border-color:var(--team);background:color-mix(in srgb,var(--team) 12%,transparent)}
+.cpuSeat b{font:700 clamp(16px,1.3vw,21px)/1.1 Barlow;color:var(--team)}
+.cpuSeat b span{display:block;color:var(--white);font-size:.86em;margin-top:3px}
+.cpuSeat small{font:700 14px/1.1 Barlow;letter-spacing:.3px;color:#c5d2d7}
+.cpuSeat .meter i{background:var(--team)}
+.cpuSeat:disabled{filter:grayscale(1)}
+@media(max-width:930px),(max-height:600px){
+ .cpuSeat{padding:4px 6px;gap:5px}
+ .cpuSeat small{font-size:12px}
+ .watching #orders{gap:3px}
+}
+@media(max-width:700px){
+ .skirmish .matchSetup{grid-row:1}
+ .skirmish .gameModes{margin-bottom:5px}
+ .skirmish .gameModes .tab{font-size:15px}
+ .skirmish .split{grid-template-columns:minmax(0,1fr);gap:12px}
+ .skirmish .line select{width:clamp(155px,47vw,240px);padding-left:6px}
+ .skirmish .line label{font-size:14px}
+ .watching #orders{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr}
+ .watching #orders:has(:nth-child(3)) .cpuSeat b span{display:inline;margin:0 0 0 4px;font-size:12px}
+ .watching #orders:has(:nth-child(3)) .cpuSeat{gap:3px;padding:2px 5px}
+ .watching #orders:has(:nth-child(3)) .cpuSeat b{font-size:14px}
+ .watching #orders:has(:nth-child(3)) .meter{height:3px}
+ .watching #mission{font-size:14px;padding:6px 9px;margin:9px;max-width:95vw}
+ .watching #stock{gap:9px}
+ .watching .watchSpeed{font-size:16px;min-width:39px}
+}
+@media(max-width:700px) and (orientation:landscape){
+ .watching #orders:has(:nth-child(3)) .meter{display:none}
+ .watching #orders:has(:nth-child(3)) .cpuSeat b{font-size:12px}
+}
+@media(max-width:365px){
+ .skirmish .gameModes .ico,.skirmish .foot .ico{display:none}
+ .skirmish .gameModes .tab{font-size:14px;letter-spacing:0}
+ #screen .skirmish .foot .primary{font-size:16px;letter-spacing:.4px}
+}

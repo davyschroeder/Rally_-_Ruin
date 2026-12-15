@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.8.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.9.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -15,6 +15,16 @@ node server.mjs
 Open [localhost on port 8080](http://localhost:8080). Other computers on your LAN should open the host computer’s LAN address on port 8080. All players must connect to the same server. Choose **Multiplayer → Host room** and give the five-character code to the guests. They enter it and choose **Join**. The host can start with two to four people. After refreshing the same tab, choose **Multiplayer → Rejoin**. Leaving through the game menu counts as surrender.
 
 For a local-only test use `node server.mjs --host 127.0.0.1 --port 8080`. The built-in LAN server keeps rooms in memory. Restarting it clears matches. Static hosting and file URLs support solo play only. Do not expose the development server directly to the public internet.
+
+## Watch a skirmish.
+
+**Skirmish → Play vs CPU** is the default. Choose **CPU vs CPU** to give the first seat to the computer. Choose two to four players, a faction for each, a map, a difficulty and starting credits. Select **Watch battle** to see the entire battlefield. All CPUs use the same difficulty and initial attack timer. Each one controls its own base, spending and army.
+
+Select a colored CPU panel or press **1–4** to visit that base. Drag to pan, use the minimap to jump to a location and pinch or scroll to zoom. **Space** returns to the selected base. The speed button cycles through 1×, 2× and 4× without changing the speed of other modes. The menu lets you pause, save or restart the match. You can keep watching after a CPU is eliminated. The result screen identifies the winning CPU and shows all kill counts.
+
+Atlas Union factory vehicles have 20% more health. Sunward Pact haulers deliver 25% more credits. Vesper Corps combat units have an 18% movement speed bonus. These are shared unit types with different bonuses.
+
+For a reproducible head-to-head check, run `node scripts/faction-check.mjs 1 0`. The two arguments select difficulty (0–3) and map (0–2). The script runs all six ordered pairs with 5,500 credits per side and stops each test at 30 simulated minutes. Factions and seats are zero-indexed in the JSON output. A null result means no winner at the cutoff. The playable game has no such time limit.
 
 ## Tutorial.
 

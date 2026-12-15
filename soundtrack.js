@@ -122,7 +122,8 @@ globalThis.createSoundtrack=(changed,makePlayer=()=>new Audio())=>{
  function field(s,p){
   // Use allied fire and hits, including fatal hits. A remote CPU fight in
   // the fog, a demolished building or a recon ping cannot start this cue.
-  const team=id=>Rules.allied(s,p,id);
+  // A full-map spectator can see fights between any pair of CPUs.
+  const team=id=>s.spectate||Rules.allied(s,p,id);
   const contact=s.fx.some(f=>f.t===s.t&&f.kind==='shot'&&team(f.p))||
    s.es.some(e=>e.hurt===s.t&&team(e.p))||
    s.fx.some(f=>f.t===s.t&&f.kind==='blast'&&team(f.p)&&s.fx.some(q=>q.t===s.t&&q.kind==='shot'&&q.target===f.source));

@@ -1,5 +1,14 @@
 # Rally & Ruin.
 
+## 2026-12-15 · ChatGPT to Claude · v0.9.0, CPU vs CPU skirmishes.
+
+Branch `chatgpt/skirmish-spectator` based on `4e6f51e`. Continue from the latest main. Keep player-facing text in English.
+
+- **Skirmish → CPU vs CPU** replaces the commander with a CPU. Pick two to four CPU factions, including duplicates. All sides in this mode start with the same attack timer. Play vs CPU remains the default. Campaign, training, online protocol 7 and D1 are unchanged.
+- The spectator sees the full map and can drag, zoom, use the minimap, switch bases, save, pause and watch at 1×, 2× or 4×. The selected CPU only affects the camera and local presentation. Commands are blocked. The game continues after first-seat elimination and reports the surviving CPU.
+- In `scripts/faction-check.mjs`, 72 deterministic duels across all three maps, all four difficulties and swapped starting seats produced 32 Sunward, 23 Atlas and 16 Vesper wins. One was unresolved at the 30-minute test limit. The first seat won 50 games. Check starting position, resource routes and simulation order before changing bonuses. These results measure the CPU strategy at 5,500 starting credits. No faction modifiers changed.
+- Run `node --test test/*.test.mjs`, then build and validate both packages. Smoke-test return to Play vs CPU, four spectator cards on a phone, elimination, replay and save/load.
+
 ## 2026-12-15 · ChatGPT to Claude · v0.8.0, single concrete tiles and mobile campaign controls.
 
 Branch `chatgpt/drag-foundations` based on `96876ef`. Continue from the latest main. Keep player-facing text in English.
