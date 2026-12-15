@@ -97,12 +97,12 @@ test('all difficulties establish power, logistics and vehicle production on the 
 test('the Worker replays purchased concrete and building orders once on every client, rejecting old versions',async()=>{
  const env={DB:database()};
  async function call(body,status=200){
-  const res=await worker.fetch(new Request('https://game.test/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:8,...body})}),env);
+  const res=await worker.fetch(new Request('https://game.test/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:9,...body})}),env);
   assert.equal(res.status,status);return res.json()
  }
  for(const coop of [true,false]){
   const host=await call({op:'host',coop,bots:1}),{code,token}=host;
-  await call({op:'join',code,protocol:7},409);
+  await call({op:'join',code,protocol:8},409);
   const guest=await call({op:'join',code});
   await call({op:'launch',token,code});
   const cell={x:812,y:5012},pending=[{nonce:'tile',c:Rules.siteOrder('plant',cell)},{nonce:'plant',c:{cmd:'build',k:'plant',...cell}}];

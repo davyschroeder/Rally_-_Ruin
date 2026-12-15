@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.10.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.11.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -40,7 +40,7 @@ Choose **Multiplayer → Co-op**. The host chooses a map, one or two enemy CPUs,
 
 Each player controls a separate base, army, economy and research queue. Your team shares vision and recon scans. You can repair a teammate’s completed structures with a Constructor and heal their units with Repair drones. There is no friendly fire. Press **V** or **Ping** and click the battlefield or minimap to mark a target for six seconds. Click a teammate’s name to jump to their ping or base. If your HQ falls, you can spectate. The team wins by eliminating every CPU HQ and loses when its last HQ falls.
 
-Choose **Easy**, **Normal**, **Hard** or **Extreme** in **Settings → Game**, Campaign, Skirmish or Co-op. The default is Normal. Harder levels shorten the attack timers, speed up production and raise army limits. Once a timer expires, the CPU waits for at least six idle combat units near its base. Each group moves at the pace of its slowest member. Extreme also gives each CPU an extra tank. A change in the pause menu affects new games. Saved games, the next mission after a victory and running multiplayer matches retain their current difficulty. Training is untimed.
+Choose **Easy**, **Normal**, **Hard** or **Extreme** in **Settings → Game**, Campaign, Skirmish or Co-op. The default is Normal. Harder levels shorten the attack timers, speed up production and raise army limits. A CPU sends six or more units together and keeps at least two defenders at home on Easy and Normal or three on Hard and Extreme. It delays departures during a raid, repairs damaged structures and can replace a lost hauler. Each group moves at the pace of its slowest member. Extreme also gives each CPU an extra tank. A change in the pause menu affects new games. Saved games, the next mission after a victory and running multiplayer matches retain their current difficulty. Training is untimed.
 
 ## Cloudflare multiplayer.
 
@@ -105,9 +105,11 @@ The game has three factions with different bonuses, eight structures, eight unit
 
 ## Movement and formations.
 
+Idle combat units automatically protect nearby workers, troops and structures. Up to three units intercept each visible intruder, then return to their posts. Others can still fire within range. A move or attack order takes priority. Use **Stop** or **X** to hold position until the next order.
+
 Select multiple units, press **G** to choose a formation, then right-click a destination. Compact lets units travel at their own speeds. Line, Column and Wedge set a common speed limit based on the slowest unit. Routes can split around an obstacle. Each unit looks for its own parking spot near the destination.
 
-Follow the gaps in the sandstone ridges of Cinder Pass, forested bluffs of Eden Valley or ice spurs of Frostline. These barriers appear on the minimap. Ground units steer around them, structures, construction sites, rocks, trees, stocked supply caches and parked units. Aircraft can fly over them. Short grass and gravel are passable. The dashed lines show the current planned route and the rings show the group's target positions. Vehicle tracks fade after a few seconds. Disable **Smoke, dust and explosions** in Graphics to turn off tracks and dust.
+Follow the gaps in the sandstone ridges of Cinder Pass, forested bluffs of Eden Valley or ice spurs of Frostline. The highway and its side trails follow clear ground through the passes. You can see roads and barriers on the minimap. Roads are landmarks with normal movement speed. Start a new match to see the network. Old saves keep their original obstacles without overlaying new roads. Ground units steer around them, structures, construction sites, rocks, trees, stocked supply caches and parked units. Aircraft can fly over them. Short grass and gravel are passable. The dashed lines show the current planned route and the rings show the group's target positions. Vehicle tracks fade after a few seconds. Disable **Smoke, dust and explosions** in Graphics to turn off tracks and dust.
 
 ## Research and tank ranks.
 

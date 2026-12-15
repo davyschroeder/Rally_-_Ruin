@@ -316,15 +316,24 @@ test('large tank formations find parking around a crowded rock cluster',()=>{
  }
 });
 
-test('a CPU waits for six idle local fighters and gives the group a common pace',()=>{
- const s=init({difficulty:1}),v=s.ps[1];v.next=1;
- const troops=['team','tank','rover','tank','lancer'].map((k,i)=>add(s,1,k,v.x-270,v.y-200+i*90));
- const distant=add(s,1,'tank',v.x-1200,v.y);
- step(s);assert.equal(v.waves,0);assert(troops.every(e=>!e.dest));
- troops.push(add(s,1,'rover',v.x-350,v.y));
- step(s);
- assert.equal(v.waves,1);assert(!distant.dest);
- assert(troops.every(e=>e.dest&&e.attack&&e.pace>0&&e.pace===troops[0].pace))
+test('a CPU sends at least six local fighters at a common pace and keeps a garrison',()=>{
+ for(let difficulty=0;difficulty<4;difficulty++){
+  const s=init({difficulty}),v=s.ps[1];v.next=1;
+  const local=()=>own(s,1).filter(e=>Rules.U[e.k]?.dmg&&dist(e,v)<640);
+  const reserve=difficulty>=2?3:2;
+  for(const [i,k] of ['team','tank','rover','tank','lancer','team','team','rover'].entries()){
+   if(local().length===reserve+5)break;
+   add(s,1,k,v.x-270-(i%2)*100,v.y-250+Math.floor(i/2)*100)
+  }
+  const distant=add(s,1,'tank',v.x-1200,v.y);
+  step(s);assert.equal(v.waves,0);assert(local().every(e=>!e.dest));
+  add(s,1,'rover',v.x-350,v.y+220);step(s);
+  assert.equal(v.waves,1);assert(!distant.dest);
+  const sent=local().filter(e=>e.dest),guards=local().filter(e=>!e.dest);
+  assert.equal(sent.length,6);assert.equal(guards.length,reserve);
+  assert(guards.some(e=>e.k==='lancer'));
+  assert(sent.every(e=>e.attack&&e.pace>0&&e.pace===sent[0].pace))
+ }
 });
 test('four continuous ridges per map block building and force a detour without trapping ground units',()=>{
  const layouts=new Set();
@@ -355,4 +364,101 @@ test('four continuous ridges per map block building and force a detour without t
   assert(dist(tank,to)<4,'map '+map)
  }
  assert.equal(layouts.size,3)
+});
+
+test('roads have clear shoulders across all maps, player counts and co-op layouts',()=>{
+ const roster=n=>Array.from({length:n},(_,i)=>({name:'C'+i,f:i%3}));
+ for(let map=0;map<3;map++)for(let n=2;n<=4;n++){
+  for(const options of [{count:n},{mode:'campaign',count:n},{mode:'online',players:roster(n),count:n},
+   ...[1,2].map(bots=>({mode:'online',players:roster(n),coop:true,bots}))]){
+   const s=init({...options,map}),obs=Rules.obstacles(s),roads=Rules.roads(s);
+   assert(roads.length>=3);assert(roads[0].path.some(t=>dist(t,mid)===0));
+   for(const [i,{path,width}] of roads.entries()){
+    if(i)assert(roads[0].path.some(t=>!dist(t,path[0])));
+    for(let j=1;j<path.length;j++){
+     assert(dist(path[j-1],path[j])<60);
+     for(const a of obs){
+      const clearance=a.r+width/2+Rules.footprint({k:'tank'});
+      if(Math.abs(path[j].x-a.x)<clearance+60&&Math.abs(path[j].y-a.y)<clearance+60)
+       checkSegment(path[j-1],path[j],a,clearance)
+     }
+    }
+   }
+  }
+ }
+ const old=init();delete old.roadLayout;
+ assert.deepEqual(Rules.roads(Rules.restore(old)),[]);
+ assert.deepEqual(Rules.roads(init({mode:'tutorial'})),[])
+});
+test('a tank can traverse every highway and fork through the terrain',()=>{
+ for(let map=0;map<3;map++){
+  const s=init({map,players:two});
+  for(const {path} of Rules.roads(s)){
+   const pts=path.filter(a=>Math.min(a.x,a.y,Rules.size-a.x,Rules.size-a.y)>80);
+   const tank=add(s,0,'tank',pts[0].x,pts[0].y);
+   for(let j=0;j<pts.length-1;){
+    j=Math.min(j+6,pts.length-1);
+    const pt=pts[j];
+    assert.equal(action(s,0,{cmd:'move',ids:[tank.id],...pt}),'');
+    for(let t=0;t<80&&tank.dest;t++)step(s);
+    assert(dist(tank,pt)<4,'blocked route on '+Rules.maps[map]+' at '+pt.x+', '+pt.y)
+   }
+   s.es=s.es.filter(a=>a!==tank)
+  }
+ }
+});
+test('idle units intercept a threat to a hauler, return to their post and obey a new order',()=>{
+ const s=init({players:two}),v=s.ps[0];
+ s.trees=[];s.rocks=[];s.ore=[];
+ const truck=add(s,0,'hauler',v.x+1200,v.y),post={x:truck.x-260,y:truck.y};
+ const guard=add(s,0,'rover',post.x,post.y),foe=add(s,1,'tank',truck.x+260,truck.y);
+ step(s);assert(guard.guard&&guard.dest);assert.equal(guard.attack,true);
+ const copy=Rules.restore(structuredClone(s));
+ play(s,22);play(copy,22);assert.deepEqual(s,copy);assert(guard.x>post.x+100);
+ s.es=s.es.filter(a=>a!==foe);play(s,100);
+ assert(!guard.dest&&!guard.guard);assert(dist(guard,post)<4);
+ s.es.push(foe);play(s,6);assert(guard.guard);
+ const to={x:post.x-170,y:post.y-100};
+ action(s,0,{cmd:'move',ids:[guard.id],...to});play(s,6);
+ assert(!guard.guard);assert.deepEqual(guard.dest,to);
+ action(s,0,{cmd:'stop',ids:[guard.id]});play(s,56);
+ assert(!guard.guard&&!guard.dest)
+});
+test('a raid postpones a CPU wave and the constructor repairs a damaged headquarters',()=>{
+ const s=init({difficulty:1}),v=s.ps[1],hq=own(s,1)[0],rig=own(s,1)[1];
+ for(let i=0;i<8;i++)add(s,1,'team',v.x-220,v.y-190+i*54);
+ const foe=add(s,0,'tank',v.x-432,v.y);
+ v.next=1;hq.hp-=710;step(s);
+ assert.equal(v.waves,0);assert(v.alert>s.t);
+ assert(own(s,1).some(e=>e.guard&&e.dest));
+ s.es=s.es.filter(a=>a!==foe);
+ play(s,29);assert.equal(rig.task,hq.id);assert.equal(v.waves,0);
+ play(s,80);assert(hq.hp>hq.max-710);assert(v.waves>0)
+});
+test('a lone scout draws only the closest guards, and aircraft only draw capable units',()=>{
+ for(const kind of ['rover','wing']){
+  const s=init({players:two}),v=s.ps[0];
+  const guards=['tank','rover','lancer','team','team','team'].map((k,i)=>add(s,0,k,v.x+145-i*60,v.y-175));
+  add(s,1,kind,v.x+422,v.y-175);step(s);
+  const moving=guards.filter(e=>e.guard);
+  assert.equal(moving.length,3);assert.equal(moving[0].k,kind==='wing'?'rover':'tank');
+  assert(!guards.at(-1).dest)
+ }
+});
+test('a CPU rebuilds its local defense while still launching full attacks',()=>{
+ for(const difficulty of [1,2,3]){
+  const s=init({difficulty}),v=s.ps[1];
+  while(s.t<1800&&s.winner===null){
+   const before=v.waves;
+   step(s);
+   if(v.waves>before){
+    const army=own(s,1).filter(e=>Rules.U[e.k]?.dmg&&dist(e,v)<660);
+    assert(army.filter(e=>e.dest&&e.attack).length>=6);
+    assert(army.filter(e=>!e.dest).length>=(difficulty===1?2:3))
+   }
+  }
+  assert(v.waves>0);
+  assert.equal(own(s,1).filter(e=>e.k==='sentry'&&!e.build).length,2);
+  assert(!v.low)
+ }
 });

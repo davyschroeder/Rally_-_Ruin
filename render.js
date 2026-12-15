@@ -3,7 +3,7 @@ globalThis.View = (() => {
 const {B,U,types,size,colors,clamp,sight,seen,mid}=Rules;
 const el=id=>document.getElementById(id),canvas=el('field'),g=canvas.getContext('2d',{alpha:false}),mini=el('mini'),m=mini.getContext('2d');
 const off=(w,h=w)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a};
-const fog=off(1),fogCtx=fog.getContext('2d'),terrain=off(3072),ground=terrain.getContext('2d');
+const fog=off(1),fogCtx=fog.getContext('2d'),soilLayer=off(1536),terrain=off(3072),ground=terrain.getContext('2d');
 const art={},cache={},PI=Math.PI,proj=Math.SQRT1_2,tilt=.5;
 const load=Promise.all(['base','mesa','north','props'].map(k=>new Promise((res,rej)=>{
  const img=art[k]=new Image();img.onload=res;img.onerror=rej;img.src='assets/'+k+'.webp'
@@ -30,19 +30,144 @@ function oval(c,x,y,rx,ry,col,line,lw=1){
  if(col){c.fillStyle=col;c.fill()}if(line){c.lineWidth=lw;c.strokeStyle=line;c.stroke()}
 }
 const rand=i=>Math.abs(Math.sin(i*12.98+5)*43758.53)%1;
-function makeMap(index){
- if(index===mapped)return;mapped=index;
- const img=index?art.north:art.mesa,hh=img.height/(index?2:1);
- ground.filter=index===0?'saturate(70%) brightness(92%)':index===1?'saturate(85%)':'brightness(91%)';
- // The outer rim of the source textures contains painted cliffs. Keep them
- // beyond the playable area so solid objects always have a real footprint.
- const inset=index===1 ? .14 : .115;
- ground.drawImage(img,img.width*inset,(index===2?hh:0)+hh*inset,img.width*(1-2*inset),hh*(1-2*inset),0,0,terrain.width,terrain.height);ground.filter='none';
- // Crushed stone, scree and brush over the broad landscape texture.
+// The menu illustrations contain roads. Use only clear ground from each
+// sheet, then build the relief and road network in simulation coordinates.
+// Sample boxes are normalized to a 550 × 367 reference frame per biome.
+const groundSamples=[
+ [[52,55,110],[106,82,84],[227,37,93],[312,35,96],[107,228,92],[186,213,74],[344,173,114],[385,208,88]],
+ [[113,19,78],[210,64,78],[284,45,103],[312,100,77],[47,143,85],[130,162,94],[164,233,99],[267,232,92]],
+ [[167,19,80],[257,35,78],[103,103,63],[157,105,66],[323,184,102],[368,162,84],[256,212,80],[200,238,55]]
+];
+function groundPatch(index,[x,y,w]){
+ const a=off(384),c=a.getContext('2d'),img=index?art.north:art.mesa,hh=img.height/(index?2:1);
+ c.filter=['saturate(76%) brightness(94%)','saturate(90%)','brightness(95%)'][index];
+ c.drawImage(img,x/550*img.width,(index===2?hh:0)+y/367*hh,w/550*img.width,w/367*hh,0,0,384,384);
+ c.filter='none';c.globalCompositeOperation='destination-in';
+ const mask=c.createRadialGradient(192,192,103,192,192,192);
+ mask.addColorStop(0,'#000');mask.addColorStop(1,'#0000');
+ c.fillStyle=mask;c.fillRect(0,0,384,384);return a
+}
+function soil(index,roll){
+ const patches=groundSamples[index].map(rect=>groundPatch(index,rect));
+ const c=soilLayer.getContext('2d'),w=terrain.width;
+ c.save();c.scale(soilLayer.width/w,soilLayer.height/w);
+ c.fillStyle=['#bc844d','#74763f','#c6d3e2'][index];c.fillRect(0,0,w,w);
+ // Broad patches of soil under finer streaks of stone and ground cover.
+ for(const stride of [260,145]){
+  c.globalAlpha=stride===260?1:.47;
+  for(let y=0;y<w+stride;y+=stride)for(let x=0;x<w+stride;x+=stride){
+   const tile=patches[Math.floor(roll()*patches.length)],r=stride*(1.15+roll()*.52);
+   c.save();c.translate(x+(roll()-.5)*stride*.65,y+(roll()-.5)*stride*.65);
+   c.rotate(roll()*PI*2);c.drawImage(tile,-r,-r,2*r,2*r);c.restore()
+  }
+ }
+ c.restore();ground.drawImage(soilLayer,0,0,w,w)
+}
+function relief(s,roll){
+ const c=ground;
+ const [deep,light,skirt,stone]=[
+  ['#682c16','#ffca7b','#9e4f2c','#7a4c30'],
+  ['#152b20','#d6d884','#4b602e','#5b5841'],
+  ['#223954','#f8ffff','#789ab8','#657a92']
+ ][s.map];
+ // Low shelves emerge out of the soil. Every raised rock is positioned
+ // over its solid footprint, with loose gravel on the walkable perimeter.
+ for(const a of s.rocks){
+  const r=a.r*(a.ridge?2.45:2);
+  const grad=c.createRadialGradient(a.x,a.y,0,a.x,a.y,r);
+  grad.addColorStop(0,deep+'c9');grad.addColorStop(.55,skirt+'48');grad.addColorStop(1,skirt+'00');
+  c.fillStyle=grad;c.fillRect(a.x-r,a.y-r,2*r,2*r)
+ }
+ for(const a of s.rocks){
+  if(a.ridge){
+   // Wind-worn terraces, light on the upper edge and darker down-slope.
+   const lip=Array.from({length:13},(_,i)=>{
+    const t=i*PI*2/13,d=a.r*(1.04+roll()*.35);
+    return [a.x+d*Math.cos(t),a.y+d*Math.sin(t)]
+   });
+   const step=5+a.r*.04;
+   poly(c,lip.map(([x,y])=>[x+step,y+step]),deep+'51');
+   poly(c,lip,light+'61');
+   poly(c,lip.map(([x,y])=>[x+2,y+2]),skirt+'84')
+  }
+  const n=a.ridge?22:9;
+  for(let i=0;i<n;i++){
+   const t=roll()*PI*2,r=a.r*(.82+roll()*.96);
+   const x=a.x+r*Math.cos(t),y=a.y+r*Math.sin(t),w=2+roll()**2*14;
+   oval(c,x+3,y+4,w*1.3,w,deep+'4f');
+   oval(c,x,y,w,w*.69,stone+'ae');
+   oval(c,x-1,y-2,w*.78,w*.44,light+'88')
+  }
+ }
+ for(const a of s.trees){
+  const r=a.w*(.89+roll()*.7);
+  const grad=c.createRadialGradient(a.x,a.y,0,a.x,a.y,r);
+  grad.addColorStop(0,deep+'75');grad.addColorStop(1,deep+'00');
+  c.fillStyle=grad;c.fillRect(a.x-r,a.y-r,2*r,2*r)
+ }
+}
+// Draw the same curves used for terrain clearance. Unpaved forks merge
+// into the highway shoulders before the final layer of asphalt is laid.
+function highways(s,roll){
+ const c=ground,roads=Rules.roads(s);
+ const [edge,dirt,road,paint]=[
+  ['#64371d','#dfa366','#6c5747','#ffe3ae'],
+  ['#3b381c','#ad946b','#76726a','#fff3ce'],
+  ['#536781','#a5b6c4','#495464','#e2f5ff']
+ ][s.map];
+ function band(points,width,color){
+  c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.strokeStyle=color;
+  c.beginPath();for(const a of points)c.lineTo(a.x,a.y);c.stroke()
+ }
+ for(let i=roads.length-1;i>=0;i--){
+  const {width:w,path}=roads[i],major=i===0;
+  const axis=path.map((a,j)=>{
+   const prev=path[j-1]||a,next=path[j+1]||a,length=Rules.dist(prev,next)||1;
+   return {...a,nx:(prev.y-next.y)/length,ny:(next.x-prev.x)/length}
+  });
+  const shift=(d,jitter=0)=>axis.map(a=>{
+   const off=w*d+(roll()-.5)*jitter;
+   return {x:a.x+a.nx*off,y:a.y+a.ny*off}
+  });
+  for(const [scale,opacity] of [[1.63,'12'],[1.4,'24'],[1.24,'42'],[1.06,'69']])band(shift(0,10),w*scale,edge+opacity);
+  band(shift(0,8),w,dirt+'cd');
+  for(const side of [-1,1]){
+   band(shift(.47*side,7),w*.08,paint+'3b');
+   band(shift(.38*side,6),w*.06,edge+'6a')
+  }
+  if(major){
+   band(path,w*.86,edge+'ca');
+   band(path,w*.8,road+'ed');
+   for(const side of [-1,1])band(shift(.365*side),2.6,paint+'9c');
+   c.setLineDash([25,33]);band(path,3.8,paint+'ac');c.setLineDash([])
+  }
+  for(const side of [-1,1])for(const offset of (major?[.13,.27]:[.22])){
+   const tire=shift(side*offset,major?2:6);
+   band(tire,major?10:12,'#201e2127');band(tire,4,major?'#160e1117':edge+'65')
+  }
+  // Aggregate in the wheel tracks and loose stones in the verges.
+  for(const a of axis)for(let j=0;j<17;j++){
+   const d=(roll()-.5)*w*1.45,t=(roll()-.5)*32,r=roll()*(Math.abs(d)>w*.45?6:3);
+   c.fillStyle=(j%2?edge:paint)+(major?'46':'61');
+   c.fillRect(a.x+d*a.nx+t*a.ny,a.y+d*a.ny-t*a.nx,r*1.55,r)
+  }
+ }
+}
+let surface,groundCover=[];
+function makeMap(s){
+ if(surface===s)return;
+ surface=s;mapped=s.map;
+ let seed=29877+mapped*14373;
+ const roll=()=>rand(seed++);
+ soil(mapped,roll);
+ const scale=terrain.width/size;
+ ground.save();ground.scale(scale,scale);
+ relief(s,roll);highways(s,roll);ground.restore();
+ groundCover=brush.filter(a=>!Rules.onRoad(s,a,a.w*.7));
  for(let i=0;i<57000;i++){
- const x=rand(i)*terrain.width,y=rand(i+11)*terrain.height,r=rand(i+231);
- ground.fillStyle=i%2?'#21180b27':'#ffffdd33';ground.fillRect(x,y,1+r*2,1.3);
- if(i%15===0){oval(ground,x,y,r*5+1,r*2+1,'#130d0952');oval(ground,x-1,y-2,r*4+1,r*2,index===2?'#8a949e':index===1?'#777452':'#a67950');}
+  const x=roll()*terrain.width,y=roll()*terrain.height,r=roll();
+  ground.fillStyle=i%2?'#21180b27':'#ffffdd33';ground.fillRect(x,y,1+r*2,1.3);
+  if(i%15===0){oval(ground,x,y,r*5+1,r*2+1,'#130d0952');oval(ground,x-1,y-2,r*4+1,r*2,mapped===2?'#8a949e':mapped===1?'#777452':'#a67950')}
  }
 }
 function buildingSprite(k,p){
@@ -172,7 +297,7 @@ const brush=Array.from({length:1420},(_,i)=>({
 }));
 function landscape(s,items){
  const z=cam.z;
- for(const a of brush){
+ for(const a of groundCover){
   const pt=screen(a),w=a.w*z;
   if(pt.x<-w||pt.x>W+w||pt.y<-w||pt.y>H+w)continue;
   if(mapped!==2)prop(3,pt.x,pt.y,w,w*.69)
@@ -249,11 +374,11 @@ function crag(variant){
   c.restore()
  }
  stamp(4+mapped,0,9,221,130);
- const high=53+roll()*47;
+ const high=45+roll()*48;
  stack(-6,-8,87,high);
  if(mapped===1){
-  stamp(1,-16,-high,99+roll()*37);
-  if(variant%3)stamp(1,34,-high+12,76)
+  if(variant%4)stamp(1,-16,-high,72+roll()*63);
+  if(variant%3)stamp(1,34,-high+12,66+roll()*27)
  }else if(ice){
   stack(27,-5,40,high+20+roll()*38);
   if(variant%2)stack(-43,7,30,high+16)
@@ -270,9 +395,9 @@ function scenery(a,pt,kind,shadows){
   if(shadows)soft(a.w*.11,a.w*.025,a.w*.55,a.w*.23,.54);
   prop(mapped,0,-a.w*.026,a.w)
  }else if(a.ridge){
-  if(shadows)soft(a.r*.15,6,a.r*1.52,a.r*.68,.91);
-  const r=a.r/108;
-  g.drawImage(crag((a.x*137+a.y*41)%23),-144*r,-225*r,288*r,300*r)
+  if(shadows)soft(a.r*.14,3,a.r*1.46,a.r*.63,.68);
+  const r=a.r/108,h=r*(.89+.14*Math.sin((a.x+a.y)*.012));
+  g.drawImage(crag((a.x*137+a.y*41)%23),-144*r,-225*h,288*r,300*h)
  }else if(kind==='rock'){
   if(shadows)soft(a.r*.27,0,a.r*1.6,a.r*.81,.82);
   prop(4+mapped,0,a.r*.25,a.r*2.35,a.r*2.13)
@@ -480,6 +605,10 @@ function radar(s,p,arr){
  m.fillStyle='#10191c';m.fillRect(0,0,360,280);
  m.save();m.translate(180,140);m.scale(rx,ry*tilt);m.rotate(PI/4);
  m.globalAlpha=.58;m.drawImage(terrain,-size/2,-size/2,size,size);m.restore();
+ for(const {path,width} of Rules.roads(s)){
+  m.beginPath();for(const a of path)m.lineTo(...trans(a));
+  m.strokeStyle=width>90?'#fff5cf70':'#fff5cf48';m.lineWidth=width*.021;m.stroke()
+ }
  m.lineWidth=1;m.strokeStyle='#c1e4dc1a';
  for(let i=0;i<360;i+=30){m.beginPath();m.moveTo(i,0);m.lineTo(i,280);m.moveTo(0,i);m.lineTo(360,i);m.stroke()}
  for(const a of s.rocks)if(a.ridge){
@@ -593,12 +722,12 @@ function drawBlueprint(s,p,ui,z){
  }
 }
 function draw(s,ui,blend,now){
- makeMap(s.map);
+ makeMap(s);
  const p=ui.me,z=cam.z;
  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0c1317';g.fillRect(0,0,W,H);
  const o=screen(mid);
  g.save();g.translate(o.x,o.y);g.scale(z,z*tilt);g.rotate(PI/4);
- g.globalAlpha=.32;g.drawImage(terrain,-size,-size,2*size,2*size);
+ g.globalAlpha=.32;g.drawImage(soilLayer,-size,-size,2*size,2*size);
  g.globalAlpha=1;g.drawImage(terrain,-size/2,-size/2,size,size);
  g.strokeStyle='#e3be7566';g.lineWidth=3;g.setLineDash([17,15]);g.strokeRect(-size*.5+36,-size*.5+36,size-72,size-72);g.restore();
  const items=[],arr=s.es.filter(a=>seen(s,p,a));
