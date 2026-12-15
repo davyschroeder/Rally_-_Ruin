@@ -47,3 +47,22 @@ test('Cloudflare Worker room API recovers orders and keeps a second match isolat
  await call({...sync,code:other.code},403);
  assert.equal((await call({...sync,code:other.code,token:other.token})).players.length,1)
 });
+
+test('release hosting fetches only game files from a fixed public revision',async t=>{
+ const env={RELEASE_COMMIT:'a'.repeat(40)},fetched=[];
+ t.mock.method(globalThis,'fetch',async (url,options)=>{
+  fetched.push(url);
+  assert.equal(options.headers,undefined);
+  return new Response('game')
+ });
+ const fetchPath=path=>worker.fetch(new Request('https://example.test'+path),env);
+ for(const path of ['/worker/index.js','/README.md','/server.mjs','/wrangler.jsonc'])assert.equal((await fetchPath(path)).status,404);
+ assert.equal(fetched.length,0);
+ const index=await fetchPath('/?test=123');
+ assert.match(index.headers.get('Content-Type'),/^text\/html/);
+ assert.equal(await index.text(),'game');
+ assert.equal(fetched[0],'https://raw.githubusercontent.com/davyschroeder/Rally_-_Ruin/'+env.RELEASE_COMMIT+'/index.html');
+ const script=await fetchPath('/client.js');
+ assert.match(script.headers.get('Content-Type'),/javascript/);
+ assert.equal((await fetchPath('/assets/front.webp')).headers.get('Content-Type'),'image/webp')
+});

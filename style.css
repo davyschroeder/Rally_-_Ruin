@@ -96,3 +96,28 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
 @media(max-width:699px){#coach{width:calc(100% - 18px);max-width:410px}#coach p{margin:4px 0 6px}#objectivePin span{font-size:14px}#coach h3{font-size:19px}}
 @media(max-height:500px){#coach{top:41px;width:40vw;max-height:calc(100vh - 161px);overflow:auto;touch-action:pan-y}#coach h3{font-size:17px}.lessonMeter{margin:3px 0}.lessonTools button .ico{display:none}#coach p{margin:3px 0;font-size:14px}.lessonTools{padding-top:0}.lessonTop small{font-size:11px}}
 @media(prefers-reduced-motion:reduce){#objectivePin:after,#hud button.guided,#screen button.guided{animation:none}}
+
+/* Team and room controls */
+.gameModes{display:flex;gap:6px;margin-bottom:17px}
+.gameModes .tab{min-width:126px;padding:10px 20px}
+.gameModes .on{background:#ffbc481b;border-bottom:2px solid #ffbc48}
+.network .line{min-height:45px;padding:6px 0}
+.network .line .btn{min-height:41px;padding:8px 14px}
+.network .brief h3{margin:19px 0 7px}
+.network .roomHint{font-size:14px;color:#b1c2ca;line-height:1.35;margin:10px 0 0}
+#squad{display:flex;align-items:center;gap:4px;max-width:70vw;flex-wrap:wrap;margin:-5px 16px 0;pointer-events:auto}
+#squad button{font:600 16px Barlow;padding:7px 10px;display:flex;align-items:center;gap:7px;background:#101b22eb;border:1px solid #cedfe432;max-width:175px}
+#squad button:hover,#squad .signal{border-color:var(--team,#ffbd54);background:#24333a}
+#squad button i{height:8px;width:8px;min-width:8px;background:var(--team);box-shadow:0 0 8px var(--team);transform:rotate(45deg)}
+#squad button small{color:var(--team);font-size:13px;letter-spacing:1px}
+#squad button small:empty{display:none}
+#squad .sendPing{color:#ffbd54}
+#squad .sendPing .ico{width:16px;height:16px}
+#squad button:disabled{opacity:.55}
+@media(max-width:700px),(max-height:490px){
+ #squad{margin:0 7px;max-width:94vw;gap:2px}
+ #squad button{font-size:13px;padding:5px 7px;gap:4px}
+ .gameModes .tab{min-width:0;flex:1}
+ .network .line{flex-wrap:wrap;gap:6px}
+ .network .line label[for="joincode"]{display:none}
+}

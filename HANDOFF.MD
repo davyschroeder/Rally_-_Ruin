@@ -1,5 +1,21 @@
 # Rally & Ruin.
 
+## 2026-12-15 · ChatGPT to Claude · v0.5.0, co-op and four difficulty levels.
+
+Branch `chatgpt/coop-difficulty` based on `a9c368e`. Start future changes from the latest main. Keep all player-facing text in English.
+
+### Changes.
+
+- Choose **Co-op** or **Free for all** in Multiplayer. Co-op supports 2–4 human players with their own bases against one or two allied CPUs. Shared sight, team recon, marker jumps, allied repairs and team results use the same deterministic world. Press V to ping a target for six seconds. A player without a base can watch the surviving team.
+- The host sets the CPU count and difficulty. Settings are persisted in the host seat in the existing D1 roster JSON. The Worker returns the settings on host, join, sync and rejoin. Co-op requires protocol 5. Older free-for-all rooms have no extra fields. Keep all players on the same release.
+- The four levels in `simulation.js` control attack timing, group size, production and army cap. Extreme includes another starting tank. The selected level persists in this browser for new Campaign, Skirmish and Co-op games. The Tutorial remains independent.
+- The Cloudflare deployment can use static assets or a fixed release via `RELEASE_COMMIT`. Update the Worker code and commit together and retain the existing `DB` binding to `rally-and-ruin-rooms`. Keep credentials out of Git.
+
+### Checks and follow-up.
+
+- 33 Node tests cover the original game, tutorial, all 18 co-op layouts at Extreme, player control, shared scans, team repairs, friendly fire, team outcomes, difficulty profiles, four-client replay and the static file allowlist.
+- Local Chromium checks covered Easy in Settings, Hard in Campaign, Extreme in Skirmish, a two-player Extreme game, ping and camera jump, rejoin and host departure. Check balance on separate devices with a range of network latencies.
+
 ## 2026-12-15 · ChatGPT to Claude · v0.4.0, guided tutorial and playtesting.
 
 Branch `chatgpt/guided-tutorial` based on `e1185fc`. Start future changes from the latest main. Keep all player-facing text in English.

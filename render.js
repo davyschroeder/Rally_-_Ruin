@@ -256,11 +256,10 @@ function shadowFog(s,p){
  if(!s.fog)return;
  const c=fogCtx;c.setTransform(1,0,0,1,0,0);c.fillStyle='rgba(6,15,25,.68)';c.clearRect(0,0,fog.width,fog.height);c.fillRect(0,0,fog.width,fog.height);
  c.globalCompositeOperation='destination-out';c.scale(1/3,tilt/3);
- const sources=s.es.filter(a=>a.p===p);
- const scan=s.ps[p].scan;
- if(scan&&scan.until>s.t)sources.push(scan);
+ const sources=s.es.filter(a=>Rules.allied(s,p,a.p));
+ sources.push(...Rules.scans(s,p));
  for(const e of sources){
- let {x,y}=screen(e),r=(e===scan?510:sight(e))*cam.z;y/=tilt;
+ let {x,y}=screen(e),r=(e.until?510:sight(e))*cam.z;y/=tilt;
  if(x<-r||y<-r||x>W+r||y>H/tilt+r)continue;
  const grad=c.createRadialGradient(x,y,r*.76,x,y,r*1.12);
  grad.addColorStop(0,'black');grad.addColorStop(1,'transparent');c.fillStyle=grad;c.fillRect(x-r*1.12,y-r*1.12,r*2.24,r*2.24)
@@ -269,7 +268,7 @@ function shadowFog(s,p){
 }
 
 function paint(e,a,s,ui,now,blend){
- const b=B[e.k],u=types[e.k],color=colors[e.p],selected=ui.ids.includes(e.id),hover=ui.hover===e.id,r=b?b.r*1.35:u.r*1.15;
+ const b=B[e.k],u=types[e.k],paintId=Rules.tint(s,e.p),color=colors[paintId],selected=ui.ids.includes(e.id),hover=ui.hover===e.id,r=b?b.r*1.35:u.r*1.15;
  if(a.x<-170||a.x>W+170||a.y<-140||a.y>H+220)return;
  const air=e.k==='wing',alt=air?51+Math.sin(now*3)*3:0;
  g.save();g.translate(a.x,a.y);g.scale(cam.z,cam.z);
@@ -298,7 +297,7 @@ function paint(e,a,s,ui,now,blend){
  if(b){
  const w=r*1.96,h=w*.97;top=-h*.72;
  if(e.build){g.globalAlpha=.52;oval(g,0,3,r,r*tilt,'#172a3877',color,2)}
- const sprite=buildingSprite(e.k,e.p);
+ const sprite=buildingSprite(e.k,paintId);
  g.drawImage(sprite,-w/2,-h*.725,w,h);g.globalAlpha=1;
  if(e.build){
  const line=top+(1-e.build/b.time)*h;g.fillStyle='#ffe58099';g.fillRect(-w*.4,line,.8*w,2)
@@ -331,11 +330,11 @@ function paint(e,a,s,ui,now,blend){
  const x=inf?[0,-9,10][j]:0,y=inf?[-7,4,6][j]:0;
  const w=inf?100:e.k==='tank'||e.k==='siege'?121:104;
  if(split){
-  g.drawImage(model(e.k,e.p,dir,0,'body'),-w/2,-w/2,w,w);
+  g.drawImage(model(e.k,paintId,dir,0,'body'),-w/2,-w/2,w,w);
   const age=s.t-e.fire+blend;
   const kick=e.k==='tank'&&ui.opts.effects&&age<3?4*(1-age/3):0;
-  g.drawImage(model(e.k,e.p,turret,0,'turret'),-w/2-Math.cos(turret)*kick,-w/2-Math.sin(turret)*kick*tilt,w,w)
- }else g.drawImage(model(e.k,e.p,dir,phase),x-w/2,y-w/2+phase,w,w)
+  g.drawImage(model(e.k,paintId,turret,0,'turret'),-w/2-Math.cos(turret)*kick,-w/2-Math.sin(turret)*kick*tilt,w,w)
+ }else g.drawImage(model(e.k,paintId,dir,phase),x-w/2,y-w/2+phase,w,w)
  }
  if(air)for(let f of [-1,1]){let dx=-Math.sin(dir)*f*24,dy=Math.cos(dir)*f*24*tilt-16;oval(g,dx,dy,23,13,'#c7ebff24','#20263099');const a=now*39;poly(g,[[dx+Math.cos(a)*22,dy+Math.sin(a)*13],[dx-Math.cos(a)*22,dy-Math.sin(a)*13]],null,'#10151a77',2)}
  top=inf?-32:-38;
@@ -398,9 +397,13 @@ function radar(s,p,arr){
  m.lineWidth=1;m.strokeStyle='#c1e4dc1a';
  for(let i=0;i<360;i+=30){m.beginPath();m.moveTo(i,0);m.lineTo(i,280);m.moveTo(0,i);m.lineTo(360,i);m.stroke()}
  for(const a of s.ore)if(a.amount){const [x,y]=trans(a);m.fillStyle='#ffbc35';m.fillRect(x-4,y-4,8,8)}
- for(const e of s.ps)if(!e.out){const [x,y]=trans(e);oval(m,x,y,13,13,null,colors[s.ps.indexOf(e)],2)}
+ for(const e of s.ps)if(!e.out){const [x,y]=trans(e);oval(m,x,y,13,13,null,colors[Rules.tint(s,s.ps.indexOf(e))],2)}
  for(const e of arr){
- const [x,y]=trans(e),r=B[e.k]?5:3;m.fillStyle=colors[e.p];m.fillRect(x-r,y-r,r*2,r*2)
+ const [x,y]=trans(e),r=B[e.k]?5:3;m.fillStyle=colors[Rules.tint(s,e.p)];m.fillRect(x-r,y-r,r*2,r*2)
+ }
+ if(s.coop)for(const [i,v] of s.ps.entries())if(!v.ai&&v.ping?.until>s.t){
+  const [x,y]=trans(v.ping),r=9+(s.t%15);
+  oval(m,x,y,r,r,null,colors[Rules.tint(s,i)],3);oval(m,x,y,5,5,'#fff')
  }
  if(s.mission===3)oval(m,180,140,12,12,null,'#fff',3);
  m.lineWidth=2;m.strokeStyle='#fffc';m.strokeRect(180+(cam.x-W/2/cam.z)*.09,140+(cam.y-center()/cam.z)*.112,W/cam.z*.09,H/cam.z*.112)
@@ -418,8 +421,8 @@ function draw(s,ui,blend,now){
  const items=[],arr=s.es.filter(a=>seen(s,p,a));
  if(ui.opts.effects)drawTracks(s,ui);
  landscape(s,items);drawOrders(arr,ui);
- if(s.ps[p].scan?.until>s.t){
- const a=screen(s.ps[p].scan);const r=510*z;
+ for(const scan of Rules.scans(s,p)){
+ const a=screen(scan);const r=510*z;
  oval(g,a.x,a.y,r,r*tilt,'#64ddfc0a','#96ecffa6',1.3);
  const ph=(s.t%34)/34;oval(g,a.x,a.y,r*ph,r*ph*tilt,null,'#96ecff71',2)
  }
@@ -438,7 +441,18 @@ function draw(s,ui,blend,now){
   else paint(a,pt,s,ui,now,blend)
  }
  shadowFog(s,p);
- for(const v of s.ps)if(s.mode!=='tutorial'&&v!==s.ps[p]&&!v.out&&!seen(s,p,v)){const q=screen(v);label(q.x,q.y,'HOSTILE HQ',colors[s.ps.indexOf(v)])}
+ for(const [i,v] of s.ps.entries()){
+  const color=colors[Rules.tint(s,i)];
+  if(s.coop&&!v.ai&&v.ping?.until>s.t){
+   const q=screen(v.ping),r=16+(s.t%15)*2;
+   oval(g,q.x,q.y,r,r*tilt,'#ffffff14',color,2);
+   label(q.x,q.y-34,v.name.toUpperCase()+' · PING',color)
+  }
+  if(v.out||s.mode==='tutorial')continue;
+  const q=screen(v);
+  if(s.coop&&!v.ai)label(q.x,q.y-153*z,(i===p?'YOU':'ALLY')+' · '+v.name.toUpperCase(),color);
+  else if(i!==p&&!seen(s,p,v))label(q.x,q.y,'HOSTILE HQ',color)
+ }
  for(const f of s.fx)if(seen(s,p,f)&&(ui.opts.effects||f.kind!=='blast'))burst(f,s,blend,ui.opts.effects);
  if(ui.pointer&&['field','scan'].includes(ui.armed)){
  const r=(ui.armed==='scan'?510:265)*z;

@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.4.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.5.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -24,9 +24,19 @@ Follow the gold rings and highlighted buttons. On a desktop, right-click the mov
 
 Use **Menu** or **Esc** for **Retry this step**, settings, the manual, a full restart or the main menu. In Research, Esc returns to the previous step. With browser storage enabled you can resume from **Tutorial → Resume training** after closing the page. A checkpoint records the start of each step. Reloading during construction, for example, lets you place the factory again. Training uses its own slot and leaves your solo save and campaign unlocks alone.
 
+## Co-op and difficulty.
+
+Choose **Multiplayer → Co-op**. The host chooses a map, one or two enemy CPUs, and a difficulty. Select **Host room**, then share the same website URL and five-character room code with one to three friends. They choose **Multiplayer**, enter the code and press **Join**. The host starts the game when everyone is ready. Joining and rejoining use the host settings. **Free for all** remains available for players who want to compete against one another.
+
+Each player controls a separate base, army, economy and research queue. Your team shares vision and recon scans. You can repair a teammate’s completed structures with a Constructor and heal their units with Repair drones. There is no friendly fire. Press **V** or **Ping** and click the battlefield or minimap to mark a target for six seconds. Click a teammate’s name to jump to their ping or base. If your HQ falls, you can spectate. The team wins by eliminating every CPU HQ and loses when its last HQ falls.
+
+Choose **Easy**, **Normal**, **Hard** or **Extreme** in **Settings → Game**, Campaign, Skirmish or Co-op. The default is Normal. Harder levels bring earlier and more frequent attacks, faster production and larger enemy armies. Extreme also gives each CPU an extra tank. A change in the pause menu affects new games. Saved games, the next mission after a victory and running multiplayer matches retain their current difficulty. Training is untimed.
+
 ## Cloudflare multiplayer.
 
-The optional Cloudflare build serves the game and its room API from one address. Workers Static Assets delivers the game files. A Worker and a D1 database store the room roster and ordered commands. Clients poll the server and run the same simulation locally. This version uses HTTP and supports two to four players. Players can use different networks.
+The Cloudflare build serves the game and its room API from one address. Workers Static Assets delivers the game files. A Worker and a D1 database store the room roster and ordered commands. Clients poll the server and run the same simulation locally. This version uses HTTP and supports two to four players. Players can use different networks.
+
+When deploying the Worker without a static asset bundle, bind `RELEASE_COMMIT` to a full, immutable public GitHub commit in this repository. Only the files listed in `scripts/static-files.mjs` can be served through that route. Reuse the production D1 binding on updates.
 
 To host a separate public copy under your own Cloudflare account, use Node 24 and run these commands from the repository root. Deployment will create or update a Worker and a D1 database and may incur charges under your Cloudflare plan. Check the selected account before deploying.
 

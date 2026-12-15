@@ -6,7 +6,7 @@ const code5=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>alphabet
 const response=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const error=(message,status=400)=>response({error:message},status);
 const stamp="CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)";
-const commands=new Set(['support','train','build','cancel','research','abort','sell','rally','surrender','stop','move']);
+const commands=new Set(['ping','support','train','build','cancel','research','abort','sell','rally','surrender','stop','move']);
 function sanitize(c){
  if(!c||!commands.has(c.cmd))return null;
  const a={cmd:c.cmd};
@@ -28,16 +28,20 @@ async function rooms(req,db){
  f:[0,1,2].includes(body.f)?body.f:0,token:crypto.randomUUID()
  });
  const publicRoster=ps=>ps.map(({name,f})=>({name,f}));
+ // Room settings stay on the host seat in the existing roster JSON. Guests
+ // cannot change them, and older free-for-all rooms retain their defaults.
+ const settings=ps=>ps[0].coop?{coop:true,bots:ps[0].bots,difficulty:ps[0].difficulty}:{coop:false};
  const q=(sql,...args)=>db.prepare(sql).bind(...args);
  const ttl=1000*60*60*6;
  if(op==='host'){
  await q('DELETE FROM rooms WHERE born<?',now-ttl).run();
  await q('DELETE FROM orders WHERE code NOT IN (SELECT code FROM rooms)').run();
  const ps=[makePlayer()],map=[0,1,2].includes(body.map)?body.map:0;
+ if(body.coop===true)Object.assign(ps[0],{coop:true,bots:body.bots===1?1:2,difficulty:[0,1,2,3].includes(body.difficulty)?body.difficulty:1});
  for(let i=0;i<5;i++){
  const code=code5();
  if((await q('INSERT OR IGNORE INTO rooms VALUES(?,0,?,0,?,?)',code,now,map,JSON.stringify(ps)).run()).meta.changes)
- return response({code,token:ps[0].token,p:0,map,players:publicRoster(ps)});
+ return response({code,token:ps[0].token,p:0,map,...settings(ps),players:publicRoster(ps)});
  }
  return error('Please try hosting again.');
  }
@@ -47,12 +51,13 @@ async function rooms(req,db){
  if(!room||now-room.born>ttl)return error('Room closed or expired.',404);
  const ps=JSON.parse(room.roster),p=ps.findIndex(x=>x.token===token);
  const update=async(start=room.start)=>!!(await q('UPDATE rooms SET roster=?,start=?,rev=rev+1 WHERE code=? AND rev=?',JSON.stringify(ps),start,code,room.rev).run()).meta.changes;
+ if(ps[0].coop&&body.protocol!==5&&op!=='leave')return error('Update Rally & Ruin to join this co-op room.',409);
  if(op==='join'){
  if(room.start)return error('Match already in progress.');
  if(ps.length>=4)return error('All four seats are taken.');
  const seat=makePlayer();ps.push(seat);
  if(!await update())continue;
- return response({code,token:seat.token,p:ps.length-1,players:publicRoster(ps),map:room.map});
+ return response({code,token:seat.token,p:ps.length-1,...settings(ps),players:publicRoster(ps),map:room.map});
  }
  if(p<0)return error('You have left this room.',403);
  if(op==='leave'&&!room.start){
@@ -66,7 +71,7 @@ async function rooms(req,db){
  return response({ok:true});
  }
  if(op!=='sync'&&op!=='leave')return error('Unknown action.');
- const common={players:publicRoster(ps),map:room.map,p,start:room.start};
+ const common={...settings(ps),players:publicRoster(ps),map:room.map,p,start:room.start};
  if(!room.start)return response(common);
  const frame='MAX(1,CAST(('+stamp+'-'+Number(room.start)+')/100 AS INTEGER)+3)';
  const pending=op==='leave'?[{nonce:'quit',c:{cmd:'surrender'}}]:Array.isArray(body.pending)?body.pending.slice(0,8):[];
