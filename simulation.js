@@ -172,12 +172,61 @@ function ridges(map){
    const [x,y]=points[i-1],[u,v]=points[i],n=Math.ceil(Math.hypot(u-x,v-y)/64);
    for(let j=i===1?0:1;j<=n;j++){
     const a=Math.round(x+(u-x)*j/n),b=Math.round(y+(v-y)*j/n);
-    const r=width+((i*73+j*31)%19)-9;
+    const end=Math.min(i===1?j:8,i===points.length-1?n-j:8);
+    const r=width+Math.round(15*Math.sin((a+b)*.009))+((i*73+j*31)%13)-6-Math.max(0,4-end)*11;
     rocks.push({x:flip?size-a:a,y:flip?size-b:b,r,ridge})
    }
   }
  }
  return rocks
+}
+// Lay out passes before scattering rocks and trees. The renderer and the
+// clearance checks use the same sampled curves in world coordinates.
+// Each main route continues through the relay to the opposite side.
+const roadsByMap=[
+ [ // Cinder Pass. A paved switchback through the two narrow gaps.
+  [[-120,1460],[620,1390],[1320,1510],[2010,1440],[2490,1580],[2770,1910],[2760,2400],[2800,2800]],
+  [[2490,1580],[2970,1600],[3680,1380],[4480,1460],[5040,1600],[5720,1550]],
+  [[2800,2800],[2400,2865],[2030,3005],[1470,2960],[910,2750],[470,2710],[-120,2870]]
+ ],
+ [ // Eden Valley. A central boulevard with winding paths through both saddles.
+  [[1300,-120],[1410,540],[1670,1010],[2120,1210],[2570,1410],[2820,1740],[2700,2300],[2800,2800]],
+  [[2820,1740],[3370,1730],[3910,1450],[4610,1390],[5210,1550],[5720,1480]],
+  [[2800,2800],[2620,3040],[2430,3210],[2110,3250],[1850,3080],[1660,2590],[1310,2200],[710,2040],[-120,2080]]
+ ],
+ [ // Frostline. A dogleg over the snowfield and a fork below the ice shelf.
+  [[-120,1350],[520,1350],[1200,1550],[1610,1650],[2030,1940],[2470,2120],[2630,2490],[2800,2800]],
+  [[2470,2120],[2930,2080],[3180,2000],[3410,2120],[3660,2070],[3850,2150],[4030,2330],[4310,2340],[4830,1870],[5300,1450],[5720,1310]]
+ ]
+].map(([trunk,...arms])=>{
+ const flip=points=>points.map(([x,y])=>[size-x,size-y]);
+ const full=trunk.concat(flip(trunk.slice(0,-1)).reverse());
+ return [full,...arms.flatMap(arm=>[arm,flip(arm)])].map((points,i)=>{
+  const path=[];
+  for(let j=1;j<points.length;j++){
+   const a=points[j-2]||points[0],b=points[j-1],c=points[j],d=points[j+1]||c;
+   const steps=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/28);
+   for(let k=j===1?0:1;k<=steps;k++){
+    const t=k/steps;
+    const axis=n=>Math.round(b[n]+t*.5*(c[n]-a[n]+t*(2*a[n]-5*b[n]+4*c[n]-d[n]+t*(3*(b[n]-c[n])+d[n]-a[n]))));
+    path.push({x:axis(0),y:axis(1)})
+   }
+  }
+  return {path,width:i===0?108:i<3?74:55}
+ })
+});
+const roads=s=>s.roadLayout?roadsByMap[s.map]:[];
+function onRoad(s,o,margin=0){
+ return roads(s).some(({path,width})=>{
+  const r=width/2+(o.r||0)+margin;
+  for(let j=1;j<path.length;j++){
+   const a=path[j-1],b=path[j];
+   if(Math.abs(o.x-a.x)>r+60||Math.abs(o.y-a.y)>r+60)continue;
+   const dx=b.x-a.x,dy=b.y-a.y;
+   if(intersects(a,dx,dy,dx*dx+dy*dy||1,o,r))return true
+  }
+  return false
+ })
 }
 const homes=[[784,4816],[4816,784],[784,784],[4816,4816]];
 function init(opt={}){
@@ -220,8 +269,9 @@ function init(opt={}){
   }
  }
  if(mode!=='tutorial'){
+  s.roadLayout=1;
   const walls=ridges(map);
-  s.rocks=s.rocks.filter(o=>walls.every(q=>dist(q,o)>q.r+o.r+75)).concat(walls)
+  s.rocks=s.rocks.filter(o=>!onRoad(s,o,68)&&walls.every(q=>dist(q,o)>q.r+o.r+75)).concat(walls)
  }
  s.terrainVersion=0;prepareWorld(s);power(s);return s;
 }
@@ -418,7 +468,8 @@ function action(s,p,c){
  const space=c.cmd==='move'&&pos?slots(s,units,pos,formation):null;
  const pace=(formation||v.ai)?Math.min(...units.map(a=>U[a.k].speed*.1*(v.f===2&&U[a.k].dmg?1.18:1)*(v.tech.engine?1.15:1))):0;
  for(const a of units){
- if(c.cmd==='stop'){a.dest=a.task=a.focus=a.path=null;a.attack=false;a.manual=false;a.speed=a.pace=a.retry=0;continue}
+ if(c.cmd==='move'||c.cmd==='stop'){delete a.guard;delete a.stand}
+ if(c.cmd==='stop'){a.stand=true;a.dest=a.task=a.focus=a.path=null;a.attack=false;a.manual=false;a.speed=a.pace=a.retry=0;continue}
  if(c.cmd!=='move'||!pos)continue;
  if(a.k==='rig'&&target&&allied(s,p,target.p)&&B[target.k]&&(!target.build||target.p===p)){goal(a,target);a.task=target.id;continue}
  if(a.k==='hauler'&&Number.isInteger(c.ore)&&s.ore[c.ore]){a.ore=c.ore;a.dest=null;a.manual=false;a.path=null;a.pace=a.retry=0;continue}
@@ -447,7 +498,8 @@ function plantTrees(s) {
   const w=Math.round(72+random()*64),r=Math.ceil(w*.325),a={x,y,w,r};
   if(i>=555&&Math.min(x,y,size-x,size-y)>215)continue;
   if(s.ps.some(v=>dist(a,v)<675+r)||dist(a,mid)<(s.mode==='tutorial'?230:770))continue;
-  if(s.rocks.some(b=>dist(a,b)<r+b.r+(b.ridge?165:45))||s.ore.some(b=>dist(a,b)<r+110))continue;
+  if(s.rocks.some(b=>dist(a,b)<r+b.r+(b.ridge?165:45))||s.ore.some(b=>dist(a,b)<r+205))continue;
+  if(onRoad(s,a,85))continue;
   if(trees.some(b=>dist(a,b)<r+b.r+34))continue;
   if(s.es.some(b=>B[b.k]&&dist(a,b)<r+footprint(b)+18))continue;
   trees.push(a)
@@ -528,7 +580,10 @@ function slots(s,group,pos,formation){
   const cx=members.reduce((x,a)=>x+a.x,0)/n,cy=members.reduce((y,a)=>y+a.y,0)/n;
   const heading=Math.atan2(pos.y-cy,pos.x-cx);
   const x=Math.cos(heading),y=Math.sin(heading);
-  const spacing=Math.max(...members.map(footprint))*2+10;
+  // Leave passing room for the back ranks when a group is sent onto
+  // a solid landmark and has to park on both sides of it.
+  const rock=!air&&s.rocks.some(a=>dist(a,pos)<a.r);
+  const spacing=Math.max(...members.map(footprint))*(rock?3:2)+10;
   const cols=formation===1?n:formation===2?1:Math.ceil(Math.sqrt(n));
   const rows=Math.ceil(n/cols),targets=[],reserved=[];
   const parked=s.es.filter(a=>U[a.k]&&!group.includes(a)&&!a.dest&&!a.moving);
@@ -792,6 +847,35 @@ function logistics(s,e,v,obs){
  }
  if(e.dest&&travel(s,e,e.dest,0,obs)){e.dest=e.focus=e.path=null;e.manual=false;e.pace=0}
 }
+// Look for visible threats to structures, workers or units under fire.
+// Guards remember their post. A fresh player order always takes precedence.
+function defend(s,p,v){
+ const all=own(s,p);
+ const posts=all.filter(a=>B[a.k]||!U[a.k].dmg||s.t-a.hurt<=25||!a.dest||a.guard);
+ const threats=s.es.filter(a=>U[a.k]?.dmg&&a.hp>0&&!allied(s,p,a.p)&&
+  posts.some(b=>dist(a,b.guard||b)<(B[b.k]?490:U[b.k].dmg?345:410))&&seen(s,p,a));
+ if(v.ai&&threats.some(a=>dist(a,v)<850))v.alert=s.t+45;
+ const idle=all.filter(e=>U[e.k]?.dmg&&(!e.dest||e.guard)&&!e.stand);
+ // Assign nearby responders per enemy. One scout cannot pull a whole
+ // army away from the opposite entrance. In-range fire is independent.
+ const assignments=new Map();
+ for(const enemy of threats.sort((a,b)=>dist(a,v)-dist(b,v))){
+  const candidates=idle.filter(e=>!assignments.has(e)&&
+   dist(e.guard||e,enemy)<(v.ai?850:610)&&
+   !(isAir(enemy)&&['tank','siege'].includes(e.k)));
+  candidates.sort((a,b)=>dist(a,enemy)-dist(b,enemy));
+  for(const e of candidates.slice(0,3))assignments.set(e,enemy)
+ }
+ for(const e of idle){
+  const enemy=assignments.get(e);
+  if(enemy){
+   if(!e.guard)e.guard={x:e.x,y:e.y};
+   if(!e.dest||dist(e.dest,enemy)>50)goal(e,enemy,true)
+  }else if(e.guard){
+   goal(e,e.guard,true);delete e.guard
+  }
+ }
+}
 function aiBuild(s,p,v,all,level){
  const rig=all.find(e=>e.k==='rig'&&!e.task);
  if(!rig){
@@ -800,10 +884,17 @@ function aiBuild(s,p,v,all,level){
  }
  const site=all.find(e=>e.build&&!all.some(a=>a.task===e.id));
  if(site){goal(rig,site);rig.task=site.id;return}
- const k=v.low?'plant':['plant','depot','barracks','factory','sentry','lab'].find(key=>!all.some(e=>e.k===key));
+ const towers=all.filter(e=>e.k==='sentry').length;
+ const damaged=all.filter(a=>B[a.k]&&!a.build&&a.hp<a.max*.86);
+ const repair=damaged.find(a=>a.k==='hq')||nearest(rig,damaged);
+ if(repair&&v.cash>120&&(v.alert>s.t||v.cash>850)){
+  goal(rig,repair);rig.task=repair.id;return
+ }
+ let k=v.low?'plant':['plant','depot','barracks','factory','sentry','lab'].find(key=>!all.some(e=>e.k===key));
+ if((!k||k==='lab')&&level>0&&v.waves&&towers<2)k=v.produced-v.used<5?'plant':'sentry';
  if(!k||level===0&&k==='sentry'&&s.t<1250||permit(s,p,k))return;
  const dx=v.x<mid.x?1:-1,dy=v.y<mid.y?1:-1;
- const [i,j]={plant:[0,-1],depot:[-1,-1],barracks:[1,0],factory:[0,1],sentry:[1,1],lab:[-1,0]}[k];
+ const [i,j]={plant:[0,-1],depot:[-1,-1],barracks:[1,0],factory:[0,1],sentry:towers?[-1,0]:[1,1],lab:[-1,0]}[k];
  const ideal=plot(snap(v),4*i*dx,4*j*dy),ground=survey(s);
  const choices=plots(s,p,k).sort((a,b)=>dist(a,ideal)-dist(b,ideal));
  for(const a of choices){
@@ -815,7 +906,8 @@ function aiBuild(s,p,v,all,level){
  }
 }
 function ai(s,p,v){
- const level=s.difficulty,profile=levels[level],all=own(s,p),others=s.ps.filter((x,i)=>!allied(s,p,i)&&!x.out);
+ const level=s.difficulty,profile=levels[level],minimum=6,reserve=level>=2?3:2;
+ const all=own(s,p),others=s.ps.filter((x,i)=>!allied(s,p,i)&&!x.out);
  if(!others.length)return;
  if(s.t%profile.produce===0){
  if(v.kills>=5&&(!v.cool.reserve||s.t>=v.cool.reserve))action(s,p,{cmd:'support',k:'reserve'});
@@ -823,20 +915,38 @@ function ai(s,p,v){
  aiBuild(s,p,v,all,level);
  const ready=all.filter(e=>!e.build&&!e.queue.length);
  const factory=ready.find(e=>e.k==='factory');
- const q=(s.t%90===0||!factory?ready.find(e=>e.k==='barracks'):factory)||factory;
- if(q&&all.length<profile.army&&(all.some(a=>a.k==='factory')||v.cash>=B.factory.cost+concreteCost+400||!all.some(a=>U[a.k]?.dmg)))action(s,p,{cmd:'train',id:q.id,k:q.k==='factory'?s.t%120?'tank':'rover':s.t%180?'team':'lancer'});
+ const depot=ready.find(e=>e.k==='depot');
+ if(depot&&!all.some(a=>a.k==='hauler'))action(s,p,{cmd:'train',id:depot.id,k:'hauler'});
+ const barracks=ready.find(e=>e.k==='barracks');
+ const home=all.filter(a=>U[a.k]?.dmg&&dist(a,v)<650&&!a.dest);
+ // Use both queues to raise a garrison without delaying the first sortie.
+ if(all.length<profile.army){
+  if(barracks&&(all.some(a=>a.k==='factory')||v.cash>=B.factory.cost+concreteCost+400||!home.length)){
+   const antiAir=!home.some(a=>a.k==='lancer');
+   if(home.length<(v.waves?reserve+1:minimum+reserve)||s.t%90===0||v.alert>s.t)
+    action(s,p,{cmd:'train',id:barracks.id,k:antiAir&&v.cash>=600?'lancer':'team'})
+  }
+  if(factory&&(!barracks?.queue.length||all.length+1<profile.army))
+   action(s,p,{cmd:'train',id:factory.id,k:s.t%120?'tank':'rover'})
+ }
  if(!v.research&&v.tp>0&&(level>0||s.t>1000)){
   const priority=['plates','engine','optics','hull','over','cargo','grid','grant','flight'];
   const k=priority.find(k=>!v.tech[k]&&(!tech[k][3]||v.tech[tech[k][3]]&&has(s,p,'lab')));
   if(k&&v.tp>=tech[k][1])action(s,p,{cmd:'research',k});
  }
  }
- if(s.t>=v.next){
- // Only count idle forces at this base. Survivors at a distant objective
- // cannot turn one newly trained unit into a full wave.
- const minimum=6;
- const send=all.filter(e=>U[e.k]?.dmg&&!e.dest&&dist(e,v)<=640).slice(0,minimum+level+v.waves);
- if(send.length<minimum)return;
+ if(s.t>=v.next&&!(v.alert>s.t)){
+ // Leave local defenders including an anti-air unit. Never scrape together
+ // a tiny attack from the remainder or count stragglers from a previous wave.
+ const ready=all.filter(e=>U[e.k]?.dmg&&!e.dest&&!e.guard&&dist(e,v)<=640);
+ if(ready.length<minimum+reserve)return;
+ // Recheck on the exact departure tick, even between normal patrol scans.
+ if(s.t%5!==1){defend(s,p,v);if(v.alert>s.t||ready.some(a=>a.guard))return}
+ const guards=[ready.find(a=>a.k==='lancer')||ready[0]];
+ for(const k of ['tank','rover','team','lancer']){
+  for(const a of ready)if(guards.length<reserve&&a.k===k&&!guards.includes(a))guards.push(a)
+ }
+ const send=ready.filter(a=>!guards.includes(a)).slice(0,Math.min(ready.length-reserve,minimum+level+v.waves));
  const target=s.mission===3?mid:nearest(v,others);
  action(s,p,{cmd:'move',ids:send.map(e=>e.id),x:target.x,y:target.y,attack:true});
  v.waves++;v.next=s.t+(s.mission===1?profile.relief:profile.interval);
@@ -850,6 +960,7 @@ function step(s){
  v.tpTicks+=techRate(s,p);
  if(v.tpTicks>=tpInterval){v.tpTicks-=tpInterval;v.tp++}
  if(s.t%10===0)v.cash+=7+(v.tech.grant?24:0);
+ if(s.mode!=='tutorial'&&s.t%5===1)defend(s,p,v);
  if(v.ai)ai(s,p,v);
  if(v.research&&(!v.low||s.t%3===0)&&--v.research.left<=0){
  v.tech[v.research.k]=true;v.research=null;effect(s,'research',{...v,p});
@@ -888,5 +999,5 @@ function step(s){
  }
  if(!s.ps[0].out&&((s.mission===1&&s.t>=2400)||(s.mission===2&&s.ps[0].collected>=12000)||(s.mission===3&&s.hold>=750)))s.winner=0;
 }
-return {B,U,types,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,roads,onRoad,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();

@@ -1,4 +1,12 @@
 # Rally & Ruin.
+## 2026-12-15 · ChatGPT to Claude · v0.11.0, terrain layers and base defense.
+
+Branch `chatgpt/layered-terrain` based on `229e1ba`. Continue from the latest main. Keep player-facing text in English.
+
+- Road-free patches from the existing biome art form the ground layer. Each new battlefield has its own highway and trails laid around the resource sites and tapered ridges. The simulation reserves clearance before scattering rocks and trees. The map and minimap draw the same network. Training and earlier saves use plain ground with their own obstacles. No changes to movement speed.
+- Idle player and CPU units protect nearby assets. Three responders per threat can leave their posts. They return when the area clears. Stop holds position and a fresh order cancels the response. The scripted tutorial retains its original behavior.
+- CPU waves still need six fighters after accounting for a garrison of two on Easy or Normal and three on Hard or Extreme. A local threat delays a sortie. CPUs use both production queues, replace lost haulers, repair damage and can add a second Guard Tower above Easy.
+- Room protocol 9 separates new worlds from prior simulations. Reload clients and create a fresh room. No D1 migration. Run `node --test test/*.test.mjs`, `npm run build`, `npm run validate` and `npm run build:cloudflare`. Check the junctions in Eden Valley and the spectator mode on all three maps.
 ## 2026-12-15 · ChatGPT to Claude · v0.10.0, outposts and mountain passes.
 
 Branch `chatgpt/bigger-battles` based on `9402cbf`. Continue from the latest main. Keep player-facing text in English.

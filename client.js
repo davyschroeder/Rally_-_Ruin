@@ -412,6 +412,7 @@ function manual(){
  ['Unlock buildings','Use Build [B] to place a Power Station on your concrete, then a Depot, Barracks and Factory. Power, Depot, Barracks and Lab each need 2×2 tiles. Factory and Airfield need 3×3. A Tower needs one tile. Keep a Constructor free. Train extra Constructors at the Command Center.'],
  ['Gather supplies','Place a Supply Depot close to a gold cache. Its free hauler collects credits automatically. Select a hauler and right-click another cache to redirect it.'],
  ['Give orders','Click a unit or drag a box around several. Shift adds to your selection. Right-click terrain to move or an enemy to attack. Press Q then click to attack-move. X stops the group. On touchscreens tap a destination.'],
+ ['Automatic defense','Idle combat units intercept nearby threats to your troops, workers and buildings. They return to their posts when the threat passes. Move and attack orders take priority. Stop [X] holds position and allows firing in range.'],
  ['Move in formation','Select several units. Use G or the formation button under Orders to cycle Compact, Line, Column and Wedge. Right-click to move. Compact lets units travel at their own speed. The other formations match the slowest unit.'],
  ['Research','Press T or click TECH. The star shows your available points. Start with one Tech Point. Gain another every minute and every three eliminations. A powered Research Lab doubles passive income. Research costs 1, 2 or 3 TP by tier. Cancel to recover the points.'],
  ['Tank ranks','Bulwarks progress from Rookie to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Higher ranks produce larger impact flashes, dust waves and debris. Compare them under Settings, Graphics.'],
@@ -423,7 +424,7 @@ function manual(){
  ['Power and production','Use the power total in the top bar to compare consumption and supply. The factory needs a Barracks. Build a factory before placing the Research Lab.'],
  ['Co-op','Choose Multiplayer → Co-op. Team up with one to three friends against one or two CPUs. Vision and recon are shared. Ping the map with V. Repair allied buildings with a Constructor. Defeat every CPU command center together.'],
  ['CPU vs CPU','Choose CPU vs CPU in Skirmish to watch two to four computer players. Pick a faction for each. Tap a CPU panel or press 1–4 to visit its base. Drag to pan, pinch or scroll to zoom, and use the speed button for 1×, 2× or 4× playback.'],
- ['Map routes','Ground units go around sandstone ridges on Cinder Pass, forested bluffs in Eden Valley and ice walls on Frostline. Check the gaps on the minimap. Aircraft can fly over them.'],
+ ['Map routes','Ground units go around sandstone ridges on Cinder Pass, forested bluffs in Eden Valley and ice walls on Frostline. Follow the roads and trails through the passes. Your minimap shows the routes. Aircraft can fly over obstacles.'],
  ['Difficulty','Easy allows more preparation. Normal is balanced. Hard sends larger groups more often. Extreme adds an extra enemy tank and the shortest gaps between attacks. This setting affects CPU opponents.'],
  ['Winning a match','Rival HQ locations are marked on the minimap. Destroy every rival HQ or meet the mission goal. In multiplayer, share the room code with up to three other players on the same server.']
  ];
@@ -464,7 +465,7 @@ function pause(){
 
 // Private room token stays in this tab. The short code is only for joining.
 async function request(data){
- const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:8}),signal:AbortSignal.timeout(6800)});
+ const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:9}),signal:AbortSignal.timeout(6800)});
  if(!r.headers.get('content-type')?.includes('json'))throw Error('Use the multiplayer server address to join.');
  const a=await r.json();if(!r.ok){const err=Error(a.error);err.fatal=[403,404].includes(r.status)||r.status===409&&a.error?.includes('game version');throw err}return a
 }
@@ -660,7 +661,7 @@ function updateHUD(){
  const next=['plant','depot','barracks','factory'].find(k=>!all.some(e=>e.k===k));
  const instruction=next?'Next • '+B[next].name+' · '+Rules.span(next)+'×'+Rules.span(next)+' tiles. Drag to lay concrete [C].':'Select a production building to train units. Use [C] to expand your base.';
  const meter=f=>'<span class="meter"><i style="width:'+clamp(f*100,0,100)+'%"></i></span>';
- $('detail').innerHTML=a?'<small>'+factions[v.f][0]+(sel.length===1&&a.k==='tank'?' · '+Explosions.ranks[a.level]:'')+'</small><h3>'+(sel.length>1?sel.length+' units selected':t.name)+'</h3>'+meter(a.hp/a.max)+'<p>'+(a.build?'Building · '+Math.ceil(a.build/10)+'s':a.queue.length?U[a.queue[0].k].name+' · '+Math.ceil(a.queue[0].left/10)+'s · Queue '+a.queue.length:sel.length>1?'Right-click to move or engage.':t.info)+'</p>':'<small>'+factions[v.f][0]+'</small><h3>Base operations</h3><p>'+instruction+'</p>';
+ $('detail').innerHTML=a?'<small>'+factions[v.f][0]+(sel.length===1&&a.k==='tank'?' · '+Explosions.ranks[a.level]:'')+'</small><h3>'+(sel.length>1?sel.length+' units selected':t.name)+'</h3>'+meter(a.hp/a.max)+'<p>'+(a.build?'Building · '+Math.ceil(a.build/10)+'s':a.queue.length?U[a.queue[0].k].name+' · '+Math.ceil(a.queue[0].left/10)+'s · Queue '+a.queue.length:sel.length>1?'Right-click to move or engage.':a.guard?'Defending nearby. Returns to post when clear.':a.stand&&U[a.k]?.dmg?'Holding position. Fires at enemies in range.':t.info)+'</p>':'<small>'+factions[v.f][0]+'</small><h3>Base operations</h3><p>'+instruction+'</p>';
  const prod=b?Object.values(U).filter(t=>t.home===a.k):[];
  const sig=JSON.stringify([ui.tab,ui.formation,ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,v.cash>=Rules.concreteCost,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
  if(sig===renderKey)return;renderKey=sig;
@@ -685,7 +686,7 @@ function updateHUD(){
 
  }else{
  const formation=sel.length>1?keyButton('formation',Rules.formations[ui.formation]+' [G]<small>Formation</small>','formation','Cycle formation for your next move · G'):'';
- content=formation+keyButton('move','Move','campaign','Move to a point without stopping to engage.')+keyButton('attack','Attack','target','Attack-move · Q')+keyButton('stop','Stop','stop','Stop selected units · X')+keyButton('army','Army','multiplayer','Select all combat units · F')+keyButton('builder','Builder','wrench','Select and center an idle constructor.')+keyButton('center','HQ','home','Center on your Command Center · Space');
+ content=formation+keyButton('move','Move','campaign','Move to a point without stopping to engage.')+keyButton('attack','Attack','target','Attack-move · Q')+keyButton('stop','Stop','stop','Hold position and fire in range · X')+keyButton('army','Army','multiplayer','Select all combat units · F')+keyButton('builder','Builder','wrench','Select and center an idle constructor.')+keyButton('center','HQ','home','Center on your Command Center · Space');
  }
  const tab=(k,n)=>btn('tab:'+k,n,'',ui.tab===k?'on':'');
  $('orders').innerHTML='<div class="strip">'+tab('build','Build [B]')+(b?tab('produce',b.name):'')+tab('units','Orders')+tab('support','Support')+'</div><div class="keys">'+content+'</div>';
