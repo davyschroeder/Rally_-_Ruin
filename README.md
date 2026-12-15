@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.9.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.10.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -40,7 +40,7 @@ Choose **Multiplayer → Co-op**. The host chooses a map, one or two enemy CPUs,
 
 Each player controls a separate base, army, economy and research queue. Your team shares vision and recon scans. You can repair a teammate’s completed structures with a Constructor and heal their units with Repair drones. There is no friendly fire. Press **V** or **Ping** and click the battlefield or minimap to mark a target for six seconds. Click a teammate’s name to jump to their ping or base. If your HQ falls, you can spectate. The team wins by eliminating every CPU HQ and loses when its last HQ falls.
 
-Choose **Easy**, **Normal**, **Hard** or **Extreme** in **Settings → Game**, Campaign, Skirmish or Co-op. The default is Normal. Harder levels bring earlier and more frequent attacks, faster production and larger enemy armies. Extreme also gives each CPU an extra tank. A change in the pause menu affects new games. Saved games, the next mission after a victory and running multiplayer matches retain their current difficulty. Training is untimed.
+Choose **Easy**, **Normal**, **Hard** or **Extreme** in **Settings → Game**, Campaign, Skirmish or Co-op. The default is Normal. Harder levels shorten the attack timers, speed up production and raise army limits. Once a timer expires, the CPU waits for at least six idle combat units near its base. Each group moves at the pace of its slowest member. Extreme also gives each CPU an extra tank. A change in the pause menu affects new games. Saved games, the next mission after a victory and running multiplayer matches retain their current difficulty. Training is untimed.
 
 ## Cloudflare multiplayer.
 
@@ -91,9 +91,13 @@ The Command Center occupies 3 × 3 tiles with one row of concrete around it. Eac
 
 Guard Towers need one tile. Power Stations, Supply Depots, Barracks and Research Labs use 2 × 2 tiles. Factories and Airfields need 3 × 3. Clear any units from the building footprint.
 
-You can lay concrete and start construction within eight tiles of the center of any completed building you own. Only finished buildings extend your reach. Empty tiles are passable. Sold or destroyed buildings leave their concrete available for reuse while in range. Teammates have separate build ranges and foundations.
+Start on a green tile along an edge of your own concrete. Touching a corner is insufficient. You can drag in either direction. A rock, another player’s tile or a gap can cut off part of the rectangle. You only pay for the connected tiles. Stay within eight tiles of a completed building.
 
-Older solo saves keep their existing positions and structures. Previously purchased slabs convert to individual tiles when loaded. Older tutorial checkpoints restart at the first lesson. For multiplayer, all players should reload and create a fresh room after upgrading.
+You can also start a separate outpost beside any stocked supply cache. Keep the cache clear for haulers. Begin within 2½ tiles of the cache and extend to 4½ tiles. Send a Constructor to finish a building and extend the range to eight tiles. Once the cache is depleted, its ground becomes available and the normal connection and range rules apply.
+
+Empty tiles are passable. Sold or destroyed buildings leave their concrete available for reuse while in range. Teammates have separate build ranges and foundations.
+
+Older solo saves keep their terrain, positions and structures. Start a new match to see the new terrain. Previously purchased slabs convert to individual tiles when loaded. Older tutorial checkpoints restart at the first lesson. For multiplayer, all players should reload and create a fresh room after upgrading.
 
 Keep the Command Center alive. A Supply Depot includes a hauler. The gold caches are finite. A Constructor builds and repairs structures. Build a Vehicle Factory and a Research Lab to reach the advanced branches of the tech tree. Maintain power to keep towers firing and queues moving. In the Support tab, use a recon sweep to scout. Repair drones and emergency credit grants unlock at two and five eliminations.
 
@@ -103,7 +107,7 @@ The game has three factions with different bonuses, eight structures, eight unit
 
 Select multiple units, press **G** to choose a formation, then right-click a destination. Compact lets units travel at their own speeds. Line, Column and Wedge set a common speed limit based on the slowest unit. Routes can split around an obstacle. Each unit looks for its own parking spot near the destination.
 
-Ground units steer around structures, construction sites, rocks, trees, stocked supply caches and parked units. Aircraft can fly over them. Short grass and gravel are passable. The dashed lines show the current planned route and the rings show the group's target positions. Vehicle tracks fade after a few seconds. Disable **Smoke, dust and explosions** in Graphics to turn off tracks and dust.
+Follow the gaps in the sandstone ridges of Cinder Pass, forested bluffs of Eden Valley or ice spurs of Frostline. These barriers appear on the minimap. Ground units steer around them, structures, construction sites, rocks, trees, stocked supply caches and parked units. Aircraft can fly over them. Short grass and gravel are passable. The dashed lines show the current planned route and the rings show the group's target positions. Vehicle tracks fade after a few seconds. Disable **Smoke, dust and explosions** in Graphics to turn off tracks and dust.
 
 ## Research and tank ranks.
 
@@ -115,9 +119,11 @@ Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4
 
 Surveillance Protocol plays in the main menu. During base building, Watchful Silence and Radio Silence sometimes leave 15–30 seconds of quiet between tracks. Wind and game effects continue. Choose **Settings → Audio → Play** or **Next** to skip a break.
 
-When combat starts, Mechanical March, Mechanical March II or Tactical Reset fades in over five seconds, even during a break. After 12 in-game seconds without contact, the base music returns over three seconds.
+Action music starts when four mobile combat units on each side fire in the same area within two game seconds, or six attackers fire at enemy structures there. In a player match your side must be involved. A spectator can hear the change for any battle.
 
-Choose **Settings → Audio → Add MP3 files** to loop a personal playlist in the current tab. Local files stay on your device and play continuously through scene changes. Use **Settings → Audio → Test effects** to audition four examples from the 22 original stereo effects. The game places sounds across the stereo field and attenuates distant sounds. Adjust effects volume, ambient wind and music independently.
+Mechanical March, Mechanical March II or Tactical Reset fades in over five seconds and plays to the end even if combat stops. The next action track starts if a major battle is still underway. Otherwise the base music fades up over three seconds. You can always skip a track manually.
+
+Choose **Settings → Audio → Add MP3 files** to loop a personal playlist in the current tab. Local files stay on your device and play continuously through scene changes. Use **Settings → Audio → Test effects** to audition six examples from the 22 original stereo effects. The game places sounds across the stereo field and attenuates distant sounds. Adjust effects volume, ambient wind and music independently.
 
 The game ships with the effects embedded in `assets/soundbank.js`. Regenerating this file is optional. Run `python3 scripts/soundbank.py` with NumPy, SciPy and FFmpeg with libmp3lame installed if you change the synthesis code.
 

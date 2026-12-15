@@ -180,17 +180,99 @@ function landscape(s,items){
  for(const [kind,list] of [['tree',s.trees],['rock',s.rocks],['cache',s.ore]]){
   for(const a of list){
    if(kind==='cache'&&!a.amount)continue;
-   const pt=screen(a),w=150*z;
+   const pt=screen(a),w=(a.ridge?265:150)*z;
    if(pt.x<-w||pt.x>W+w||pt.y<-w||pt.y>H+w)continue;
    items.push({a,pt,kind,depth:pt.y})
   }
  }
+}
+// Paint irregular terraced outcrops once, then depth-sort them like the other
+// map props. Each outcrop sits on a solid overlapping ground footprint.
+const crags=new Map();
+function crag(variant){
+ const key=mapped*32+variant;if(crags.has(key))return crags.get(key);
+ const a=off(288,300),c=a.getContext('2d');
+ let seed=variant*139+82;
+ const roll=()=>rand(seed++);
+ const [light,cap,lit,shade,base,glint]=[
+  ['#ffd4a2','#cb8451','#c47842','#753e28','#43261b','#fac88b'],
+  ['#b2b970','#6d7735','#827968','#4b4a3e','#262623','#d3c7ac'],
+  ['#faffff','#bcdcea','#90bdcf','#42708b','#253e59','#e2f6ff']
+ ][mapped];
+ const stamp=(id,x,y,w,h=w)=>{
+  const sw=art.props.width/4,sh=art.props.height/2;
+  c.drawImage(art.props,id%4*sw+1,id<4?0:sh,sw-2,sh-1,x-w/2,y-h*.78,w,h)
+ };
+ c.translate(144,225);
+ const ice=mapped===2;
+ function stack(x,y,r,h){
+  const n=7+Math.floor(roll()*4),outline=[];
+  for(let i=0;i<n;i++){
+   const angle=i*PI*2/n,radius=r*(.81+.23*roll());
+   outline.push([Math.cos(angle)*radius,Math.sin(angle)*radius*.48,roll()])
+  }
+  const rings=ice?[0,.12,.87,1]:[0,.25,.32,.6,.71,.88,1];
+  let prev;
+  const lean=(roll()-.5)*r*.35;
+  for(const z of rings){
+   const radius=1-z*(ice?.46:.31)+(roll()-.5)*.11;
+   const line=outline.map(([u,v,f])=>[x+radius*u+lean*z,y+radius*v-h*z*(.83+f*(ice?.5:.2))]);
+   if(prev)for(let i=0;i<n;i++){
+    const j=(i+1)%n;if(line[i][0]<line[j][0])continue;
+    const edge=[prev[i],prev[j],line[j],line[i]];
+    const lightSide=outline[i][0]+outline[j][0]<r*.32;
+    const fill=c.createLinearGradient(0,line[i][1],0,prev[i][1]+3);
+    fill.addColorStop(0,lightSide?lit:shade);fill.addColorStop(1,z<.3?base:shade);
+    poly(c,edge,fill);
+    poly(c,edge,roll()>.5?'#190c0324':'#fff9e512');
+    if(!ice||z>.9)poly(c,[line[j],line[i],[line[i][0],line[i][1]+1+roll()*3]],glint+'78');
+    for(let k=0;k<6;k++){
+     const along=roll(),mix=(q,u,v)=>u+(v-u)*q;
+     const at=(p,q)=>[mix(along,p[0],q[0]),mix(along,p[1],q[1])];
+     const p=at(line[i],line[j]),q=at(prev[i],prev[j]);
+     poly(c,[p,[p[0]+roll()*2,p[1]+1],q],roll()>.6?glint+'69':base+'65')
+    }
+   }
+   prev=line
+  }
+  const top=c.createLinearGradient(x-r,y-h-r*.4,x+r*.6,y-h+r*.4);
+  top.addColorStop(0,light);top.addColorStop(1,cap);poly(c,prev,top);
+  c.save();c.clip();
+  for(let i=0;i<270;i++){
+   c.fillStyle=i%2?base+'35':glint+'60';
+   c.fillRect(x+(roll()*2-1)*r,y-h+(roll()*1.45-.8)*r,1+roll()*4,.5+roll()*2)
+  }
+  for(let i=0;i<4;i++){
+   const pt=prev[Math.floor(roll()*n)];
+   poly(c,[pt,[pt[0]+3,pt[1]],[(x+pt[0])*.5,(y-h+pt[1])*.5]],shade+'88')
+  }
+  c.restore()
+ }
+ stamp(4+mapped,0,9,221,130);
+ const high=53+roll()*47;
+ stack(-6,-8,87,high);
+ if(mapped===1){
+  stamp(1,-16,-high,99+roll()*37);
+  if(variant%3)stamp(1,34,-high+12,76)
+ }else if(ice){
+  stack(27,-5,40,high+20+roll()*38);
+  if(variant%2)stack(-43,7,30,high+16)
+ }else if(variant%4===0)stack(14,-high+10,45,33);
+ for(let i=0;i<4;i++){
+  const x=-88+i*51+roll()*23,y=48-Math.abs(x)*.32;
+  stamp(4+mapped,x,y,39+roll()*60,38+roll()*50)
+ }
+ crags.set(key,a);return a
 }
 function scenery(a,pt,kind,shadows){
  g.save();g.translate(pt.x,pt.y);g.scale(cam.z,cam.z);
  if(kind==='tree'){
   if(shadows)soft(a.w*.11,a.w*.025,a.w*.55,a.w*.23,.54);
   prop(mapped,0,-a.w*.026,a.w)
+ }else if(a.ridge){
+  if(shadows)soft(a.r*.15,6,a.r*1.52,a.r*.68,.91);
+  const r=a.r/108;
+  g.drawImage(crag((a.x*137+a.y*41)%23),-144*r,-225*r,288*r,300*r)
  }else if(kind==='rock'){
   if(shadows)soft(a.r*.27,0,a.r*1.6,a.r*.81,.82);
   prop(4+mapped,0,a.r*.25,a.r*2.35,a.r*2.13)
@@ -400,6 +482,10 @@ function radar(s,p,arr){
  m.globalAlpha=.58;m.drawImage(terrain,-size/2,-size/2,size,size);m.restore();
  m.lineWidth=1;m.strokeStyle='#c1e4dc1a';
  for(let i=0;i<360;i+=30){m.beginPath();m.moveTo(i,0);m.lineTo(i,280);m.moveTo(0,i);m.lineTo(360,i);m.stroke()}
+ for(const a of s.rocks)if(a.ridge){
+  const [x,y]=trans(a);
+  oval(m,x,y,a.r*rx,a.r*rx*tilt,['#70371e','#173820','#a1cce3'][s.map])
+ }
  for(const a of s.ore)if(a.amount){const [x,y]=trans(a);m.fillStyle='#ffbc35';m.fillRect(x-4,y-4,8,8)}
  for(const e of s.ps)if(!e.out){const [x,y]=trans(e);oval(m,x,y,13,13,null,colors[Rules.tint(s,s.ps.indexOf(e))],2)}
  for(const e of arr){
@@ -442,11 +528,11 @@ function diamond(pt,z,fill,stroke,width){
  poly(g,[[pt.x,pt.y-r*tilt],[pt.x+r,pt.y],[pt.x,pt.y+r*tilt],[pt.x-r,pt.y]],fill,stroke,width)
 }
 let gridCache;
-function drawGrid(s,p,plan,z){
- const visible=pt=>pt.x>-tile*z&&pt.y>-half*z&&pt.x<W+tile*z&&pt.y<H+half*z;
+const tileVisible=(pt,z)=>pt.x>-tile*z&&pt.y>-half*z&&pt.x<W+tile*z&&pt.y<H+half*z;
+function drawFoundations(s,p,z){
  const surfaces=[];
  for(const f of s.foundations){
-  const pt=screen(f);if(!visible(pt)||!seen(s,p,f))continue;
+  const pt=screen(f);if(!tileVisible(pt,z)||!seen(s,p,f))continue;
   const variant=Math.abs(Math.round((f.x*13+f.y*23)/tile))%7;
   surfaces.push({pt,variant});
   diamond({x:pt.x,y:pt.y+3*z},z,'#3b3730','#322e28',1)
@@ -456,13 +542,23 @@ function drawGrid(s,p,plan,z){
   g.drawImage(concrete(variant),-half-.25,-half-.25,tile+.5,tile+.5);
   g.restore()
  }
- if(!plan)return;
+}
+function highlightTile(pt,plan,z){
+ diamond(pt,z,plan==='concrete'?'#16a87935':'#20e5a84c',plan==='concrete'?'#94f4d3a8':'#b0ffe3ce',1)
+}
+// Keep the highlights under nearby buildings. Defer distant supply sites
+// until after the fog pass so their valid edges remain readable.
+function drawGrid(s,p,plan,z){
+ const distant=[];
+ if(!plan)return distant;
  const key=[p,plan,s.t,s.foundations.length,s.terrainVersion,s.ps[p].cash].join(':');
  if(gridCache?.state!==s||gridCache.key!==key)gridCache={state:s,key,cells:Rules.planGrid(s,p,plan)};
  for(const a of gridCache.cells){
-  const pt=screen(a);if(!visible(pt)||a.reason)continue;
-  diamond(pt,z,plan==='concrete'?'#16494340':'#20e5a84c',plan==='concrete'?'#94f4d381':'#b0ffe3ce',1)
+  const pt=screen(a);if(!tileVisible(pt,z)||a.reason)continue;
+  if(seen(s,p,a))highlightTile(pt,plan,z);
+  else distant.push(pt)
  }
+ return distant
 }
 function drawBlueprint(s,p,ui,z){
  const b=B[ui.plan],point=ui.plot||world(ui.pointer.x,ui.pointer.y);
@@ -506,7 +602,8 @@ function draw(s,ui,blend,now){
  g.globalAlpha=1;g.drawImage(terrain,-size/2,-size/2,size,size);
  g.strokeStyle='#e3be7566';g.lineWidth=3;g.setLineDash([17,15]);g.strokeRect(-size*.5+36,-size*.5+36,size-72,size-72);g.restore();
  const items=[],arr=s.es.filter(a=>seen(s,p,a));
- landscape(s,items);drawGrid(s,p,ui.plan,z);
+ landscape(s,items);drawFoundations(s,p,z);
+ const distant=drawGrid(s,p,ui.plan,z);
  if(ui.opts.effects)drawTracks(s,ui);
  drawOrders(arr,ui);
  for(const scan of Rules.scans(s,p)){
@@ -529,6 +626,7 @@ function draw(s,ui,blend,now){
   else paint(a,pt,s,ui,now,blend)
  }
  shadowFog(s,p);
+ for(const pt of distant)highlightTile(pt,ui.plan,z);
  for(const [i,v] of s.ps.entries()){
   const color=colors[Rules.tint(s,i)];
   if(s.coop&&!v.ai&&v.ping?.until>s.t){

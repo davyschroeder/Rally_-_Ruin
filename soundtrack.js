@@ -1,5 +1,35 @@
 // Music is local to the listener. No playback state enters a save or a room.
 globalThis.createSoundtrack=(changed,makePlayer=()=>new Audio())=>{
+ // Count different participants in the same engagement over two game
+ // seconds. One scout drawing fire from an entire base is still a skirmish.
+ function majorBattle(s,p){
+  const shots=s.fx.filter(f=>f.kind==='shot'&&s.t-f.t<20&&f.t<=s.t);
+  if(shots.length<6)return false;
+  const targets=new Map(s.es.map(e=>[e.id,e]));
+  for(const f of s.fx)if(f.kind==='blast')targets.set(f.source,f);
+  const fights=[];
+  for(const f of shots){
+   const target=targets.get(f.target);
+   if(!target||!f.source||!Rules.U[f.k]?.dmg)continue;
+   if(!s.spectate&&!Rules.allied(s,p,f.p)&&!Rules.allied(s,p,target.p))continue;
+   const side=s.coop?Number(s.ps[f.p].ai):f.p;
+   const other=s.coop?Number(s.ps[target.p].ai):target.p;
+   if(side===other)continue;
+   const x=(f.x+f.toX)/2,y=(f.y+f.toY)/2;
+   let fight=fights.find(a=>a.lo===Math.min(side,other)&&a.hi===Math.max(side,other)&&
+    (a.x-x)**2+(a.y-y)**2<=520**2);
+   if(!fight){
+    fight={lo:Math.min(side,other),hi:Math.max(side,other),x,y,
+     fire:[new Set(),new Set()],siege:[new Set(),new Set()]};
+    fights.push(fight)
+   }
+   const i=side===fight.lo?0:1;
+   fight.fire[i].add(f.source);
+   if(Rules.B[target.k])fight.siege[i].add(f.source);
+   if(fight.siege[i].size>=6||fight.fire[0].size>=4&&fight.fire[1].size>=4)return true
+  }
+  return false
+ }
  const track=(name,file,trim=1)=>({name,url:'assets/'+file+'.mp3',trim});
  const lists={
   menu:[track('Surveillance Protocol','surveillance-protocol')],
@@ -12,7 +42,7 @@ globalThis.createSoundtrack=(changed,makePlayer=()=>new Audio())=>{
  const positions={menu:-1,base:-1,action:-1,local:-1};
  const players=[makePlayer(),makePlayer()];
  let phase='menu',current=null,old=null,gain=0,hidden=false,paused=false,blocked=false;
- let lastShot=-Infinity,fade=0,serial=0,quietTimer=null;
+ let fade=0,serial=0,quietTimer=null;
  const enabled=()=>!paused&&!hidden&&gain>0;
  const group=()=>lists.local.length?'local':phase;
  function notify(){
@@ -29,8 +59,8 @@ globalThis.createSoundtrack=(changed,makePlayer=()=>new Audio())=>{
   if(!channel)return;
   const {media,item,kind}=channel;
   media.pause();
-  // Later skirmishes can reach the music beyond the opening bars.
-  if(kind==='base'||kind==='action'){
+  // Resume quiet tracks. An action cue always starts at its opening.
+  if(kind==='base'){
    item.resume=media.currentTime>2&&media.duration-media.currentTime>8?media.currentTime:0
   }
   media.removeAttribute('src');media.load()
@@ -113,22 +143,17 @@ globalThis.createSoundtrack=(changed,makePlayer=()=>new Audio())=>{
   }
   notify()
  }
- function scene(kind){
-  if(kind!=='action')lastShot=-Infinity;
-  if(kind===phase)return;
+ // A scene change is explicit (new game, exit, user controls). Automatic
+ // transitions only set the next playlist while an action track is playing.
+ function scene(kind,finishAction=false){
+  if(phase===kind&&(current?.kind===kind||lists.local.length))return;
   phase=kind;
-  if(!lists.local.length)select()
+  if(lists.local.length)return;
+  if(finishAction&&current?.kind==='action'&&!current.media.error)return;
+  if(current?.kind!==kind)select()
  }
  function field(s,p){
-  // Use allied fire and hits, including fatal hits. A remote CPU fight in
-  // the fog, a demolished building or a recon ping cannot start this cue.
-  // A full-map spectator can see fights between any pair of CPUs.
-  const team=id=>s.spectate||Rules.allied(s,p,id);
-  const contact=s.fx.some(f=>f.t===s.t&&f.kind==='shot'&&team(f.p))||
-   s.es.some(e=>e.hurt===s.t&&team(e.p))||
-   s.fx.some(f=>f.t===s.t&&f.kind==='blast'&&team(f.p)&&s.fx.some(q=>q.t===s.t&&q.kind==='shot'&&q.target===f.source));
-  if(contact)lastShot=s.t;
-  scene(s.t-lastShot<120?'action':'base')
+  scene(majorBattle(s,p)?'action':'base',true)
  }
  return {
   scene,field,notify,

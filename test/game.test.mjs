@@ -9,8 +9,8 @@ function play(s,n){for(let i=0;i<n;i++)step(s)}
 const two=[{name:'Amber',f:0},{name:'Blue',f:1}];
 test('collect, construct across the base, train, rally, save, resume',()=>{
  const s=init({players:two});
- for(const [k,i,j] of [['plant',0,1],['depot',-1,1],['barracks',1,0],['factory',0,-1]]){
-  const cell=Rules.plot(s.ps[0],i*4,j*4);
+ for(const [k,i,j] of [['plant',.5,3.5],['depot',-3.5,1.5],['barracks',3.5,.5],['factory',0,-4]]){
+  const cell=Rules.plot(s.ps[0],i,j);
   assert.equal(action(s,0,Rules.siteOrder(k,cell)),'');
   assert.equal(action(s,0,{cmd:'build',k,...cell}),'');
   assert.equal(action(s,0,{cmd:'build',k,...cell}),'No idle constructor');
@@ -243,7 +243,9 @@ test('new construction forces a safe detour and cannot be placed on a unit',()=>
  const s=init({players:two,fog:false});
  const tank=add(s,0,'tank');
  Object.assign(tank,{x:1008,y:1456,dir:0});
- for(const a of [s.es[0],s.foundations[0]])Object.assign(a,{x:1232,y:1680});
+ Object.assign(s.es[0],{x:1232,y:1680});
+ s.foundations=Rules.square(s.es[0],5).map(a=>({...a,p:0}));
+ for(let x=1008;x<=1512;x+=56)s.foundations.push({x,y:1512,p:0});
  s.rocks=[];s.trees=[];s.ore=[];
  const to={x:1790,y:1456};
  action(s,0,{cmd:'move',ids:[tank.id],...to});play(s,8);
@@ -312,4 +314,45 @@ test('large tank formations find parking around a crowded rock cluster',()=>{
   }
   group.forEach((a,i)=>{assert(!a.dest);assert(dist(a,targets[i])<160)})
  }
+});
+
+test('a CPU waits for six idle local fighters and gives the group a common pace',()=>{
+ const s=init({difficulty:1}),v=s.ps[1];v.next=1;
+ const troops=['team','tank','rover','tank','lancer'].map((k,i)=>add(s,1,k,v.x-270,v.y-200+i*90));
+ const distant=add(s,1,'tank',v.x-1200,v.y);
+ step(s);assert.equal(v.waves,0);assert(troops.every(e=>!e.dest));
+ troops.push(add(s,1,'rover',v.x-350,v.y));
+ step(s);
+ assert.equal(v.waves,1);assert(!distant.dest);
+ assert(troops.every(e=>e.dest&&e.attack&&e.pace>0&&e.pace===troops[0].pace))
+});
+test('four continuous ridges per map block building and force a detour without trapping ground units',()=>{
+ const layouts=new Set();
+ for(let map=0;map<3;map++){
+  const s=init({players:two,map,fog:false}),walls=s.rocks.filter(a=>a.ridge);
+  layouts.add(JSON.stringify(walls));
+  for(let ridge=1;ridge<=4;ridge++){
+   const line=walls.filter(a=>a.ridge===ridge);
+   assert(dist(line[0],line.at(-1))>850);
+   for(const [j,a] of line.entries()){
+    if(j)assert(dist(a,line[j-1])<66);
+    for(const o of s.ore)assert(dist(a,o)>a.r+56);
+    for(const v of s.ps)assert(dist(a,v)>a.r+400)
+   }
+  }
+  const line=walls.filter(a=>a.ridge===1),i=Math.floor(line.length/2),a=line[i],b=line[i+1];
+  s.rocks=line;s.trees=[];s.ore=[];
+  const point=Rules.snap(a);Object.assign(s.es[0],Rules.plot(point,0,5));
+  assert.match(Rules.allowed(s,0,'concrete',point),/obstructed/);
+  Object.assign(s.es[0],{x:s.ps[0].x,y:s.ps[0].y});
+  const x=(a.y-b.y)*280/dist(a,b),y=(b.x-a.x)*280/dist(a,b);
+  const tank=add(s,0,'tank',a.x+x,a.y+y),to={x:Math.round(a.x-x),y:Math.round(a.y-y)};
+  assert.equal(action(s,0,{cmd:'move',ids:[tank.id],...to}),'');
+  for(let t=0;t<900&&tank.dest;t++){
+   const prev={x:tank.x,y:tank.y};step(s);
+   for(const rock of line)checkSegment(prev,tank,rock,rock.r+Rules.footprint(tank))
+  }
+  assert(dist(tank,to)<4,'map '+map)
+ }
+ assert.equal(layouts.size,3)
 });

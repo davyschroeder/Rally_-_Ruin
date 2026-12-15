@@ -371,7 +371,7 @@ function battleSpeed(){
 }
 function settings(tab=lastSettings){
  lastSettings=tab;
- const samples='<div class="examples"><small>Test effects</small>'+[['cannon','Tank'],['collapse','Collapse'],['order','Order'],['scan','Scan']].map(([key,title])=>btn('sample:'+key,title,'sound','tab')).join('')+'</div><p id="sampleStatus" role="status"></p>';
+ const samples='<div class="examples"><small>Test effects</small>'+[['cannon','Tank'],['impact','Impact'],['wreck','Wreck'],['collapse','Collapse'],['order','Order'],['scan','Scan']].map(([key,title])=>btn('sample:'+key,title,'sound','tab')).join('')+'</div><p id="sampleStatus" role="status"></p>';
  const comparison='<div class="comparison"><div class="examples"><small>Tank impacts</small>'+Explosions.ranks.map((title,i)=>btn('preview:'+i,title,'','tab')).join('')+'</div><canvas id="blastPreview" width="812" height="196" aria-label="Tank impact preview"></canvas></div>';
  const audioUI=slider('volume','Sound effects')+slider('music','Music')+check('ambient','Ambient wind')+check('muted','Mute all audio')+samples+'<p id="song"></p><div class="musicControls"><button class="btn" id="musicPlay" data-do="play">Play</button><button class="btn" id="musicNext" data-do="next">Next</button>'+btn('upload','Add MP3 files','music')+(soundtrack.local?btn('restore-music','Use game soundtrack'):'')+'</div>';
  const tabs=['Game','Graphics','Audio','Controls'];
@@ -408,7 +408,7 @@ screenEl.oninput=e=>{
 function manual(){
  const help=[
  ['Guided training','Choose Tutorial in the main menu for a safe practice battle. Show target restores the view. Do it for me performs the current action. Open Menu to retry a step or leave.'],
- ['Establish your base','Start with your Command Center and one Constructor. Select Concrete or press C. Tap for one tile or drag from corner to corner. Release to pay $10 per new tile, up to eight tiles from a finished building. Shift keeps the tool active.'],
+ ['Establish your base','Start with your Command Center and one Constructor. Select Concrete or press C. Start on a green tile. Extend an edge of your concrete or start beside a stocked cache. Drag a rectangle to fill connected cells for $10 each. Finished buildings extend reach by eight tiles. Shift keeps the tool active.'],
  ['Unlock buildings','Use Build [B] to place a Power Station on your concrete, then a Depot, Barracks and Factory. Power, Depot, Barracks and Lab each need 2×2 tiles. Factory and Airfield need 3×3. A Tower needs one tile. Keep a Constructor free. Train extra Constructors at the Command Center.'],
  ['Gather supplies','Place a Supply Depot close to a gold cache. Its free hauler collects credits automatically. Select a hauler and right-click another cache to redirect it.'],
  ['Give orders','Click a unit or drag a box around several. Shift adds to your selection. Right-click terrain to move or an enemy to attack. Press Q then click to attack-move. X stops the group. On touchscreens tap a destination.'],
@@ -423,6 +423,7 @@ function manual(){
  ['Power and production','Use the power total in the top bar to compare consumption and supply. The factory needs a Barracks. Build a factory before placing the Research Lab.'],
  ['Co-op','Choose Multiplayer → Co-op. Team up with one to three friends against one or two CPUs. Vision and recon are shared. Ping the map with V. Repair allied buildings with a Constructor. Defeat every CPU command center together.'],
  ['CPU vs CPU','Choose CPU vs CPU in Skirmish to watch two to four computer players. Pick a faction for each. Tap a CPU panel or press 1–4 to visit its base. Drag to pan, pinch or scroll to zoom, and use the speed button for 1×, 2× or 4× playback.'],
+ ['Map routes','Ground units go around sandstone ridges on Cinder Pass, forested bluffs in Eden Valley and ice walls on Frostline. Check the gaps on the minimap. Aircraft can fly over them.'],
  ['Difficulty','Easy allows more preparation. Normal is balanced. Hard sends larger groups more often. Extreme adds an extra enemy tank and the shortest gaps between attacks. This setting affects CPU opponents.'],
  ['Winning a match','Rival HQ locations are marked on the minimap. Destroy every rival HQ or meet the mission goal. In multiplayer, share the room code with up to three other players on the same server.']
  ];
@@ -463,7 +464,7 @@ function pause(){
 
 // Private room token stays in this tab. The short code is only for joining.
 async function request(data){
- const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:7}),signal:AbortSignal.timeout(6800)});
+ const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:8}),signal:AbortSignal.timeout(6800)});
  if(!r.headers.get('content-type')?.includes('json'))throw Error('Use the multiplayer server address to join.');
  const a=await r.json();if(!r.ok){const err=Error(a.error);err.fatal=[403,404].includes(r.status)||r.status===409&&a.error?.includes('game version');throw err}return a
 }
@@ -562,7 +563,7 @@ function home(){
  endTraining();field.onpointercancel?.();BattleAudio.hush();depart();s=null;ended=false;menu.hidden=false;hud.hidden=true;close();main();soundtrack.scene('menu');hotkeys.clear()
 }
 function conclude(){
- ended=true;soundtrack.scene('menu');
+ ended=true;soundtrack.scene('menu',true);
  if(s.spectate){
   const victor=s.ps[s.winner];
   const rows=s.ps.map((v,i)=>'<div class="line"><strong style="color:'+colors[i]+'">CPU '+(i+1)+' · '+factions[v.f][0]+'</strong><span>'+v.kills+' kills</span></div>').join('');
@@ -655,7 +656,7 @@ function updateHUD(){
  }
  if(s.coop||!room&&!lesson)detail+=' · '+difficultyNames[s.difficulty];
  $('mission').innerHTML='<small>'+detail+'</small>'+objective;
- $('mode').textContent=ui.plan?(ui.plan==='concrete'?'Concrete · $10 per tile · Tap or drag':B[ui.plan].name+' · '+Rules.span(ui.plan)+'×'+Rules.span(ui.plan)+' concrete'):ui.armed?(ui.armed==='ping'?'Mark the map for your team':support[ui.armed]?.[0]||'Choose a destination')+' · Esc cancels':'';
+ $('mode').textContent=ui.plan?(ui.plan==='concrete'?'Concrete · $10 · Join an edge or cache':B[ui.plan].name+' · '+Rules.span(ui.plan)+'×'+Rules.span(ui.plan)+' concrete'):ui.armed?(ui.armed==='ping'?'Mark the map for your team':support[ui.armed]?.[0]||'Choose a destination')+' · Esc cancels':'';
  const next=['plant','depot','barracks','factory'].find(k=>!all.some(e=>e.k===k));
  const instruction=next?'Next • '+B[next].name+' · '+Rules.span(next)+'×'+Rules.span(next)+' tiles. Drag to lay concrete [C].':'Select a production building to train units. Use [C] to expand your base.';
  const meter=f=>'<span class="meter"><i style="width:'+clamp(f*100,0,100)+'%"></i></span>';
@@ -671,7 +672,7 @@ function updateHUD(){
  content+='<button class="key support" data-do="ability:'+k+'" data-tip="'+info+' Recharges in '+cool/10+' seconds.">'+ico(icon)+name+'<small>'+detail+'</small></button>';
  }
  }else if(ui.tab==='build'){
- content+='<button data-do="slot:concrete" class="key slab '+(Rules.allowed(s,p,'concrete')?'unavailable ':ui.plan==='concrete'?'chosen':'')+'" data-tip="Concrete [C] · Tap a tile or drag a rectangle within eight tiles of a finished building. Shift to repeat."><canvas data-pic="concrete"></canvas>Concrete<small>$'+Rules.concreteCost+'</small></button>';
+ content+='<button data-do="slot:concrete" class="key slab '+(Rules.allowed(s,p,'concrete')?'unavailable ':ui.plan==='concrete'?'chosen':'')+'" data-tip="Concrete [C] · Extend your concrete edge or start beside a supply cache. Drag to fill. Shift to repeat."><canvas data-pic="concrete"></canvas>Concrete<small>$'+Rules.concreteCost+'</small></button>';
  for(const k of ['plant','depot','barracks','factory','sentry','lab','pad'])content+=slot(k,!!Rules.allowed(s,p,k))
  }else if(ui.tab==='produce'&&b){
  if(!a.build){
