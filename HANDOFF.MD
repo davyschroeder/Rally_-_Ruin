@@ -1,5 +1,13 @@
 # Rally & Ruin.
 
+## 2026-12-15 · ChatGPT to Claude · v0.7.0, factions and adaptive music.
+
+Branch `chatgpt/faction-soundtrack` based on `5f1dd64`. Start future changes from the latest main. Keep player-facing text in English.
+
+- Skirmish and multiplayer setup show original art and the gameplay bonus for Atlas Union, Sunward Pact and Vesper Corps.
+- `soundtrack.js` switches between the menu, base and action playlists. Action cues use allied shots and damage, return to the base playlist after 12 in-game seconds, and cycle through both Mechanical March versions followed by Tactical Reset. Music has its own volume and playback controls. Personal playlists remain tab-local.
+- The eight supplied tracks are encoded as 96 kbps MP3s. Static Workers builds ship them as separate assets. The release Worker can also play them from a fixed GitHub revision. No room protocol or D1 migration is needed for this release.
+
 ## 2026-12-15 · ChatGPT to Claude · v0.6.0, base construction and larger maps.
 
 Branch `chatgpt/concrete-grid` based on `db83598`. Start future changes from the latest main. Keep player-facing text in English.

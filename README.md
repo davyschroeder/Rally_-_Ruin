@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.6.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.7.0 includes a guided tutorial, five campaign operations, a configurable skirmish against up to three CPU opponents and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -99,7 +99,7 @@ Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4
 
 ## Audio and progress.
 
-Choose **Settings → Audio → Add MP3 files** from either menu. Select multiple local files to loop a playlist in this browser tab. Music is not uploaded or included in the repository. Use **Settings → Audio → Test effects** to audition four examples from the 22 original stereo effects. The game places sounds across the stereo field and attenuates distant sounds. Adjust effects volume, ambient wind and music independently.
+Choose **Settings → Audio → Add MP3 files** from either menu. Select multiple local files to loop a playlist in this browser tab. The built-in soundtrack switches from Surveillance Protocol at the main menu to Watchful Silence and Radio Silence during base operations. The two Mechanical March tracks and Tactical Reset rotate during combat. Personal playlists override the soundtrack for that tab and stay on your device. Use **Settings → Audio → Test effects** to audition four examples from the 22 original stereo effects. The game places sounds across the stereo field and attenuates distant sounds. Adjust effects volume, ambient wind and music independently.
 
 The game ships with the effects embedded in `assets/soundbank.js`. Regenerating this file is optional. Run `python3 scripts/soundbank.py` with NumPy, SciPy and FFmpeg with libmp3lame installed if you change the synthesis code.
 
@@ -107,7 +107,7 @@ The solo pause menu offers a manual save slot. Settings, campaign unlocks and sa
 
 ## Development.
 
-No third-party packages are required for local play. Run the tests with `node --test test/*.test.mjs`. For a hosted Worker bundle with a D1 binding named `DB`, apply the SQL migration from `drizzle/`, run `bash scripts/build.sh`, then `node scripts/validate-artifact.mjs`. The generated Worker includes all assets. This build step is optional for local use.
+No third-party packages are required for local play. Run the tests with `node --test test/*.test.mjs`. For a hosted Worker bundle with a D1 binding named `DB`, apply the SQL migration from `drizzle/`, run `bash scripts/build.sh`, then `node scripts/validate-artifact.mjs`. The generated Worker embeds the game and fetches the soundtrack from the public game host. This build step is optional for local use.
 
 Read [HANDOFF.MD](HANDOFF.MD) before making changes. Game artwork was generated for this project. The Barlow Condensed font is distributed under its [SIL Open Font License](assets/Barlow-LICENSE.txt).
 
