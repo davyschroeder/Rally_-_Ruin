@@ -48,18 +48,21 @@ function toast(t,ms=2600){
  clearTimeout(messageTimer);$('toast').hidden=false;$('toast').textContent=t;
  messageTimer=setTimeout(()=>$('toast').hidden=true,ms)
 }
-const music=new Audio();let songs=[],index=0;
-function volume(){BattleAudio.set(opts);music.volume=opts.muted?0:opts.music/100;save('options',opts)}
-function playTrack(){
- if(!songs.length)return;music.src=songs[index].url;music.play().catch(()=>toast('Click Play to start the soundtrack.'))
-}
-music.onended=()=>{index=(index+1)%songs.length;playTrack()};
+const soundtrack=createSoundtrack(track=>{
+ const song=$('song'),play=$('musicPlay'),next=$('musicNext');
+ if(!song)return;
+ const status=track.failed?' · Audio unavailable':track.muted?' · Muted':track.blocked?' · Press Play to start':'';
+ song.textContent=track.title+' · '+track.number+' / '+track.total+status;
+ play.textContent=track.playing?'Pause':'Play';
+ next.disabled=track.total<2;
+});
+function volume(){BattleAudio.set(opts);soundtrack.volume(opts,document.hidden);save('options',opts)}
+document.addEventListener('visibilitychange',()=>soundtrack.volume(opts,document.hidden));
 $('tracks').onchange=()=>{
  const files=[...$('tracks').files];if(!files.length)return;
- for(const f of songs)URL.revokeObjectURL(f.url);
- songs=files.map(f=>({name:f.name,url:URL.createObjectURL(f)}));index=0;playTrack();settings('Audio')
+ soundtrack.playlist(files);$('tracks').value='';settings('Audio')
 };
-function audio(){BattleAudio.start(opts)}
+function audio(){BattleAudio.start(opts);soundtrack.gesture()}
 const sound=BattleAudio.cue;
 let previewFrame=0;
 function previewRank(rank,play=true){
@@ -276,7 +279,7 @@ function lessonAction(action){
  nudge()
 }
 function completeTraining(){
- ended=true;BattleAudio.hush();sound('win');
+ ended=true;BattleAudio.hush();soundtrack.scene('menu');sound('win');
  const total=trainingSteps.length;
  save('training',null);endTraining();
  dialog('end','Training complete','<div class="pass"><div>'+ico('logo')+'</div><small>'+total+' / '+total+' objectives complete</small><h3>Ready for First Light</h3><p>You built a factory, trained a tank, researched armor and took an outpost. In the campaign, keep your own Command Center safe.</p></div>',
@@ -323,15 +326,20 @@ function select(k,label,values,keys=values.map((_,j)=>j),data=setup){
 function check(k,t,data=opts){return row(k,t,'<input id="item-'+k+'" type="checkbox" data-bind="'+k+'" '+(data[k]?'checked':'')+'>')}
 function slider(k,t,min=0,max=100){return row(k,t,'<input type="range" min="'+min+'" max="'+max+'" id="item-'+k+'" data-bind="'+k+'" value="'+opts[k]+'"><output>'+opts[k]+'%</output>')}
 const chooseFaction=()=>select('faction','Faction',factions.map(a=>a[0]));
+const factionArtwork=['atlas','sunward','vesper'];
+function factionBrief(i){
+ const [name,bonus]=factions[i];
+ return '<figure class="factionBrief"><img src="assets/'+factionArtwork[i]+'.webp" alt=""><figcaption><h3>'+name+'</h3><p>'+bonus+'</p></figcaption></figure>'
+}
 function skirmish(){
- dialog('skirmish','Skirmish','<div class="split"><div class="brief">'+scene(setup.map)+'<h3>'+factions[setup.faction][0]+'</h3><p>'+factions[setup.faction][1]+'</p></div><div>'+
+ dialog('skirmish','Skirmish','<div class="split"><div class="brief">'+scene(setup.map)+factionBrief(setup.faction)+'</div><div>'+
  select('map','Battlefield',maps)+chooseFaction()+select('count','CPU opponents',[1,2,3],[2,3,4])+select('difficulty','Difficulty',difficultyNames)+select('funds','Starting credits',['3,000','5,500','10,000','25,000'],[3000,5500,10000,25000])+check('fog','Fog of war',setup)+'</div></div>',btn('back','Back')+btn('battle','Start battle','skirmish','btn primary'))
 }
 function settings(tab=lastSettings){
  lastSettings=tab;
  const samples='<div class="examples"><small>Test effects</small>'+[['cannon','Tank'],['collapse','Collapse'],['order','Order'],['scan','Scan']].map(([key,title])=>btn('sample:'+key,title,'sound','tab')).join('')+'</div><p id="sampleStatus" role="status"></p>';
  const comparison='<div class="comparison"><div class="examples"><small>Tank impacts</small>'+Explosions.ranks.map((title,i)=>btn('preview:'+i,title,'','tab')).join('')+'</div><canvas id="blastPreview" width="812" height="196" aria-label="Tank impact preview"></canvas></div>';
- const audioUI=slider('volume','Sound effects')+slider('music','Music')+check('ambient','Ambient wind')+check('muted','Mute all audio')+samples+'<div class="line">'+btn('upload','Add MP3 files','music')+(songs.length?btn('play',music.paused?'Play':'Pause')+btn('next','Next'):'')+'</div><p id="song"></p>';
+ const audioUI=slider('volume','Sound effects')+slider('music','Music')+check('ambient','Ambient wind')+check('muted','Mute all audio')+samples+'<p id="song"></p><div class="musicControls"><button class="btn" id="musicPlay" data-do="play">Play</button><button class="btn" id="musicNext" data-do="next">Next</button>'+btn('upload','Add MP3 files','music')+(soundtrack.local?btn('restore-music','Use game soundtrack'):'')+'</div>';
  const tabs=['Game','Graphics','Audio','Controls'];
  const difficultyRow=room?(room.coop?'<p>Co-op · '+difficultyNames[room.difficulty]+' · Set by host</p>':''):select('difficulty',s?'Next match difficulty':'Difficulty',difficultyNames);
  const pages=[difficultyRow+(room?'<p>Online matches run at normal speed.</p>':select('speed','Game speed',['Relaxed · 0.75×','Normal · 1×','Fast · 1.5×','Rapid · 2×'],[.75,1,1.5,2],opts))+check('hints','Command tooltips')+check('bars','Always show health bars')+check('ranges','Show selected attack range'),
@@ -339,7 +347,7 @@ function settings(tab=lastSettings){
  audioUI,slider('scroll','Pan speed',20,100)+slider('zoom','Default zoom',65,155)+check('edge','Pan at screen edges')+'<p style="margin-top:16px">Pan with WASD, arrow keys or the middle mouse button. Use the wheel to zoom. See the field manual for all commands.</p>'];
  dialog('settings','Settings','<div class="tabs">'+tabs.map(t=>btn('settings:'+t,t,'','tab '+(t===tab?'on':''))).join('')+'</div>'+pages[tabs.indexOf(tab)],btn('back','Done','check','btn primary'));
  if($('blastPreview'))previewRank(0,false);
- if($('song'))$('song').textContent=songs.length?songs[index].name+' · '+(index+1)+' / '+songs.length:'Choose one or more local tracks. Your playlist stays in this tab and is never uploaded.'
+ if($('song'))soundtrack.notify()
 }
 screenEl.oninput=e=>{
  const a=e.target,k=a.dataset.bind;if(!k)return;
@@ -349,7 +357,13 @@ screenEl.oninput=e=>{
  opts[k]=value;volume();if(a.type==='range')a.nextElementSibling.textContent=value+'%';
  if(s&&k==='quality')View.resize(opts);if(s&&k==='zoom')View.cam.z=value/100;
  if(k==='muted')main()
- }else{setup[k]=value;if(opened==='skirmish'&&['map','faction'].includes(k))skirmish();if(opened==='multi'&&k==='map')document.querySelector('.scene').outerHTML=scene(value)}
+  }else{
+ setup[k]=value;
+ if(['skirmish','multi'].includes(opened)){
+  if(k==='map')screenEl.querySelector('.scene').outerHTML=scene(value);
+  if(k==='faction')screenEl.querySelector('.factionBrief').outerHTML=factionBrief(value);
+ }
+ }
 };
 function manual(){
  const help=[
@@ -423,7 +437,7 @@ function multiplayer(){
  const choice=(value,label)=>'<button data-do="match:'+value+'" class="tab '+(coop===value?'on':'')+'" aria-pressed="'+(coop===value)+'">'+label+'</button>';
  const mode='<div class="tabs gameModes">'+choice(true,'Co-op')+choice(false,'Free for all')+'</div>';
  const about=coop?'<h3>Allied command</h3><p>2–4 friends against the CPU. Command your own base, share vision and mark targets. Keep one allied HQ alive to win.</p>':'<h3>Free for all</h3><p>2–4 commanders. Every player starts with a separate base. Be the last one standing.</p>';
- dialog('multi','Multiplayer',mode+'<div class="split"><div class="brief">'+scene(setup.map)+about+'</div><div>'+
+ dialog('multi','Multiplayer',mode+'<div class="split"><div class="brief">'+scene(setup.map)+factionBrief(setup.faction)+about+'</div><div>'+
  row('name','Call sign','<input id="item-name" maxlength="16" type="text" autocomplete="off">')+chooseFaction()+select('map','Host map',maps)+
  (coop?select('bots','Enemy team',['1 CPU','2 CPUs'],[1,2])+select('difficulty','Difficulty',difficultyNames):'')+
  '<div class="line">'+btn('host','Host room','multiplayer','btn primary',local)+(seat()?btn('rejoin','Rejoin '+seat().code,'resume'):'')+'</div>'+
@@ -496,13 +510,13 @@ function begin(config,stored=null,p=0){
  $('quick').innerHTML=btn('manual','<span>Manual</span>','book','')+btn('pause','<span>Menu</span>','menu','');
  for(const [i,t] of ['Field manual','Game menu'].entries())$('quick').children[i].ariaLabel=t;
  document.querySelector('.crest').innerHTML=ico('logo');
- updateHUD();sound('ready')
+ updateHUD();soundtrack.scene('base');sound('ready')
 }
 function home(){
- endTraining();field.onpointercancel?.();BattleAudio.hush();depart();s=null;ended=false;menu.hidden=false;hud.hidden=true;close();main();hotkeys.clear()
+ endTraining();field.onpointercancel?.();BattleAudio.hush();depart();s=null;ended=false;menu.hidden=false;hud.hidden=true;close();main();soundtrack.scene('menu');hotkeys.clear()
 }
 function conclude(){
- ended=true;const v=s.ps[ui.me],win=Rules.allied(s,ui.me,s.winner);sound(win?'win':'lose');
+ ended=true;soundtrack.scene('menu');const v=s.ps[ui.me],win=Rules.allied(s,ui.me,s.winner);sound(win?'win':'lose');
  if(win&&s.mission>=0){unlocked=Math.max(unlocked,s.mission+1);save('progress',unlocked)}
  const rows=[['Battle time',time(s.t)],['Enemies destroyed',v.kills],['Units & buildings lost',v.lost],['Supplies delivered','$'+fmt(v.collected)]];
  if(s.coop)rows.push(['Combined eliminations',s.ps.filter(v=>!v.ai).reduce((sum,v)=>sum+v.kills,0)]);
@@ -641,8 +655,9 @@ function doAction(a){
   break
  }
  case 'upload':$('tracks').click();break;
- case 'play':if(music.paused)music.play();else music.pause();settings('Audio');break;
- case 'next':music.onended();settings('Audio');break;
+ case 'play':soundtrack.toggle();break;
+ case 'next':soundtrack.next();break;
+ case 'restore-music':soundtrack.playlist([]);settings('Audio');break;
  case 'mute':opts.muted=!opts.muted;volume();main();break;
  case 'full':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('Fullscreen is unavailable in this window.'));break;
  case 'multi':multiplayer();break;
@@ -709,7 +724,7 @@ function doAction(a){
  if(s)updateHUD()
 }
 document.addEventListener('click',ev=>{
- const btn=ev.target.closest('button[data-do]');if(!btn)return;audio();if(!lesson&&!/^(sample|preview):/.test(btn.dataset.do))sound('ui');$('hint').hidden=true;doAction(btn.dataset.do)
+ const btn=ev.target.closest('button[data-do]');if(!btn)return;if(btn.dataset.do==='play')BattleAudio.start(opts);else audio();if(!lesson&&!/^(sample|preview):/.test(btn.dataset.do))sound('ui');$('hint').hidden=true;doAction(btn.dataset.do)
 });
 document.addEventListener('pointerover',ev=>{
  const b=ev.target.closest('[data-tip]'),a=$('hint');a.hidden=true;
@@ -836,7 +851,7 @@ function advance(){
  if(lesson&&!lesson.waiting&&['attack','finish'].includes(trainingStep().id))s.ps[0].scan.until=s.t+180;
  Rules.step(s);
  if(ui.opts.effects&&!opened&&(!room||room.horizon-s.t<4))View.track(s,ui);
- if(!opened&&(!room||room.horizon-s.t<4))BattleAudio.field(s,ui.me);
+ if(!opened&&(!room||room.horizon-s.t<4)){BattleAudio.field(s,ui.me);soundtrack.field(s,ui.me)}
 }
 function frame(now){
  requestAnimationFrame(frame);

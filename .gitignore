@@ -1,6 +1,11 @@
 dist/
 site.tar.gz
 *.mp3
+!assets/surveillance-protocol.mp3
+!assets/watchful-silence*.mp3
+!assets/radio-silence*.mp3
+!assets/mechanical-march*.mp3
+!assets/tactical-reset.mp3
 node_modules/
 .wrangler/
 wrangler.jsonc

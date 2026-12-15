@@ -126,3 +126,10 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
 .key.slab{background-color:#32d4b419;border-color:#76dfc469}
 .key.slab.chosen,.key.slab:hover{border-color:#8affe6;background-color:#32d4b438}
 @media(max-width:1110px){.keys:has(.slab){overflow-x:auto}.keys:has(.slab) .key{min-width:52px}}
+
+.factionBrief{position:relative;margin:0 0 15px;overflow:hidden;border:1px solid var(--line);background:#0b141a;aspect-ratio:3/2}
+.factionBrief img{display:block;width:100%;height:100%;object-fit:cover}
+.factionBrief figcaption{position:absolute;inset:auto 0 0;padding:24px 12px 10px;background:linear-gradient(transparent,#070c10f2 54%)}
+.factionBrief h3,.network .factionBrief h3{margin:0;color:#ffe0a2}
+.factionBrief p{margin:3px 0 0;font-size:15px}
+.musicControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}

@@ -5,15 +5,16 @@ import {database} from '../server.mjs';
 import worker from '../worker/cloudflare.js';
 import {staticFiles} from '../scripts/static-files.mjs';
 
-test('public assets include the game and exclude server files and local music',async()=>{
+test('public assets include the game and exclude server files',async()=>{
  const config=JSON.parse(fs.readFileSync('wrangler.example.jsonc'));
  assert.equal(config.d1_databases[0].binding,'DB');
  assert.ok(fs.existsSync(config.d1_databases[0].migrations_dir+'/0000_lobbies.sql'));
  const html=fs.readFileSync('index.html','utf8');
  for(const [,file] of html.matchAll(/(?:src|href)="([^"]+\.(?:css|js))"/g))assert.ok(staticFiles.includes(file),file);
  assert.ok(staticFiles.includes('training.js'));
+ assert.ok(staticFiles.includes('assets/tactical-reset.mp3'));
  for(const file of staticFiles){
-  assert.match(file,/^(index\.html|style\.css|[a-z]+\.js|assets\/[\w.-]+\.(?:webp|ttf|txt|js))$/);
+  assert.match(file,/^(index\.html|style\.css|[a-z]+\.js|assets\/[\w.-]+\.(?:webp|ttf|txt|js|mp3))$/);
   assert.ok(fs.existsSync(file));
  }
  for(const path of ['/worker/index.js','/drizzle/0000_lobbies.sql','/wrangler.jsonc','/server.mjs']){
@@ -64,5 +65,6 @@ test('release hosting fetches only game files from a fixed public revision',asyn
  assert.equal(fetched[0],'https://raw.githubusercontent.com/davyschroeder/Rally_-_Ruin/'+env.RELEASE_COMMIT+'/index.html');
  const script=await fetchPath('/client.js');
  assert.match(script.headers.get('Content-Type'),/javascript/);
- assert.equal((await fetchPath('/assets/front.webp')).headers.get('Content-Type'),'image/webp')
+ assert.equal((await fetchPath('/assets/front.webp')).headers.get('Content-Type'),'image/webp');
+ assert.equal((await fetchPath('/assets/tactical-reset.mp3')).headers.get('Content-Type'),'audio/mpeg')
 });
