@@ -28,13 +28,13 @@ test('each campaign mission, skirmish and online layout starts with a distant en
  }
 });
 test('cash, grid bounds, obstruction and ownership are enforced before charging',()=>{
- const s=newGame(),v=s.ps[0],at=plot(v,4,0),raw={x:at.x+25,y:at.y-24};
+ const s=newGame(),v=s.ps[0],at=plot(v,3,0),raw={x:at.x+25,y:at.y-24};
  assert.equal(Rules.concreteCost,10);
  assert.match(build(s,'plant',raw),/concrete first/);
  assert.match(pay(s,v),/already/);
  assert.match(pay(s,{x:-1,y:0}),/Outside/);
  assert.match(pay(s,plot(v,8,1)),/Beyond/);
- assert.match(pay(s,plot(v,-8,1)),/Beyond/);
+ assert.match(pay(s,plot(v,-8,-2)),/Beyond/);
  s.ore.push({...plot(v,-6,0),amount:1});
  assert.match(pay(s,plot(v,-6,0)),/obstructed/);
  assert.equal(v.cash,5500);
@@ -53,7 +53,7 @@ test('cash, grid bounds, obstruction and ownership are enforced before charging'
  assert.equal(build(s,'plant',center),'');
  const plant=s.es.at(-1);assert.equal(plant.x,center.x);assert.equal(plant.y,center.y);
  assert.equal(v.cash,4860);
- v.cash=9;assert.match(pay(s,plot(v,0,-4)),/credits/);assert.equal(v.cash,9);
+ v.cash=9;assert.match(pay(s,plot(v,0,-3)),/credits/);assert.equal(v.cash,9);
 });
 test('trees, rocks and stocked caches block even the corner of a foundation',()=>{
  for(const key of ['trees','rocks','ore']){
@@ -66,9 +66,12 @@ test('trees, rocks and stocked caches block even the corner of a foundation',()=
 test('only finished structures extend reach and a sold plot can be used again',()=>{
  const s=newGame(),v=s.ps[0],edge=plot(v,6.5,.5),next=plot(v,11.5,.5);
  s.trees=[]; // Isolate the range boundary from the trees outside the starting zone.
+ const strip=(i,j)=>pay(s,{...plot(v,i,0),x2:plot(v,j,0).x});
+ assert.equal(strip(3,5),'');
  assert.equal(action(s,0,Rules.siteOrder('plant',edge)),'');assert.match(pay(s,next),/Beyond/);
  assert.equal(build(s,'plant',edge),'');assert.match(pay(s,next),/Beyond/);
- tick(s,230);assert(has(s,0,'plant'));assert.equal(action(s,0,Rules.siteOrder('plant',next)),'');
+ tick(s,230);assert(has(s,0,'plant'));assert.equal(strip(8,10),'');
+ assert.equal(action(s,0,Rules.siteOrder('plant',next)),'');
  assert.match(build(s,'plant',edge),/occupied/);
  assert.equal(action(s,0,{cmd:'sell',id:own(s,0).find(a=>a.k==='plant').id}),'');
  tick(s,1);assert.match(build(s,'plant',next),/Beyond/);
@@ -77,7 +80,7 @@ test('only finished structures extend reach and a sold plot can be used again',(
  assert.deepEqual(Rules.restore(JSON.parse(JSON.stringify(s))).foundations,s.foundations);
 });
 test('allied plots remain private even when construction ranges overlap',()=>{
- const s=newGame({mode:'online',coop:true,bots:1}),v=s.ps[0],at=plot(v,4,0);
+ const s=newGame({mode:'online',coop:true,bots:1}),v=s.ps[0],at=plot(v,3,0);
  Object.assign(own(s,1)[0],plot(v,10,0));
  assert.equal(pay(s,at),'');
  for(const k of ['concrete','plant'])assert.match(allowed(s,1,k,at),/another base/);
@@ -94,12 +97,12 @@ test('all difficulties establish power, logistics and vehicle production on the 
 test('the Worker replays purchased concrete and building orders once on every client, rejecting old versions',async()=>{
  const env={DB:database()};
  async function call(body,status=200){
-  const res=await worker.fetch(new Request('https://game.test/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:7,...body})}),env);
+  const res=await worker.fetch(new Request('https://game.test/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:8,...body})}),env);
   assert.equal(res.status,status);return res.json()
  }
  for(const coop of [true,false]){
   const host=await call({op:'host',coop,bots:1}),{code,token}=host;
-  await call({op:'join',code,protocol:6},409);
+  await call({op:'join',code,protocol:7},409);
   const guest=await call({op:'join',code});
   await call({op:'launch',token,code});
   const cell={x:812,y:5012},pending=[{nonce:'tile',c:Rules.siteOrder('plant',cell)},{nonce:'plant',c:{cmd:'build',k:'plant',...cell}}];
@@ -160,4 +163,39 @@ test('a completed building leaves the next row of tiles available for expansion'
  Object.assign(own(s,0).find(e=>e.k==='rig'),plot(v,1,2));
  assert.equal(allowed(s,0,'plant',b),'');
  assert.match(allowed(s,0,'plant',plot(a,1,0)),/occupied/)
+});
+
+test('only an owned edge connects a strip, independent of drag direction',()=>{
+ const s=newGame(),v=s.ps[0];
+ s.rocks=[];s.trees=[];s.ore=[];
+ const a=plot(v,3,0),b=plot(v,6,0),order={...b,x2:a.x};
+ for(const cell of [plot(v,3,3),plot(v,4,0),b]){
+  assert.match(pay(s,cell),/edge/);
+  assert(!Rules.planGrid(s,0,'concrete').some(t=>t.x===cell.x&&t.y===cell.y))
+ }
+ const full=Rules.pourPlan(s,0,order);
+ assert.equal(full.tiles.length,4);assert.equal(full.cost,40);
+ const gap=plot(v,4,0);
+ s.rocks.push({...gap,r:15});
+ const preview=Rules.pourPlan(s,0,order);
+ assert.deepEqual(preview.tiles,[a]);assert.equal(preview.blocked.length,3);
+ assert.equal(pay(s,order),'');assert.equal(v.cash,5490);assert(!slabAt(s,b));
+ s.rocks=[];s.foundations.push({...gap,p:1});
+ assert.match(pay(s,plot(v,5,0)),/edge/);
+ assert.equal(v.cash,5490)
+});
+test('a remote resource permits a new pad and a working outpost, while keeping the supply clear',()=>{
+ const s=newGame(),o={x:1568,y:1568,amount:900};
+ s.rocks=[];s.trees=[];s.ore=[o];
+ const pad=plot(o,2.5,.5),edge=plot(o,2,0),neighbor=plot(o,3,0);
+ assert.match(pay(s,o),/obstructed/);
+ assert.match(pay(s,neighbor),/edge/);
+ assert(Rules.planGrid(s,0,'concrete').some(a=>!a.reason&&a.x===edge.x&&a.y===edge.y));
+ const order=Rules.siteOrder('plant',pad);
+ assert.equal(action(s,0,order),'');assert.equal(s.ps[0].cash,5460);
+ assert.equal(build(s,'plant',pad),'');
+ tick(s,760);assert(has(s,0,'plant'));
+ o.amount=0;
+ assert.equal(pay(s,plot(o,1,0)),'');assert.equal(pay(s,o),'');
+ assert.match(pay(s,plot(o,-2,0)),/edge/)
 });

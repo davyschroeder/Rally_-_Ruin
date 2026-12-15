@@ -3,7 +3,7 @@
 globalThis.Training=(()=>{
  const {U,B,own,has,dist}=Rules;
  const home={x:784,y:4816},rally={x:1310,y:4320},base={x:1904,y:3696};
- const sites={plant:Rules.plot(home,.5,3.5),depot:Rules.plot(home,-3.5,3.5),barracks:Rules.plot(home,3.5,.5),factory:Rules.plot(home,0,-4)};
+ const sites={plant:Rules.plot(home,.5,3.5),depot:Rules.plot(home,-3.5,1.5),barracks:Rules.plot(home,3.5,.5),factory:Rules.plot(home,0,-4)};
  const paved=(s,k)=>Rules.square(sites[k],Rules.span(k)).every(a=>Rules.slabAt(s,a)?.p===0);
  const construction=Object.keys(sites).flatMap((k,i)=>{
   const {name,cost}=B[k],short=['Power','Depot','Barracks','Factory'][i];
@@ -15,7 +15,7 @@ globalThis.Training=(()=>{
   ][i];
   return [
    {id:'slab-'+k,title:i?'Prepare the next site':'Choose concrete',text:'Choose Concrete or press C. Each tile costs $10. The '+name+' needs a '+Rules.span(k)+'×'+Rules.span(k)+' foundation.',button:'slot:concrete'},
-   {id:'pour-'+k,title:'Lay concrete',text:'Drag across the highlighted area or tap it to fill the practice site. In a normal match, tap for one tile or drag from corner to corner.',mark:'site-'+k,label:'Lay concrete',plan:'concrete',order:'pour-'+k},
+   {id:'pour-'+k,title:'Lay concrete',text:'Tap or drag across the highlighted site. In a match, extend a shared edge of your concrete or start beside a supply cache.',mark:'site-'+k,label:'Lay concrete',plan:'concrete',order:'pour-'+k},
    {id:'blueprint-'+k,title:'Choose '+short,text:'Click '+short+' in the bottom row. The '+name+' costs $'+cost+'. '+tip,button:'slot:'+k},
    {id:'place-'+k,title:'Build on concrete',text:'Tap the prepared foundation. Your Constructor drives over and builds the '+name+'. '+tip,mark:'site-'+k,label:'Build here',plan:k,order:'place-'+k,wait:'Building '+name}
   ].map(a=>({...a,chapter:'Construction',construction:true}))
@@ -100,11 +100,11 @@ globalThis.Training=(()=>{
   return dist(point,target)<=Math.max(radius,step.pick?49:68)
  }
  function checkpoint(s,index){
-  return {version:3,index,world:s}
+  return {version:4,index,world:s}
  }
  function valid(cp){
   const s=cp?.world;
-  if(cp?.version!==3||!Number.isInteger(cp.index)||!lessons[cp.index]||s?.mode!=='tutorial'||s.winner!==null)return false;
+  if(cp?.version!==4||!Number.isInteger(cp.index)||!lessons[cp.index]||s?.mode!=='tutorial'||s.winner!==null)return false;
   if(!Number.isSafeInteger(s.t)||s.t<0||!Number.isSafeInteger(s.seq)||s.map!==0||s.mission!==-1)return false;
   if(!['es','ps','trees','rocks','ore','fx','foundations'].every(key=>Array.isArray(s[key])&&s[key].every(e=>e&&typeof e==='object')))return false;
   if(s.ps.length!==2||s.ps.some(v=>v.ai||v.out||!v.tech||!v.cool||!Number.isInteger(v.tp)||!Number.isFinite(v.cash)))return false;

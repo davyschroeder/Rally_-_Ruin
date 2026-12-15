@@ -112,7 +112,10 @@ function snapCenter(a,n){
 }
 const atCell=(a,b)=>a.x===b.x&&a.y===b.y;
 const slabAt=(s,a)=>s.foundations.find(f=>atCell(f,a));
-const inRange=(s,p,a)=>s.es.some(e=>e.p===p&&e.hp>0&&B[e.k]&&!e.build&&dist(e,a)<=reach);
+// A stocked cache is a second starting point for a small outpost. Its
+// collection footprint remains an obstacle until the last load is gone.
+const bySupply=(s,a,tiles)=>s.ore.some(o=>o.amount>0&&dist(a,o)<=tiles*grid);
+const inRange=(s,p,a)=>s.es.some(e=>e.p===p&&e.hp>0&&B[e.k]&&!e.build&&dist(e,a)<=reach)||bySupply(s,a,4.5);
 const plot=(v,i,j)=>({x:v.x+grid*i,y:v.y+grid*j});
 function square(center,n){
  const cells=[],r=(n-1)/2;
@@ -148,6 +151,34 @@ const own=(s,p)=>s.es.filter(e=>e.p===p&&e.hp>0);
 const living=(s,id)=>s.es.find(e=>e.id===id&&e.hp>0);
 const has=(s,p,k)=>s.es.some(e=>e.p===p&&e.k===k&&e.hp>0&&!e.build);
 const nearest=(a,items,score=dist)=>{let d=Infinity,res;for(const b of items){const dd=score(a,b);if(dd<d){d=dd;res=b}}return res};
+// One half of each map in ground coordinates. Rotate the ridges around the
+// relay so both sides have the same routes. The gaps are real ground.
+const passes=[
+ // Cinder Pass: two broken sandstone shelves and a central pass.
+ [[112,[545,2210],[1130,2320],[1790,2220],[2390,2310]],
+  [118,[3140,2320],[3820,2270],[4220,2370],[4960,2280]]],
+ // Eden Valley: hooked forested bluffs around the central basin.
+ [[105,[1980,1570],[2050,1800],[2180,2040],[2340,2570],[2170,3000]],
+  [100,[620,2610],[1120,2710],[1540,3060]]],
+ // Frostline: staggered, angular glacial spurs.
+ [[110,[460,2030],[1210,2250],[1560,2610],[2340,3000]],
+  [104,[2240,1560],[3100,1600],[3570,1650],[4170,2030]]]
+];
+function ridges(map){
+ const rocks=[];let ridge=0;
+ for(const [width,...points] of passes[map])for(const flip of [false,true]){
+  ridge++;
+  for(let i=1;i<points.length;i++){
+   const [x,y]=points[i-1],[u,v]=points[i],n=Math.ceil(Math.hypot(u-x,v-y)/64);
+   for(let j=i===1?0:1;j<=n;j++){
+    const a=Math.round(x+(u-x)*j/n),b=Math.round(y+(v-y)*j/n);
+    const r=width+((i*73+j*31)%19)-9;
+    rocks.push({x:flip?size-a:a,y:flip?size-b:b,r,ridge})
+   }
+  }
+ }
+ return rocks
+}
 const homes=[[784,4816],[4816,784],[784,784],[4816,4816]];
 function init(opt={}){
  const {map=0,faction=0,mode='skirmish',mission=-1,funds=5500,players=null,fog=true}=opt;
@@ -188,6 +219,10 @@ function init(opt={}){
    if(!s.ps.some(v=>dist(v,o)<730)&&s.ore.every(t=>dist(t,o)>130))s.rocks.push(o)
   }
  }
+ if(mode!=='tutorial'){
+  const walls=ridges(map);
+  s.rocks=s.rocks.filter(o=>walls.every(q=>dist(q,o)>q.r+o.r+75)).concat(walls)
+ }
  s.terrainVersion=0;prepareWorld(s);power(s);return s;
 }
 function power(s){
@@ -207,8 +242,7 @@ function seen(s,p,a){
  if(s.ps.some((v,i)=>!v.out&&v.scan?.until>s.t&&allied(s,p,i)&&dist(a,v.scan)<510))return true;
  return s.es.some(e=>allied(s,p,e.p)&&e.hp>0&&dist(e,a)<sight(e)+(types[a.k]?.r||0))
 }
-// A paid plot is permanent and passable. Only completed structures project
-// build range. Reject invalid orders before changing any money or terrain.
+// A paid plot is permanent and passable. Check geometry before connectivity.
 function permit(s,p,k){
  const b=B[k];
  if(k==='concrete')return s.ps[p].cash<concreteCost?'Insufficient credits':'';
@@ -252,7 +286,8 @@ function area(s,p,k,a,site,prepare=false){
 }
 function allowed(s,p,k,a){
  const why=permit(s,p,k);
- return why||!a?why:area(s,p,k,snap(a,k))
+ if(why||!a)return why;
+ return k==='concrete'?pourPlan(s,p,snap(a)).reason:area(s,p,k,snap(a,k))
 }
 // Pick a legal footprint under the pointer, even on the edge of a small pad.
 function placement(s,p,k,point){
@@ -261,11 +296,18 @@ function placement(s,p,k,point){
  const options=square(snap(point),span(k)).sort((x,y)=>dist(x,point)-dist(y,point));
  return options.find(cell=>!area(s,p,k,cell))||a
 }
+const neighbors=a=>[plot(a,-1,0),plot(a,1,0),plot(a,0,-1),plot(a,0,1)];
 function planGrid(s,p,k){
- const site=survey(s),why=permit(s,p,k);
- if(k==='concrete')return plots(s,p,k).map(a=>({...a,reason:why||area(s,p,k,a,site)}));
+ const site=survey(s),why=permit(s,p,k),cells=new Map();
+ if(k==='concrete'){
+  const include=a=>{if(!site.slabs.has(cellKey(a)))cells.set(cellKey(a),a)};
+  for(const f of s.foundations)if(f.p===p)neighbors(f).forEach(include);
+  for(const o of s.ore)if(o.amount>0){
+   for(const a of square(snap(o),5))if(dist(a,o)<=2.5*grid)include(a)
+  }
+  return [...cells.values()].map(a=>({...a,reason:why||area(s,p,k,a,site)}))
+ }
  // Show the union of buildable footprints, not overlapping building ghosts.
- const cells=new Map();
  if(!why)for(const f of s.foundations)if(f.p===p){
   const n=span(k),a=plot(f,(n-1)/2,(n-1)/2);
   if(!area(s,p,k,a,site))for(const cell of square(a,n))cells.set(cellKey(cell),cell)
@@ -290,6 +332,22 @@ function pourPlan(s,p,order,site=survey(s)){
    if(!first)first=why;
    if(why!=='Concrete already laid')plan.blocked.push(a)
   }
+ }
+ // Flood only through the free squares in this gesture, starting at an
+ // owned edge or the apron of a resource. Drag direction never matters.
+ const pending=new Map(plan.tiles.map(a=>[cellKey(a),a])),queue=[];
+ for(const a of plan.tiles){
+  if(bySupply(s,a,2.5)||neighbors(a).some(b=>site.slabs.get(cellKey(b))?.p===p)){
+   queue.push(a);pending.delete(cellKey(a))
+  }
+ }
+ for(const a of queue)for(const b of neighbors(a)){
+  if(pending.delete(cellKey(b)))queue.push(b)
+ }
+ if(pending.size){
+  plan.tiles=plan.tiles.filter(a=>!pending.has(cellKey(a)));
+  plan.blocked.push(...pending.values());
+  if(!plan.tiles.length)first='Join an edge or a supply cache'
  }
  plan.cost=plan.tiles.length*concreteCost;
  if(!plan.tiles.length)plan.reason=first||'No clear tiles';
@@ -358,7 +416,7 @@ function action(s,p,c){
  const units=all.filter(a=>U[a.k]&&c.ids.includes(a.id)),target=living(s,c.target);
  const formation=Number.isInteger(c.formation)&&formations[c.formation]?c.formation:0;
  const space=c.cmd==='move'&&pos?slots(s,units,pos,formation):null;
- const pace=formation?Math.min(...units.map(a=>U[a.k].speed*.1*(v.f===2&&U[a.k].dmg?1.18:1)*(v.tech.engine?1.15:1))):0;
+ const pace=(formation||v.ai)?Math.min(...units.map(a=>U[a.k].speed*.1*(v.f===2&&U[a.k].dmg?1.18:1)*(v.tech.engine?1.15:1))):0;
  for(const a of units){
  if(c.cmd==='stop'){a.dest=a.task=a.focus=a.path=null;a.attack=false;a.manual=false;a.speed=a.pace=a.retry=0;continue}
  if(c.cmd!=='move'||!pos)continue;
@@ -388,8 +446,8 @@ function plantTrees(s) {
   const x=Math.round(60+random()*(size-120)),y=Math.round(60+random()*(size-120));
   const w=Math.round(72+random()*64),r=Math.ceil(w*.325),a={x,y,w,r};
   if(i>=555&&Math.min(x,y,size-x,size-y)>215)continue;
-  if(s.ps.some(v=>dist(a,v)<675+r)||dist(a,mid)<230)continue;
-  if(s.rocks.some(b=>dist(a,b)<r+b.r+45)||s.ore.some(b=>dist(a,b)<r+110))continue;
+  if(s.ps.some(v=>dist(a,v)<675+r)||dist(a,mid)<(s.mode==='tutorial'?230:770))continue;
+  if(s.rocks.some(b=>dist(a,b)<r+b.r+(b.ridge?165:45))||s.ore.some(b=>dist(a,b)<r+110))continue;
   if(trees.some(b=>dist(a,b)<r+b.r+34))continue;
   if(s.es.some(b=>B[b.k]&&dist(a,b)<r+footprint(b)+18))continue;
   trees.push(a)
@@ -751,7 +809,7 @@ function aiBuild(s,p,v,all,level){
  for(const a of choices){
   if(area(s,p,k,a,ground,true))continue;
   const order=siteOrder(k,a),plan=pourPlan(s,p,order,ground);
-  if(v.cash<B[k].cost+plan.cost)continue;
+  if(plan.blocked.length||v.cash<B[k].cost+plan.cost)continue;
   if(plan.cost&&action(s,p,order))continue;
   if(!action(s,p,{cmd:'build',k,...a}))break
  }
@@ -774,9 +832,12 @@ function ai(s,p,v){
  }
  }
  if(s.t>=v.next){
+ // Only count idle forces at this base. Survivors at a distant objective
+ // cannot turn one newly trained unit into a full wave.
+ const minimum=6;
+ const send=all.filter(e=>U[e.k]?.dmg&&!e.dest&&dist(e,v)<=640).slice(0,minimum+level+v.waves);
+ if(send.length<minimum)return;
  const target=s.mission===3?mid:nearest(v,others);
- const send=all.filter(e=>U[e.k]?.dmg&&!e.dest).slice(0,3+level+v.waves);
- if(!send.length)return;
  action(s,p,{cmd:'move',ids:send.map(e=>e.id),x:target.x,y:target.y,attack:true});
  v.waves++;v.next=s.t+(s.mission===1?profile.relief:profile.interval);
  }

@@ -63,12 +63,12 @@ globalThis.BattleAudio = (() => {
  function cue(name,gain=1,pan=0,delay=0,cutoff=19000) {
   if(!ctx||failed||document.hidden||options.muted||!options.volume||!bank.spans[name])return;
   if(!decoded){
-   if(['ui','ready','cannon','scan','order','collapse'].includes(name))
+   if(['ui','ready','cannon','impact','wreck','scan','order','collapse'].includes(name))
     loading?.then(()=>{if(decoded)cue(name,gain,pan,delay,cutoff)});
    return
   }
   const time=ctx.currentTime;
-  const minGap={cannon:.12,impact:.092,burst:.119,autocannon:.10,wreck:.19,launch:.18,collapse:.21,income:1.75,ui:.032}[name]??.09;
+  const minGap={cannon:.15,impact:.14,burst:.119,autocannon:.10,wreck:.19,launch:.18,collapse:.21,income:1.75,ui:.032}[name]??.09;
   if(time-(lastPlayed.get(name)??-1)<minGap||playing.size>=26)return;
   lastPlayed.set(name,time);
   const rate=['cannon','impact','wreck','burst','autocannon','launch','collapse'].includes(name)? .957+Math.random()*.086:1;
@@ -117,7 +117,7 @@ globalThis.BattleAudio = (() => {
    }else{
     const name=combatCues[f.k]||'burst';
     cue(name,gain*.78,pan,0,cutoff);
-    if(name==='cannon'||name==='launch') {
+    if(!f.lethal&&(name==='cannon'||name==='launch')) {
      const hit=position({x:f.toX,y:f.toY});
      if(hit.gain>.05)cue('impact',hit.gain*.69,hit.pan,.091,hit.cutoff)
     }

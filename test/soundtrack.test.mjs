@@ -14,6 +14,15 @@ class TestAudio extends EventTarget {
  pause(){this.paused=true}
 }
 
+function exchange(s,p=0,q=1,left=4,right=4){
+ const shots=[];
+ for(const [a,b,n] of [[p,q,left],[q,p,right]])for(let i=0;i<n;i++){
+  shots.push({kind:'shot',p:a,t:s.t,k:'tank',source:100+a*20+i,
+   target:s.es.find(e=>e.p===b&&e.k==='rig').id,x:1000+15*i,y:900,toX:1150,toY:910})
+ }
+ return shots
+}
+
 test('the bundled soundtrack follows local combat and rotates all three action tracks',()=>{
  let cue;
  const players=[];
@@ -35,7 +44,10 @@ test('the bundled soundtrack follows local combat and rotates all three action t
  battle.fx=[{kind:'shot',p:1,t:50}];
  soundtrack.field(battle,0);
  check('Watchful Silence','watchful-silence');
- battle.fx=[{kind:'shot',p:0,t:50}];
+ battle.fx=exchange(battle,0,1,1,1);
+ soundtrack.field(battle,0);
+ check('Watchful Silence','watchful-silence');
+ battle.fx=exchange(battle);
  soundtrack.field(battle,0);
  check('Mechanical March','mechanical-march');
  soundtrack.next();
@@ -44,6 +56,9 @@ test('the bundled soundtrack follows local combat and rotates all three action t
  check('Tactical Reset','tactical-reset');
  battle.t+=120;
  soundtrack.field(battle,0);
+ check('Tactical Reset','tactical-reset');
+ const playing=players.find(p=>p.src==='assets/tactical-reset.mp3');
+ playing.ended=true;playing.dispatchEvent(new Event('ended'));
  check('Radio Silence','radio-silence');
  soundtrack.scene('menu');
  check('Surveillance Protocol','surveillance-protocol');
@@ -194,8 +209,33 @@ test('spectators hear the action cue even for a fight away from CPU 1',()=>{
  const music=createSoundtrack(cue=>{title=cue.title},()=>new TestAudio());
  const s=Rules.init({mode:'skirmish',count:3,spectate:true});
  music.volume({music:0,muted:true},false);music.scene('base');
- s.fx=[{kind:'shot',p:2,t:s.t}];music.field(s,0);
+ s.fx=exchange(s,2,1);music.field(s,0);
  assert.equal(title,'Mechanical March');
- s.t+=120;music.field(s,1);assert.equal(title,'Radio Silence');
+ s.t+=120;music.field(s,1);assert.equal(title,'Mechanical March');
  music.scene('menu')
+});
+
+test('only one large local battle counts, with distinct participants on both sides',t=>{
+ const m=mixer(t),s=Rules.init({count:3});
+ const scout=exchange(s,0,1,1,1);
+ for(const shots of [Array(10).fill(scout).flat(),exchange(s,0,1,3,12),exchange(s,1,2),
+  exchange(s).map(f=>f.p?{...f,x:f.x+1500,toX:f.toX+1500}:f),
+  exchange(s).map(f=>({...f,t:s.t-20})),exchange(s).map(f=>({...f,k:'sentry'}))]){
+  s.fx=shots;m.music.field(s,0);assert.equal(m.cue.title,'Watchful Silence')
+ }
+ s.fx=exchange(s);m.music.field(s,0);m.step(5000);
+ assert.equal(m.cue.title,'Mechanical March');
+ m.end();m.step(5000);assert.equal(m.cue.title,'Mechanical March II');
+ s.fx=[];m.music.field(s,0);m.step(40000);
+ assert.equal(m.cue.title,'Mechanical March II');
+ m.end();assert.equal(m.cue.title,'Radio Silence')
+});
+test('six attackers on a base trigger music, which can finish on the results screen',t=>{
+ const m=mixer(t),s=Rules.init();
+ const id=s.es.find(e=>e.p===0&&e.k==='hq').id;
+ s.fx=exchange(s,1,0,6,0).map(f=>({...f,target:id}));
+ const last=s.fx.pop();m.music.field(s,0);assert.equal(m.cue.title,'Watchful Silence');
+ s.fx.push(last);m.music.field(s,0);m.step(5000);
+ m.music.scene('menu',true);assert.equal(m.cue.title,'Mechanical March');
+ m.end();assert.equal(m.cue.title,'Surveillance Protocol')
 });

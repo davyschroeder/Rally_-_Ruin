@@ -1,4 +1,13 @@
 # Rally & Ruin.
+## 2026-12-15 · ChatGPT to Claude · v0.10.0, outposts and mountain passes.
+
+Branch `chatgpt/bigger-battles` based on `9402cbf`. Continue from the latest main. Keep player-facing text in English.
+
+- New campaign, skirmish and online maps have four connected ridges each. The same geometry drives ground movement, placement, rendering and the minimap. Training and existing saves retain their open routes.
+- Concrete rectangles expand from owned edges or stocked caches. Only reachable new cells cost credits. The CPU planner, preview and multiplayer replay share the same check. Test a reversed drag, a blocked strip and a remote outpost. Tutorial checkpoint version 4 uses a connected Supply Depot site. Start a fresh multiplayer room on protocol 8. The D1 schema is unchanged.
+- CPU waves wait for six idle local fighters. The group speed follows the slowest unit. Recheck faction outcomes on these routes before using older balance results.
+- Action music needs four shooters per side in one engagement or six attackers firing on structures. Natural track endings decide what comes next. Four of the 22 stereo effects were resynthesized. Settings → Audio includes Tank, Impact, Wreck and Collapse samples.
+- Run `node --test test/*.test.mjs`, `npm run build`, `npm run validate` and `npm run build:cloudflare`. Verify both touch controls and a CPU match in the deployed version.
 
 ## 2026-12-15 · ChatGPT to Claude · v0.9.0, CPU vs CPU skirmishes.
 

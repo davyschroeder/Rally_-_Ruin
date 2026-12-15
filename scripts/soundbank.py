@@ -54,7 +54,7 @@ def space(x, decay, level):
     return np.array(channels).T
 
 
-def store(name, x, peak=.86, decay=.43, wet=.2, loop=False):
+def store(name, x, peak=.86, decay=.43, wet=.2, loop=False, warm=False):
     x = signal.sosfilt(signal.butter(2, 31, btype='highpass', fs=SR, output='sos'), x)
     if not loop:
         x = space(x, decay, wet)
@@ -65,33 +65,43 @@ def store(name, x, peak=.86, decay=.43, wet=.2, loop=False):
         fade = np.linspace(0,1,n)
         x[n:2*n] = fade * x[n:2*n] + (1-fade) * x[-n:]
         x = np.column_stack((x[n:-n], x[n:-n]))
-    x *= 1.65 / max(.0001, np.percentile(np.abs(x), 99.94))
-    x = peak * np.tanh(x) / 1.05
+    if warm:
+        x = np.tanh(x / max(.0001, np.percentile(np.abs(x), 99.97)))
+        x = signal.sosfilt(signal.butter(4, 3600, fs=SR, output='sos'), x, axis=0)
+        x *= peak / max(.0001, np.max(np.abs(x)))
+    else:
+        x *= 1.65 / max(.0001, np.percentile(np.abs(x), 99.94))
+        x = peak * np.tanh(x) / 1.05
     # Guards prevent transients from crossing cue boundaries after MP3 encoding.
     parts.append(np.zeros((int(.09 * SR), 2)))
     bank[name] = [round(sum(map(len, parts))/SR,6), round(len(x)/SR,6)]
     parts.append(x)
 
 
-def impact(name, weight, duration, debris, peak):
+def impact(name, weight, duration, rumble, peak):
+    """Layer an air transient, a short low-mid hit and a receding stereo roll."""
     t = time(duration)
-    body = noise(t, 46, 155/weight) * env(t, .245*weight, .012)
-    sub = chirp(t, 146, 54/weight, .038) * env(t, .144*weight, .003)
-    x = .9*body + 1.45*sub
-    x += .8*noise(t,240,1840) * env(t,.061,.00032)
-    x += .47*noise(t,2400,12800) * env(t,.021,.00011)
-    x += .31*noise(t,125,750)*env(t,.252*weight,.02)
-    # Stagger the low-end swells to avoid a simple descending synth tone.
-    for delay, gain in [(.041,.6),(.124,.56),(.23,.41),(.45,.24)]:
-        x += gain * noise(t, 41, 195) * env(t-delay*weight, .18*weight, .012)
-    for _ in range(debris):
-        f = rng.uniform(650, 6250)
-        dt = rng.uniform(.11, .77)*weight
-        tt = time(.21)
-        chip = .58*noise(tt, 610, 8700)*env(tt,.008,.00015)
-        chip += chirp(tt,f,f*.89,.021)*env(tt,.026,.00026)
-        add(x, dt, rng.uniform(.042,.23)*chip)
-    store(name, np.tanh(x*.65), peak, duration*.79, .32)
+    # A single broad pulse with a softer negative lobe. Keep definition on
+    # small speakers without using the old pitched metallic splinters.
+    q = (t-.0045)/(.00215*weight**.38)
+    x = 1.65*(1-q*q)*np.exp(-.5*q*q)
+    x += .74*noise(t, 175, 1180, 3)*env(t, .048*weight, .0009)
+    x += .26*noise(t, 850, 3350, 3)*env(t, .018, .00055)
+    x += .82*noise(t, 86, 365, 3)*env(t-.004, .102*weight, .004)
+    x += 1.04*noise(t, 45, 122, 3)*env(t-.006, .19*weight, .009)
+    # Uneven outdoor reflections cool and spread with distance.
+    for delay, gain, band in [(.048,.48,650),(.113,.39,425),(.204,.29,280),(.36,.20,190)]:
+        x += gain*noise(t, 48, band, 3)*env(t-delay*weight, .155*weight, .009)
+    if rumble:
+        # Tumbling masonry and buckling metal are dull, irregular impacts.
+        for dt in np.sort(rng.uniform(.09, duration*.66, rumble)):
+            tt = time(.48)
+            hit = noise(tt, 65, rng.uniform(170,460), 3)*env(tt,.091,.005)
+            hit += .42*noise(tt, 220, rng.uniform(550,1540), 3)*env(tt,.026,.002)
+            add(x,dt,rng.uniform(.15,.43)*np.exp(-dt/duration*1.6)*hit)
+    x += .34*noise(t, 37, 145, 3)*env(t-.058, duration*.215, .065)
+    # Avoid hard clipping and keep the reflections darker than the onset.
+    store(name, x, peak, duration*.73, .24, warm=True)
 
 
 def volley(name, count, gap, bass, peak):
@@ -121,10 +131,14 @@ def cue(name, notes, length, peak=.34, mech=0):
     store(name, x, peak, .29, .145)
 
 
-impact('cannon', .71, 1.31, 4, .87)
-impact('impact', .59, 1.08, 12, .70)
-impact('wreck', 1.06, 2.45, 28, .90)
-impact('collapse', 1.38, 3.08, 52, .94)
+impact('cannon', .78, 1.31, 0, .84)
+impact('impact', .61, 1.08, 0, .68)
+impact('wreck', 1.14, 2.45, 7, .85)
+impact('collapse', 1.46, 3.08, 22, .89)
+# Separate the other 18 cues from changes in the explosion random stream.
+# This is the PCG64 position used for the first volley in the original bank.
+rng = np.random.default_rng(74443)
+rng.bit_generator.advance(4329123)
 volley('burst', 3, .083, 141, .54)
 volley('autocannon', 2, .119, 96, .65)
 t = time(1.4)

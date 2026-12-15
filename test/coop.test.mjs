@@ -21,6 +21,7 @@ test('all co-op layouts offer valid spawns, distinct colors, functioning haulers
   }
   play(s,680);
   assert.ok(s.ps.every((v,p)=>v.ai===(p>=n)&&(v.ai?v.collected>0:v.collected===0)),JSON.stringify({map,n,bots,collected:s.ps.map(v=>v.collected)}));
+  play(s,160); // Allow the sixth unit to finish training.
   assert.ok(s.ps.slice(n).every(v=>v.waves>0));
   assert.equal(s.winner,null)
  }
