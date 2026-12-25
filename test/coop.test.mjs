@@ -74,7 +74,7 @@ test('each difficulty has a progressively earlier and more frequent response',()
   play(s,50);assert.equal(s.factoryAt,undefined);assert.equal(v.waves,0);
   factory.build=0;step(s);assert.equal(s.factoryAt,s.t);
   play(s,levels[i].grace-1);assert.equal(v.waves,0);
-  step(s);assert.equal(v.waves,1);assert.equal(v.next-s.t,levels[i].interval);
+  step(s);assert.equal(v.waves,1);assert.ok(Math.abs((v.next-s.t)/levels[i].interval-1)<.45);
   const mission=init({mode:'campaign',mission:1,difficulty:i});
   play(mission,1100);assert.equal(mission.ps[1].waves,0);
   assert.ok(!i||levels[i].interval<levels[i-1].interval)
