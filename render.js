@@ -482,7 +482,7 @@ function shadowFog(s,p){
  const sources=s.es.filter(a=>Rules.allied(s,p,a.p));
  sources.push(...Rules.scans(s,p));
  for(const e of sources){
- let {x,y}=screen(e),r=(e.until?510:sight(e))*cam.z;y/=tilt;
+ let {x,y}=screen(e),r=(e.until?(e.radius??510):sight(e,s))*cam.z;y/=tilt;
  if(x<-r||y<-r||x>W+r||y>H/tilt+r)continue;
  const grad=c.createRadialGradient(x,y,r*.76,x,y,r*1.12);
  grad.addColorStop(0,'black');grad.addColorStop(1,'transparent');c.fillStyle=grad;c.fillRect(x-r*1.12,y-r*1.12,r*2.24,r*2.24)
@@ -757,7 +757,7 @@ function draw(s,ui,blend,now){
  if(ui.opts.effects)drawTracks(s,ui);
  drawOrders(arr,ui);
  for(const scan of Rules.scans(s,p)){
- const a=screen(scan);const r=510*z;
+ const a=screen(scan);const r=(scan.radius??510)*z;
  oval(g,a.x,a.y,r,r*tilt,'#64ddfc0a','#96ecffa6',1.3);
  const ph=(s.t%34)/34;oval(g,a.x,a.y,r*ph,r*ph*tilt,null,'#96ecff71',2)
  }
@@ -792,7 +792,7 @@ function draw(s,ui,blend,now){
  }
  for(const f of s.fx)if(seen(s,p,f)&&(ui.opts.effects||f.kind!=='blast'))burst(f,s,blend,ui.opts.effects);
  if(ui.pointer&&['field','scan'].includes(ui.armed)){
- const r=(ui.armed==='scan'?510:265)*z;
+ const r=(ui.armed==='scan'?Rules.supportStats(s.ps[p]).radius:265)*z;
  oval(g,ui.pointer.x,ui.pointer.y,r,r*tilt,'#90efc325','#d4fff1',1.6)
  }
  if(ui.plan&&(ui.pointer||ui.plot))drawBlueprint(s,p,ui,z);

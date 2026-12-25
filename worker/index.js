@@ -37,7 +37,7 @@ async function rooms(req,db){
  await q('DELETE FROM rooms WHERE born<?',now-ttl).run();
  await q('DELETE FROM orders WHERE code NOT IN (SELECT code FROM rooms)').run();
  const ps=[makePlayer()],map=[0,1,2].includes(body.map)?body.map:0;
- if([6,7,8,9,10].includes(body.protocol))ps[0].protocol=body.protocol;
+ if([6,7,8,9,10,11].includes(body.protocol))ps[0].protocol=body.protocol;
  if(body.coop===true)Object.assign(ps[0],{coop:true,bots:body.bots===1?1:2,difficulty:[0,1,2,3].includes(body.difficulty)?body.difficulty:1});
  for(let i=0;i<5;i++){
  const code=code5();

@@ -98,12 +98,12 @@ test('all difficulties establish power, logistics and vehicle production on the 
 test('the Worker replays purchased concrete and building orders once on every client, rejecting old versions',async()=>{
  const env={DB:database()};
  async function call(body,status=200){
-  const res=await worker.fetch(new Request('https://game.test/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:10,...body})}),env);
+  const res=await worker.fetch(new Request('https://game.test/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:11,...body})}),env);
   assert.equal(res.status,status);return res.json()
  }
  for(const coop of [true,false]){
   const host=await call({op:'host',coop,bots:1}),{code,token}=host;
-  await call({op:'join',code,protocol:9},409);
+  await call({op:'join',code,protocol:10},409);
   const guest=await call({op:'join',code});
   await call({op:'launch',token,code});
   const cell={x:812,y:5012},pending=[{nonce:'tile',c:Rules.siteOrder('plant',cell)},{nonce:'plant',c:{cmd:'build',k:'plant',...cell}}];
@@ -123,6 +123,8 @@ test('the Worker replays purchased concrete and building orders once on every cl
   assert.deepEqual(states[0],states[1]);
   const ids=states.map(s=>add(s,0,'tank').id);
   const changes=[{cmd:'threshold',value:57},{cmd:'auto',k:'defend',formation:2,ids:[ids[0]]},{cmd:'fire',value:0,ids:[ids[0]]}];
+  changes.push({cmd:'research',k:'spotters'},{cmd:'research',k:'cargo'},{cmd:'abort',k:'cargo'});
+  states.forEach(state=>state.ps[0].tp=2);
   const pendingOrders=changes.map((c,i)=>({nonce:'order-'+i,c}));
   await call({op:'sync',token,code,pending:pendingOrders});
   for(const [i,seat] of [host,guest].entries()){
@@ -130,6 +132,7 @@ test('the Worker replays purchased concrete and building orders once on every cl
    const received=r.events.slice(2).map(event=>event[3]);assert.deepEqual(received,changes);
    for(const c of received)assert.equal(action(s,0,c),'');
    tick(s,25);assert.equal(s.ps[0].repairAt,57);
+   assert.deepEqual(Rules.researchPlan(s.ps[0]),['spotters']);assert.equal(s.ps[0].tp,1);
    const tank=Rules.living(s,ids[i]);assert.equal(tank.auto,'defend');assert.equal(tank.fireAtWill,false)
   }
   assert.deepEqual(states[0],states[1])

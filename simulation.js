@@ -58,13 +58,70 @@ const tech={
  uplink:['Support network',3,18,'drills','Support powers recharge 25% faster.'],
  masonry:['Reinforced walls',1,11,null,'Structures take 15% less damage.'],
  tools:['Service crews',2,15,'masonry','Stations and Constructors repair 50% faster.'],
- watch:['Tower sensors',3,19,'tools','Guard Towers gain 20% range.']
+ watch:['Tower sensors',3,19,'tools','Guard Towers gain 20% range.'],
+ dispatch:['Rapid dispatch',1,9,null,'Train Constructors and Haulers 25% faster.'],
+ medevac:['Triage drones',2,14,'dispatch','Repair drones restore 50% health instead of 35%.'],
+ airlift:['Supply airlift',3,18,'medevac','Supply grants deliver $1,800 instead of $1,200.'],
+ spotters:['Spotters',1,10,null,'Mobile units see 15% farther.'],
+ radar:['Radar posts',2,15,'spotters','Command Centers and Guard Towers see 25% farther.'],
+ satellite:['Satellite link',3,20,'radar','Recon sweep radius grows from 510 to 700.']
 };
 const branches=[
  ['Economy','cash',['cargo','grid','grant'],['handling','prefab','industry']],
  ['Operations','formation',['engine','optics','flight'],['recon','drills','uplink']],
- ['Defense','shield',['plates','hull','over'],['masonry','tools','watch']]
+ ['Defense','shield',['plates','hull','over'],['masonry','tools','watch']],
+ ['Support','heart',['dispatch','medevac','airlift'],['spotters','radar','satellite']]
 ];
+// Keep the active timer in the original save format. Waiting entries are
+// prepaid keys in purchase order, so a prerequisite always finishes first.
+function researchPlan(v){
+ return v.research?[v.research.k,...(v.researchQueue||[])]:[]
+}
+function researchState(v,k,lab,plan=researchPlan(v)){
+ const [,cost,,prev]=tech[k];
+ if(v.tech[k])return 'done';
+ if(v.research?.k===k)return 'active';
+ if(plan.includes(k))return 'queued';
+ if(prev&&!v.tech[prev]&&!plan.includes(prev))return 'prerequisite';
+ if(prev&&!lab)return 'lab';
+ return v.tp<cost?'funds':'ready'
+}
+function nextStudy(v){
+ const k=v.researchQueue?.shift();
+ v.research=k?{k,left:tech[k][2]*10}:null
+}
+function cancellations(plan,key){
+ // Dependent upgrades must be refunded too. Other paths keep their order.
+ const removed=new Set([key]);
+ for(const k of plan)if(removed.has(tech[k][3]))removed.add(k);
+ return removed
+}
+function researchOrder(v,lab,cmd,k){
+ if(cmd==='abort'){
+  const plan=researchPlan(v);
+  k??=v.research?.k;
+  if(!plan.includes(k))return 'Research unavailable';
+  const removed=cancellations(plan,k);
+  for(const key of removed)v.tp+=tech[key][1];
+  v.researchQueue=(v.researchQueue||[]).filter(key=>!removed.has(key));
+  if(v.research.k===k)nextStudy(v);
+  return ''
+ }
+ if(cmd!=='research'||!Object.hasOwn(tech,k))return 'Invalid order';
+ const cost=tech[k][1];
+ switch(researchState(v,k,lab)){
+  case 'done':return 'Already researched';
+  case 'active':return 'Research in progress';
+  case 'queued':return 'Already queued';
+  case 'prerequisite':return 'Previous technology required';
+  case 'lab':return 'Research Lab required';
+  case 'funds':return 'Requires '+cost+' TP'
+ }
+ v.tp-=cost;
+ (v.researchQueue??=[]).push(k);
+ if(!v.research)nextStudy(v);
+ return ''
+}
 // Tech Points are per player, per match. A half-second of lab work is never
 // discarded when a power outage, sale or construction changes the income rate.
 const tpInterval = 600, tpKillStep = 3;
@@ -89,7 +146,7 @@ function restore(s) {
  }
  if(!s.trees){s.terrainVersion=0;prepareWorld(s)}
  for (const v of s.ps) {
-  v.repairAt??=35;
+  v.repairAt??=35;v.researchQueue??=[];
   if (Number.isInteger(v.tp)) continue;
   // v0.1.0 saves already paid cash for any order in progress. Convert that
   // payment back once. Keep the remaining duration and completed upgrades.
@@ -106,6 +163,10 @@ const support={
  field:['Repair drones',700,2,'heart','Restore 35% health to friendly units in a target area.'],
  reserve:['Supply grant',1000,5,'cash','Receive 1,200 emergency credits.']
 };
+function supportStats(v){
+ return {radius:v.tech.satellite?700:510,duration:v.tech.recon?270:180,
+  heal:v.tech.medevac?.5:.35,grant:v.tech.airlift?1800:1200}
+}
 const types={...B,...U}, colors=['#48dafa','#ff6250','#b3e654','#cf92ff','#ff9b40','#748dff'];
 const levels=[
  {name:'Easy',first:1500,interval:740,army:22,produce:40,grace:900,relief:650},
@@ -266,7 +327,7 @@ function init(opt={}){
   const f=seat?seat.f:Number.isInteger(pick)&&factions[pick]?pick:(faction+i)%factions.length;
   // Stagger the opponents in human matches. In a CPU exhibition no seat gets a head start.
   const firstWave=spectate?profile.first:0;
-  s.ps.push({f,name:seat?seat.name:ai?'CPU '+index:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:firstWave,repairAt:35});
+  s.ps.push({f,name:seat?seat.name:ai?'CPU '+index:'Commander',ai,x,y,cash:funds,tp:1,tpTicks:0,tech:{},researchQueue:[],cool:{},produced:0,used:0,kills:0,collected:0,lost:0,out:false,waves:0,next:firstWave,repairAt:35});
   const at=(k,a,b)=>make(s,i,k,x+a*dx,y+b*dy);
   at('hq',0,0);at('rig',105,-105);
   for(const a of square({x,y},5))s.foundations.push({...a,p:i});
@@ -302,11 +363,18 @@ function power(s){
  });
 }
 function range(s,e){return (types[e.k].range||0)*(s.ps[e.p].tech.optics?1.12:1)*(e.k==='sentry'&&s.ps[e.p].tech.watch?1.2:1)}
-function sight(e){return e.build?130:e.k==='rover'?545:e.k==='hq'?590:e.k==='siege'?470:types[e.k].b?reach+115:365}
+function sight(e,s){
+ if(e.build)return 130;
+ const base=e.k==='rover'?545:e.k==='hq'?590:e.k==='siege'?470:types[e.k].b?reach+115:365;
+ const upgrades=s?.ps[e.p].tech;
+ if(upgrades?.spotters&&U[e.k])return base*1.15;
+ if(upgrades?.radar&&(e.k==='hq'||e.k==='sentry'))return base*1.25;
+ return base
+}
 function seen(s,p,a){
  if(!s.fog||allied(s,p,a.p))return true;
- if(s.ps.some((v,i)=>!v.out&&v.scan?.until>s.t&&allied(s,p,i)&&dist(a,v.scan)<510))return true;
- return s.es.some(e=>allied(s,p,e.p)&&e.hp>0&&dist(e,a)<sight(e)+(types[a.k]?.r||0))
+ if(s.ps.some((v,i)=>!v.out&&v.scan?.until>s.t&&allied(s,p,i)&&dist(a,v.scan)<(v.scan.radius??510)))return true;
+ return s.es.some(e=>allied(s,p,e.p)&&e.hp>0&&dist(e,a)<sight(e,s)+(types[a.k]?.r||0))
 }
 // A paid plot is permanent and passable. Check geometry before connectivity.
 function permit(s,p,k){
@@ -423,7 +491,7 @@ function pourPlan(s,p,order,site=survey(s)){
 }
 const bounded=a=>({x:clamp(Math.round(a.x),40,size-40),y:clamp(Math.round(a.y),40,size-40)});
 function goal(e,a,attack=false,target=0){
- e.dest=bounded(a);e.attack=attack;e.focus=target;e.path=null;e.task=null;e.retry=0;e.pace=0;e.manual=e.k==='hauler';
+ delete e.bay;e.dest=bounded(a);e.attack=attack;e.focus=target;e.path=null;e.task=null;e.retry=0;e.pace=0;e.manual=e.k==='hauler';
 }
 // Sites are reserved and paid for on placement. Assign the oldest ready
 // project to the closest free Constructor. A replacement can finish a site.
@@ -438,7 +506,7 @@ function dispatch(s,p){
   delete rig.stand;goal(rig,site);rig.task=site.id;delete site.queued
  }
 }
-const vehicle=e=>!!U[e.k]&&['hq','depot','factory'].includes(U[e.k].home);
+const vehicle=e=>!!U[e.k]&&U[e.k].home!=='barracks'&&U[e.k].home!=='pad';
 // Navigation to a service bay is a detour, not a new order. The original
 // destination, target, resource, load, job and group assignment stay intact.
 function serviceVehicle(s,e,v,nav){
@@ -456,6 +524,7 @@ function serviceVehicle(s,e,v,nav){
  if(!station)return false;
  if(!e.service)e.service={x:e.x,y:e.y};
  if(e.service.id!==station.id){
+  delete e.bay;
   e.service.id=station.id;e.path=null;e.retry=0
  }
  const pace=e.pace;e.pace=0;
@@ -500,13 +569,14 @@ function action(s,p,c){
  const [,cooldown,kills]=support[k];
  if(v.kills<kills)return 'Requires '+kills+' eliminations';
  if(v.cool[k]>s.t)return 'Support is recharging';
- if(k==='reserve'){v.cash+=1200;effect(s,'income',{...v,p})}
+ const stats=supportStats(v);
+ if(k==='reserve'){v.cash+=stats.grant;effect(s,'income',{...v,p})}
  else if(!pos)return 'Select a location';
- else if(k==='scan'){v.scan={...pos,until:s.t+(v.tech.recon?270:180)};effect(s,'scan',{...pos,p})}
+ else if(k==='scan'){v.scan={...pos,until:s.t+stats.duration,radius:stats.radius};effect(s,'scan',{...pos,p})}
  else{
  const nearby=s.es.filter(a=>allied(s,p,a.p)&&a.hp>0&&U[a.k]&&dist(a,pos)<=265&&a.hp<a.max);
  if(!nearby.length)return 'No damaged units in range';
- for(const a of nearby){a.hp=Math.min(a.max,a.hp+a.max*.35);effect(s,'heal',a)}
+ for(const a of nearby){a.hp=Math.min(a.max,a.hp+a.max*stats.heal);effect(s,'heal',a)}
  }
  v.cool[k]=s.t+Math.ceil(cooldown*(v.tech.uplink?.75:1));return '';
  }
@@ -527,18 +597,12 @@ function action(s,p,c){
  if(all.reduce((a,b)=>a+Number(!!U[b.k])+b.queue.length,0)>=cap)return 'Unit limit reached';
  if(v.cash<u.cost)return 'Insufficient credits';
  const fast=(v.tech.industry&&e.k==='factory')||(v.tech.drills&&e.k==='barracks');
- const total=Math.ceil(u.time*(fast?.8:1));
+ const utility=v.tech.dispatch&&(k==='rig'||k==='hauler');
+ const total=Math.ceil(u.time*(utility?.75:fast?.8:1));
  e.queue.push({k,left:total,total});v.cash-=u.cost;return '';
  }
  if(c.cmd==='cancel'&&e&&e.queue.length){v.cash+=U[e.queue.pop().k].cost;return ''}
- if(c.cmd==='research'&&Object.hasOwn(tech,k)){
- const [,cost,t,req]=tech[k];if(v.tech[k])return 'Already researched';if(v.research)return 'Research in progress';
- if(req&&!v.tech[req])return 'Previous technology required';
- if(req&&!has(s,p,'lab'))return 'Research Lab required';
- if(cost>v.tp)return 'Requires '+cost+' TP';
- v.tp-=cost;v.research={k,left:t*10};return '';
- }
- if(c.cmd==='abort'&&v.research){v.tp+=tech[v.research.k][1];v.research=null;return ''}
+ if(c.cmd==='research'||c.cmd==='abort')return researchOrder(v,has(s,p,'lab'),c.cmd,k);
  if(c.cmd==='unqueue'&&e?.queued){
   v.cash+=B[e.k].cost;s.es.splice(s.es.indexOf(e),1);s.terrainVersion++;return ''
  }
@@ -565,7 +629,7 @@ function action(s,p,c){
   const squad=k==='attack'?(s.orderSeq=(s.orderSeq||0)+1):null;
   for(const a of group){
    a.squad=squad;a.auto=k;a.orderFormation=formation;a.dest=a.path=a.focus=null;a.attack=false;a.pace=0;
-   delete a.stand;delete a.post;delete a.guard;delete a.objective;delete a.explicit;
+   delete a.bay;delete a.stand;delete a.post;delete a.guard;delete a.objective;delete a.explicit;
   }
   if(k!=='off')autonomous(s,p,group);
   return ''
@@ -578,7 +642,7 @@ function action(s,p,c){
   a.service={x:a.x,y:a.y,...a.service,id:target.id,manual:true};a.path=null;a.retry=0;continue
  }
  if(c.cmd==='move'&&pos||c.cmd==='stop'){
-  delete a.guard;delete a.post;delete a.stand;delete a.objective;delete a.explicit;
+  delete a.bay;delete a.guard;delete a.post;delete a.stand;delete a.objective;delete a.explicit;
   if(a.auto)a.auto='off';delete a.squad;
   if(a.service){delete a.service;a.servicing=false;a.afterService=s.t+60}
  }
@@ -802,6 +866,82 @@ function blocker(nav,e,b){
   if(intersects(e,dx,dy,len,other,m))return other
  }
 }
+// Plan against one snapshot of both lanes before anyone moves. Opposing
+// ground vehicles take the shorter side, keeping right on a head-on tie.
+// The hint only changes steering. The path, job and final slot stay intact.
+function passingLanes(s,nav){
+ const traffic=[];
+ for(const a of nav.units){
+  if(!vehicle(a)||a.servicing||a.wait>0||a.hp<=0||a.stand&&!a.service)continue;
+  const to=a.path?.[0]||a.dest;
+  if(!to)continue;
+  const length=dist(a,to);
+  if(length<40)continue;
+  traffic.push({a,x:(to.x-a.x)/length,y:(to.y-a.y)/length,length,r:footprint(a)})
+ }
+ // A vehicle that has pulled off keeps the shoulder until the approaching
+ // column has cleared it. A timeout also releases abandoned encounters.
+ for(const a of nav.units)if(a.bay){
+  const {ox,oy,fx,fy,until}=a.bay;
+  const waiting=s.t<until&&a.retry<4&&traffic.some(b=>{
+   if(b.a===a||b.a.bay||b.x*fx+b.y*fy>-.78||!allied(s,a.p,b.a.p))return false;
+   const x=b.a.x-ox,y=b.a.y-oy,forward=x*fx+y*fy;
+   return forward>-70&&forward<540&&Math.abs(x*fy-y*fx)<84
+  });
+  if(!waiting){delete a.bay;a.path=null}
+ }
+ const hints=new Map();
+ function steer(e,d,angle){
+  if(!hints.has(e)||d<hints.get(e).d)hints.set(e,{d,angle})
+ }
+ for(let i=0;i<traffic.length;i++)for(let j=i+1;j<traffic.length;j++){
+  const u=traffic[i],v=traffic[j],a=u.a,b=v.a;
+  const dx=b.x-a.x,dy=b.y-a.y;
+  if(a.bay||b.bay||dx*dx+dy*dy>520*520||u.x*v.x+u.y*v.y>-.92||!allied(s,a.p,b.p))continue;
+  const scale=Math.hypot(u.x-v.x,u.y-v.y),x=(u.x-v.x)/scale,y=(u.y-v.y)/scale;
+  const ahead=dx*x+dy*y,across=dy*x-dx*y,space=u.r+v.r+10;
+  if(ahead<1||Math.abs(across)>space+8||Math.min(u.length,v.length)<ahead*.46)continue;
+  if(!clear(nav,a,b,Math.min(u.r,v.r)-1))continue;
+  const side=across>8?-1:1;
+  const lane=(e,t,n)=>({x:e.x+x*t-y*n,y:e.y+y*t+x*n});
+  const room=(e,t,n,r)=>clear(nav,e,lane(e,t,n),r+1);
+  const mid=ahead*.5;
+  let shift=Math.max(0,space+side*across)/2;
+  // Leave room for a second file alongside the oncoming vehicle.
+  if(traffic.length>=4&&ahead>130&&ahead<=320&&side===1&&traffic.some(w=>{
+   if(w===v||w.x*v.x+w.y*v.y<.92||w.a.p!==b.p)return false;
+   const ox=w.a.x-b.x,oy=w.a.y-b.y,side=Math.abs(oy*x-ox*y);
+   return Math.abs(ox*x+oy*y)<55&&side>v.r+w.r-2&&side<115
+  })&&room(a,mid,shift+46,u.r)&&room(b,-mid,-shift-46,v.r))shift+=46;
+  let left=side*shift,right=-left;
+  if(!room(a,mid,left,u.r)||!room(b,-mid,right,v.r)){
+   // Along a wall one vehicle can take the entire lateral displacement.
+   const bias=[.25,-.25,.5,-.5,1,-1].find(f=>
+    room(a,mid,left*(1+f),u.r)&&room(b,-mid,right*(1-f),v.r));
+   if(bias!=null){left*=1+bias;right*=1-bias}
+   else{
+    // One lane only. Pull off at the near shoulder before entering it.
+    const giveWay=(e,sign,normal,r)=>{
+     if(ahead<185||e.service||e.task)return false;
+     const leader=traffic.find(other=>other.a.bay&&allied(s,e.p,other.a.p)&&other.a.bay.fx*x*sign+other.a.bay.fy*y*sign>.9&&
+      dist(e,other.a.bay)<190);
+     const point=leader?lane(leader.a.bay,-sign*(r+leader.r+24),0):
+      lane(e,sign*36,Math.sign(normal)*Math.max(Math.abs(normal),space+18));
+     if(!clear(nav,e,point,r+3)||occupied(nav.units,e,point,r+4))return false;
+     e.bay={...point,ox:e.x,oy:e.y,fx:x*sign,fy:y*sign,until:s.t+110};
+     hints.delete(e);return true
+    };
+    if(!giveWay(b,-1,right*2,v.r))giveWay(a,1,left*2,u.r);
+    continue
+   }
+  }
+  if(ahead>320)continue;
+  const forward=clamp(ahead*.33,22,100);
+  if(room(a,forward,left,u.r))steer(a,ahead,Math.atan2(y*forward+x*left,x*forward-y*left));
+  if(room(b,-forward,right,v.r))steer(b,ahead,Math.atan2(-y*forward+x*right,-x*forward-y*right))
+ }
+ return hints
+}
 function travel(s,e,to,stop,nav){
  const u=U[e.k],v=s.ps[e.p],air=isAir(e),r=footprint(e);
  const d=dist(e,to);
@@ -851,9 +991,10 @@ function travel(s,e,to,stop,nav){
   if(stop<=3&&(d<r*2+9||e.detour&&d<4*r+25))return true;
   return false
  }
- const next=path[0],distance=dist(e,next);
+ const next=e.bay||path[0],distance=dist(e,next);
+ if(e.bay&&distance<2)return false;
  const heavy=e.k==='tank'||e.k==='siege',foot=u.home==='barracks';
- const desired=Math.atan2(next.y-e.y,next.x-e.x),delta=turnDelta(e.dir,desired);
+ const desired=nav.lanes.get(e)?.angle??Math.atan2(next.y-e.y,next.x-e.x),delta=turnDelta(e.dir,desired);
  const yaw=foot?1.5:heavy ? .315 : air ? .47 : .42;
  e.dir+=clamp(delta,-yaw,yaw);
  if(Math.abs(e.dir)>Math.PI)e.dir-=Math.sign(e.dir)*tau;
@@ -1052,7 +1193,7 @@ function ai(s,p,v){
    action(s,p,{cmd:'train',id:factory.id,k:s.t%120?'tank':'rover'})
  }
  if(!v.research&&v.tp>0&&(level>0||s.t>1000)){
-  const priority=['plates','engine','optics','hull','over','cargo','grid','masonry','tools','watch','handling','prefab','industry','grant','recon','drills','uplink','flight'];
+  const priority=['plates','engine','optics','hull','over','cargo','grid','spotters','masonry','tools','watch','dispatch','handling','prefab','industry','grant','radar','medevac','airlift','recon','drills','uplink','flight','satellite'];
   const k=priority.find(k=>!v.tech[k]&&(!tech[k][3]||v.tech[tech[k][3]]&&has(s,p,'lab')));
   if(k&&v.tp>=tech[k][1])action(s,p,{cmd:'research',k});
  }
@@ -1102,11 +1243,12 @@ function step(s){
  if(s.mode!=='tutorial'&&s.t%5===1)defend(s,p,v);
  if(v.ai)ai(s,p,v);
  if(v.research&&(!v.low||s.t%3===0)&&--v.research.left<=0){
- v.tech[v.research.k]=true;v.research=null;effect(s,'research',{...v,p});
+ v.tech[v.research.k]=true;nextStudy(v);effect(s,'research',{...v,p});
  }
  }
  const units=s.es.filter(e=>U[e.k]);
  const obs=indexWorld(obstacles(s),units);
+ obs.lanes=passingLanes(s,obs);
  for(const e of [...s.es]){
  const v=s.ps[e.p],u=types[e.k];if(e.hp<=0||e.build)continue;
  if(e.cd>0)e.cd--;e.moving=false;e.aim=null;
@@ -1139,5 +1281,5 @@ function step(s){
  }
  if(!s.ps[0].out&&((s.mission===1&&s.t>=2400)||(s.mission===2&&s.ps[0].collected>=12000)||(s.mission===3&&s.hold>=750)))s.winner=0;
 }
-return {B,U,types,vehicle,branches,roads,onRoad,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,vehicle,branches,researchPlan,researchState,researchOrder,cancellations,supportStats,roads,onRoad,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();
