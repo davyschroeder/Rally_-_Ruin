@@ -822,7 +822,7 @@ function aftermath(s,p,ui,z,now){
  for(const a of s.scars||[]){
   const q=screen(a);
   if(q.x< -140||q.x>W+140||q.y< -130||q.y>H+170||!seen(s,p,a))continue;
-  const age=s.t-a.t,fade=clamp(1-age/3000,0,1),r=a.kind==='ruin'?34*a.span:a.kind==='wreck'?44:23;
+  const age=s.t-a.t,fade=Rules.scarOpacity(age),r=a.kind==='ruin'?34*a.span:a.kind==='wreck'?44:23;
   g.save();g.translate(q.x,q.y);g.scale(z,z);g.globalAlpha=fade;
   g.save();g.scale(1,tilt);
   const burn=g.createRadialGradient(0,0,3,0,0,r*1.28);

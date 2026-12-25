@@ -25,12 +25,27 @@
 </g></g></svg>
 <nav id="choices" aria-label="Main menu"></nav>
 </div>
-<footer><span class="version"><i></i> V 0.14.0</span><div id="utilities"></div></footer>
+<footer><span class="version"><i></i> V 0.14.1</span><div id="utilities"></div></footer>
 </main>
 <section id="hud" hidden>
 <header><div class="crest"></div><div id="stock"></div><button id="points" data-do="tree" aria-label="Tech Points · T">TECH <span aria-hidden="true">★</span><b id="balance">1</b></button><div class="space"></div><div id="quick"></div></header>
 <aside id="coach" aria-label="Training guidance" hidden></aside><div id="objectivePin" aria-hidden="true" hidden><span></span></div>
 <div id="mission"></div><div id="squad" hidden></div><nav id="groups" aria-label="Control groups" hidden></nav><div id="mode"></div><div id="under"></div>
+<aside id="side" aria-label="Construction and building orders">
+ <section id="construction" aria-label="Construction">
+  <div class="strip">
+   <button data-do="tab:build" aria-label="Build">Build <span>[B]</span></button>
+   <button data-do="tab:support">Support</button>
+   <button data-do="fold" aria-label="Collapse construction" aria-expanded="true" aria-controls="blueprints"></button>
+  </div>
+  <div id="blueprints" class="keys"></div>
+ </section>
+ <section id="buildingOrders" aria-labelledby="buildingTitle" hidden>
+  <div class="buildingHead"><h3 id="buildingTitle"></h3><span id="buildingState"></span></div>
+  <span class="meter"><i id="buildingHealth"></i></span>
+  <div class="keys" id="buildingKeys"></div>
+ </section>
+</aside>
 <div id="console"><section id="projects" aria-label="Build queue"></section><div id="radar"><canvas id="mini" width="360" height="280"></canvas></div><div id="detail"></div><div id="orders"></div></div>
 </section>
 <div id="radioText" role="status" hidden></div>

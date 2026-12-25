@@ -119,7 +119,27 @@ test('Damage fades, excludes sales, and match graphs keep both sides of the firs
  assert.equal(s.history[1].rows[0][3],1);assert.equal(s.history[1].rows[1][2],1);
  assert.equal(s.history[1].rows[0][0],70);assert.equal(s.history[1].rows[0][1],U.tank.cost);
  assert(s.events.some(e=>e.text==='First contact'));assert(a.hp>0);
- s.t=3009;step(s);assert.equal(s.scars.length,0)
+ const wreck=s.scars.find(d=>d.kind==='wreck');
+ const minute=60000/Rules.tick;
+ for(const [minutes,opacity] of [[0,1],[5,.75],[10,.5],[15,.25],[20,0]]){
+  assert.equal(Rules.scarOpacity(minutes*minute),opacity)
+ }
+ s.t=wreck.t+5*minute-1;step(s);assert(s.scars.includes(wreck));
+ const saved=restore(JSON.parse(JSON.stringify(s)));
+ saved.t=wreck.t+20*minute-2;step(saved);
+ assert(saved.scars.some(a=>a.kind==='wreck'));assert(Rules.scarOpacity(saved.t-wreck.t)>0);
+ step(saved);assert.equal(saved.scars.length,0)
+});
+test('Busy battles retain marks for twenty minutes per impact, even past 180 marks',()=>{
+ const s=arena();
+ s.t=100;
+ s.scars=Array.from({length:180},(_,i)=>({kind:'crater',x:200+i*25,y:1200,t:1+Math.floor(i/2),seed:i,span:1}));
+ const target=add(s,1,'tank',1800,1600);target.hp=5;
+ add(s,0,'tank',1600,1600);step(s);
+ assert(s.scars.length>180);assert.equal(s.scars[0].t,1);
+ s.t=20*60000/Rules.tick;step(s);
+ assert.equal(s.scars[0].t,2);assert(s.scars.some(a=>a.kind==='wreck'));
+ s.t+=100;step(s);assert.equal(s.scars.length,0)
 });
 
 function stagedAI(difficulty=3,budget=4000){

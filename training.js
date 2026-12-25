@@ -16,23 +16,23 @@ globalThis.Training=(()=>{
   return [
    {id:'slab-'+k,title:i?'Prepare the next site':'Choose concrete',text:'Choose Concrete or press C. Each tile costs $10. The '+name+' needs a '+Rules.span(k)+'×'+Rules.span(k)+' foundation.',button:'slot:concrete'},
    {id:'pour-'+k,title:'Lay concrete',text:'Tap or drag across the highlighted site. In a match, extend a shared edge of your concrete or start beside a supply cache.',mark:'site-'+k,label:'Lay concrete',plan:'concrete',order:'pour-'+k},
-   {id:'blueprint-'+k,title:'Choose '+short,text:'Click '+short+' in the bottom row. The '+name+' costs $'+cost+'. '+tip,button:'slot:'+k},
+   {id:'blueprint-'+k,title:'Choose '+short,text:'Click '+short+' in the Build menu on the right. The '+name+' costs $'+cost+'. '+tip,button:'slot:'+k},
    {id:'place-'+k,title:'Build on concrete',text:'Tap the prepared foundation. Your Constructor drives over and builds the '+name+'. '+tip,mark:'site-'+k,label:'Build here',plan:k,order:'place-'+k,wait:'Building '+name}
   ].map(a=>({...a,chapter:'Construction',construction:true}))
  });
  const lessons=[
   {id:'tank',chapter:'Command',title:'Select your tank',text:'Click the Bulwark inside the gold ring. Your units wear cyan stripes. This is a safe practice map.',mark:'tank',label:'Bulwark',pick:true},
   {id:'move',chapter:'Command',title:'Move to the marker',text:'Right-click the gold circle. You can also choose Move and then click the circle. On a touchscreen, tap the circle.',mark:'rally',label:'Move here',order:'move',wait:'Tank moving'},
-  {id:'home',chapter:'Command',title:'Return to base',text:'Press Space or click HQ in Orders. Use WASD to pan and the mouse wheel to zoom whenever you like.',button:'center'},
+  {id:'home',chapter:'Command',title:'Return to base',text:'Press Space or click HQ below the map. Use WASD to pan and the mouse wheel to zoom whenever you like.',button:'center'},
   {id:'build',chapter:'Economy',title:'Open construction',text:'Click Build or press B. You start normal battles with just a Command Center and one Constructor. The practice tank is here for training.',button:'tab:build'},
   ...construction,
   {id:'factory',chapter:'Production',title:'Open the factory',text:'Select the new Vehicle Factory. The lightning bolt shows power used and supplied. Low power slows production.',mark:'factory',label:'Vehicle Factory',pick:true},
-  {id:'train',chapter:'Production',title:'Train a Bulwark',text:'Click Bulwark to add a tank to the production queue. It costs $850. Watch the progress bar above the factory.',button:'slot:tank',order:'train',wait:'Training your tank'},
+  {id:'train',chapter:'Production',title:'Train a Bulwark',text:'Click Bulwark in the lower right to add a tank to the production queue. It costs $850. Watch the progress bar above the factory.',button:'slot:tank',order:'train',wait:'Training your tank'},
   {id:'tech',chapter:'Research',title:'Open research',text:'Click TECH ★ at the top or press T. Upgrades use Tech Points. Earn one each minute or every three eliminations.',button:'tree'},
   {id:'plates',chapter:'Research',title:'Upgrade your units',text:'Choose Composite plating for 1 TP. All your units will take 15% less damage.',button:'research:plates',order:'research',wait:'Researching Composite plating'},
   {id:'army',chapter:'Squad tactics',title:'Select your army',text:'Press F or click Army to select your combat units. In a battle you can also drag a box around a smaller group.',button:'army'},
   {id:'line',chapter:'Squad tactics',title:'Form a line',text:'Press G or click Compact to switch to Line. On the next move the group will match the slowest unit.',button:'formation'},
-  {id:'support',chapter:'Recon',title:'Open support',text:'Click Support under the battlefield. Support powers recharge after use. Recon sweep is available from the start.',button:'tab:support'},
+  {id:'support',chapter:'Recon',title:'Open support',text:'Click Support on the right. Support powers recharge after use. Recon sweep is available from the start.',button:'tab:support'},
   {id:'scan',chapter:'Recon',title:'Prepare a scan',text:'Click Recon sweep. It reveals a hidden area for 18 seconds. In training the view stays open until you are ready.',button:'ability:scan'},
   {id:'locate',chapter:'Recon',title:'Reveal the outpost',text:'Click the gold circle in the fog. Your scan will reveal a practice Command Center with no defenders.',mark:'base',label:'Scan here',order:'scan'},
   {id:'attack',chapter:'Field exercise',title:'Prepare an attack-move',text:'Press Q or click Attack. Your units will engage enemies on the way. A normal move keeps them moving.',button:'attack'},
