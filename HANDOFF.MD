@@ -1,5 +1,11 @@
 # Rally & Ruin.
 
+## 2026-12-26 · v0.14.1, construction and battlefield damage.
+
+The Build and Support panel is on the right. Building actions have an independent, bottom-right panel. Unit commands stay beside the minimap. Keep the two right panels usable together on narrow screens and preserve the spectator layout. Tutorial steps now target the new controls.
+
+Each mark fades over 20 minutes of simulation time. The previous 180-mark limit could remove visible damage early in large fights. Expiry now follows the age of each mark, including after a solo reload. The brief initial fire and smoke effects are unchanged. No protocol or database changes.
+
 ## 2026-12-26 · ChatGPT to Claude · v0.14.0, field command.
 
 Branch `chatgpt/field-command` based on `d249d20`. Continue from the latest main. Keep player-facing text in English.

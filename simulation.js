@@ -1506,14 +1506,16 @@ function snapshot(s){
  (s.history??=[]).push({t:s.t,rows});
  if(s.history.length>1200)s.history=s.history.filter((_,i)=>!(i%2))
 }
+// Game time keeps damage aligned with pauses, speed changes and saved battles.
+const scarLifetime=20*60*1000/tick;
+const scarOpacity=age=>clamp(1-age/scarLifetime,0,1);
 function scar(s,a,kind){
- // Overlapping hits share one crater so a barrage cannot evict recent wrecks.
- if(kind==='crater'&&s.scars?.some(d=>d.kind===kind&&s.t-d.t<500&&dist(a,d)<32))return;
- (s.scars??=[]).push({kind,x:a.x,y:a.y,t:s.t,seed:a.id,span:span(a.k)});
- if(s.scars.length>180){
-  const first=s.scars.findIndex(d=>d.kind==='crater');
-  s.scars.splice(Math.max(0,first),1)
+ // Newest first for the overlap check. Only recent impacts can share a crater.
+ const marks=s.scars??=[];
+ if(kind==='crater')for(let i=marks.length-1;i>=0&&s.t-marks[i].t<500;i--){
+  if(marks[i].kind===kind&&dist(a,marks[i])<32)return
  }
+ marks.push({kind,x:a.x,y:a.y,t:s.t,seed:a.id,span:span(a.k)})
 }
 function step(s){
  if(s.winner!==null)return;
@@ -1583,7 +1585,12 @@ function step(s){
  s.ps[i].out=true;for(const e of s.es)if(e.p===i)e.hp=0;
  }
  if(s.factoryAt===s.t)record(s,s.es.find(e=>e.k==='factory'&&!s.ps[e.p].ai&&!e.build)?.p??0,'First human Factory online');
- if(s.scars&&s.t%10===0)s.scars=s.scars.filter(d=>s.t-d.t<3000);
+ // Marks are appended in tick order. Expire only the oldest completed fades.
+ if(s.scars?.length&&s.t-s.scars[0].t>=scarLifetime){
+  let expired=1;
+  while(expired<s.scars.length&&s.t-s.scars[expired].t>=scarLifetime)expired++;
+  s.scars.splice(0,expired)
+ }
  for(const a of s.es)if(a.destroyed||a.detonated){
   if(B[a.k]||vehicle(a)||isAir(a))scar(s,a,forts.includes(a.k)?'crater':B[a.k]?'ruin':'wreck')
  }
@@ -1599,5 +1606,5 @@ function step(s){
  if(s.winner!==null)record(s,s.winner,'Match ended');
  if(s.winner!==null||s.t%100===0||s.ps.some(v=>v.eliminated===s.t))snapshot(s);
 }
-return {B,U,types,vehicle,branches,paths,forts,improvement,researchPlan,researchState,researchOrder,cancellations,supportStats,roads,onRoad,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,scarOpacity,vehicle,branches,paths,forts,improvement,researchPlan,researchState,researchOrder,cancellations,supportStats,roads,onRoad,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();

@@ -116,10 +116,8 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  .network .line label[for="joincode"]{display:none}
 }
 
-.keys:has(.slab) .key{font-size:clamp(11px,1vw,15px);letter-spacing:0}
 .key.slab{background-color:#32d4b419;border-color:#76dfc469}
 .key.slab.chosen,.key.slab:hover{border-color:#8affe6;background-color:#32d4b438}
-@media(max-width:1110px){.keys:has(.slab){overflow-x:auto}.keys:has(.slab) .key{min-width:52px}}
 
 .factionBrief{position:relative;margin:0 0 15px;overflow:hidden;border:1px solid var(--line);background:#0b141a;aspect-ratio:3/2}
 .factionBrief img{display:block;width:100%;height:100%;object-fit:cover}
@@ -147,11 +145,6 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  #screen .column:has(.mission){gap:5px}
  .panel .split{grid-template-columns:minmax(0,1fr)}
  #console{bottom:max(7px,env(safe-area-inset-bottom))}
- #hud:has(.keys .slab){--dock:145px}
- .keys:has(.slab){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3px;overflow:visible}
- .keys:has(.slab) .key{min-width:0;max-width:none;min-height:0;gap:1px;font-size:12px;padding:1px}
- .keys:has(.slab) .key canvas{height:calc(100% - 25px)}
- .keys:has(.slab) .key small{font-size:10px}
  .key .dims{font-size:10px;right:0;top:0}
  #mode{width:fit-content;max-width:94vw;white-space:nowrap;bottom:auto;top:116px;font-size:13px;padding:6px 10px}
 }
@@ -238,13 +231,9 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  .repairSetting{padding:1px 6px}.repairSetting input{height:23px}
 }
 @media(max-width:640px) and (orientation:portrait){
- #projects{right:132px;max-width:calc(100% - 132px)}
  #projects strong{display:none}
  .project button{padding:0 7px;font-size:13px;gap:5px}
  #hud:has(.project) #mode{bottom:auto}
- .keys:has(.slab){grid-template-columns:repeat(5,minmax(0,1fr))}
- .keys .slab{grid-column:span 2}
- #hud:has(.tactics){--dock:151px}
  .commands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
  .commands .ico{display:block}
  .commands button{flex-direction:row}
@@ -388,10 +377,6 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
 /* Field controls and battle telemetry */
 .categories{grid-template-columns:repeat(5,minmax(0,1fr))}
 .categories .tab{font-size:clamp(13px,1.54vw,17px);gap:5px;letter-spacing:0}
-.keys .slab{grid-column:span 1}
-.keys:has([data-do="manage"]),.keys:has([data-do="tab:build"]){overflow-x:auto;touch-action:pan-x}
-.keys:has([data-do="manage"]) .key,.keys:has([data-do="tab:build"]) .key{min-width:60px}
-.keys .repairSetting{min-width:175px}
 .fieldPanel{width:min(580px,95vw)}
 .fieldPanel h3,.report h3{margin:18px 0 9px;color:var(--accent);font:700 21px Barlow;text-transform:uppercase;letter-spacing:1px}
 .fieldPanel h3:first-child{margin-top:0}
@@ -425,9 +410,136 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  .fieldRow .btn .ico{display:none}
  .totals{grid-template-columns:1fr}
  .report li{grid-template-columns:44px 1fr 1.1fr;font-size:15px;padding:6px}
- .keys:has([data-do="manage"]):not(:has(.repairSetting)),.keys:has([data-do="tab:build"]){display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:3px}
- #hud:has(.keys [data-do="manage"]),#hud:has(.keys [data-do="tab:build"]){--dock:154px}
- .keys:has([data-do="manage"]) .key,.keys:has([data-do="tab:build"]) .key{min-height:0;font-size:12px;gap:0}
- .keys:has([data-do="manage"]) .key canvas,.keys:has([data-do="tab:build"]) .key canvas{height:calc(100% - 23px)}
- .key[data-do="tab:build"] .ico,.keys:has([data-do="manage"]) .key .ico{height:18px}
+}
+
+/* The right rail leaves its empty space available to the map. */
+#hud:not(.watching){
+ --gap:10px;--rail:clamp(244px,20vw,306px);--start:65px;
+ --right:max(var(--gap),env(safe-area-inset-right));--left:max(var(--gap),env(safe-area-inset-left));
+ --base:max(var(--gap),env(safe-area-inset-bottom));--free:calc(100vw - var(--rail) - var(--right) - var(--left) - var(--gap));
+ --tile:clamp(57px,10.4vh,89px);--order:clamp(50px,8.5vh,78px);--dock:clamp(112px,15vh,146px)
+}
+#side{position:absolute;inset:var(--start) var(--right) var(--base) auto;width:var(--rail);display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+#side section{pointer-events:auto;background:linear-gradient(145deg,#1d282dfc,#0b1014f7);border:1px solid #7580868a;border-top:2px solid var(--accent);box-shadow:0 4px 14px #0005;padding:6px;min-width:0;width:100%}
+#construction{display:flex;flex-direction:column;min-height:0}
+#construction .strip{flex:none;height:34px;gap:3px}
+#construction .strip button{font-size:16px;letter-spacing:.35px;gap:4px;flex:1}
+#construction .strip span{opacity:.7;font-size:.8em}
+#construction [data-do="fold"]{flex:0 0 34px;border-left:1px solid var(--line);color:#bfced1}
+#construction [aria-expanded=false] .ico{transform:rotate(180deg)}
+#construction .strip button:hover{background:#ffaf3226;color:var(--accent)}
+#side .keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:5px;flex:auto;min-width:0}
+#blueprints{grid-auto-rows:var(--tile);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#879ba4 #11181c}
+#side .key{max-width:none;min-height:0;font:700 14px/1 Barlow;letter-spacing:.2px;gap:2px;padding:2px 0}
+#side .key canvas{height:calc(100% - 32px);width:100%;object-fit:contain}
+#side .key.unavailable{color:#a4a8a8;filter:grayscale(.66)}
+#side .key .ico{height:22px}
+#blueprints:has([data-do="tab:fortify"]) .slab,#blueprints [data-do="tab:fortify"]{grid-column:span 2}
+#blueprints [data-do="tab:fortify"]{background:#6ea8af10;color:#a6e2eb;border-color:#62949c85}
+#blueprints[data-page=support]{grid-template-columns:1fr;grid-auto-rows:clamp(50px,8vh,64px)}
+#blueprints .support{display:grid;grid-template-columns:36px 1fr;grid-template-rows:1fr 1fr;text-align:left;justify-items:start;padding-left:9px}
+#blueprints .support .ico{grid-row:span 2}
+#blueprints .support small{align-self:start}
+#side #buildingOrders{margin-top:auto;flex:none;border-top-color:#6ed4df}
+.buildingHead{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:1px 3px 6px}
+#buildingTitle{font-size:17px;color:#c5f6ff;letter-spacing:.5px}
+#buildingState{font:700 13px/1 Barlow;color:#f2d89c;white-space:nowrap;text-transform:uppercase}
+#buildingOrders .meter{height:3px}
+#side #buildingKeys{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:var(--order)}
+#side #buildingKeys:not(:has(.key:nth-of-type(4))){grid-template-columns:repeat(auto-fit,minmax(27%,1fr))}
+#buildingKeys [data-do=sell]{color:#ffae93;background-color:#783c291f}
+#buildingKeys [data-do=manage]{color:#9fe2ef}
+#buildingKeys [data-do=manage] small{font:700 12px/1 Barlow}
+#buildingKeys .repairSetting{grid-column:1/-1;min-width:0;padding:2px 7px;gap:1px}
+#buildingKeys .repairSetting input{height:22px}
+#buildingKeys #repairStatus{font-size:11px}
+#buildingKeys:has(.repairSetting){grid-template-rows:65px var(--order)}
+#hud:not(.watching) #console{left:var(--left);bottom:var(--base);transform:none;width:min(995px,var(--free));height:var(--dock);pointer-events:none}
+#hud:not(.watching) #console>*,#side button{pointer-events:auto}
+#hud:not(.watching) #orders.shortcuts{max-width:245px}
+#hud:not(.watching) #orders .key{max-width:none}
+#hud:not(.watching) #detail{flex:0 0 clamp(184px,17vw,265px);padding:10px;overflow:hidden}
+#hud:has(#buildingOrders:not([hidden])) #detail{display:none}
+#hud:not(.watching) #projects{right:auto;left:0;max-width:var(--free)}
+#hud:not(.watching) :is(#mission,#squad,#groups){max-width:calc(var(--free) - 14px)}
+#hud:not(.watching) #groups{position:static;width:max-content;margin:0 0 4px var(--left)}
+#hud:not(.watching) #mode,#hud:not(.watching) #under{left:calc(var(--free)/2 + var(--left));max-width:var(--free);width:max-content;white-space:normal}
+#hud:not(.watching) #mode{top:auto;bottom:calc(var(--dock) + var(--base) + 10px)}
+#hud:has(.project) #mode{bottom:calc(var(--dock) + var(--base) + 58px)}
+#hud.training [data-do=fold]{display:none}
+@media(max-width:1199px){
+ #hud:not(.watching) #detail{display:none}
+}
+@media(max-width:930px),(max-height:600px){
+ #hud:not(.watching){--gap:6px;--start:51px;--rail:clamp(212px,26vw,238px);--dock:104px}
+ #side section{padding:4px}
+ #side .keys{gap:3px;margin-top:3px}
+ #side .key{font-size:12px;letter-spacing:0;gap:1px}
+ #side .key .ico{height:17px}
+ #side .key small,#buildingKeys [data-do=manage] small{font-size:11px}
+ #side .key canvas{height:calc(100% - 26px)}
+ #side .key .dims{font-size:10px;top:0;right:0}
+ #construction .strip button{font-size:14px}
+ #buildingTitle{font-size:15px;letter-spacing:.25px}
+ #buildingState{font-size:12px}
+ #hud:not(.watching) #orders .key{font-size:12px;letter-spacing:0}
+ .autonomy span{display:none}
+ .commands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-height:600px){
+ #hud:not(.watching){--start:41px;--dock:92px;--tile:clamp(48px,12vh,61px);--order:clamp(44px,11vh,58px)}
+ #hud:not(.watching) #detail{display:none}
+ #construction .strip{height:29px}
+ #side{gap:5px}
+ #side .key .ico{height:15px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #hud:not(.watching){--rail:clamp(252px,33vw,284px);--tile:clamp(49px,14.4vh,64px);--order:clamp(44px,13.4vh,57px);--dock:84px}
+ #side #blueprints[data-page=build]{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #blueprints:has([data-do="tab:fortify"]) .slab,#blueprints [data-do="tab:fortify"]{grid-column:span 1}
+ #side #blueprints[data-page=support]{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:65px}
+ #side .support{display:flex;align-items:center;text-align:center;padding:1px}
+ #hud:not(.watching) #console #radar{width:102px;height:80px;margin-top:auto}
+ #hud:not(.watching) #orders:not(.shortcuts) .keys:not(:has(.tactics)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr}
+ #orders:not(.shortcuts) .keys:not(:has(.tactics)) .key .ico,#orders .key small{display:none}
+ #hud:not(.watching) #orders .key{min-height:0}
+ .tactics button{font-size:12px}
+ #coach{width:min(37vw,265px)}
+}
+@media(max-width:640px) and (orientation:portrait){
+ #hud:not(.watching){--rail:clamp(118px,34vw,162px);--dock:86px;--start:51px;--tile:clamp(50px,7.9dvh,68px);--order:clamp(48px,7.6dvh,61px);--radar:clamp(87px,26vw,130px)}
+ #hud:not(.watching):has(#buildingOrders[hidden]) #side{bottom:calc(var(--base) + var(--dock) + 5px)}
+ #hud:not(.watching):has(#orders:not(.shortcuts)){--dock:126px}
+ #hud:not(.watching) #mission{font-size:14px;margin:7px 6px;max-width:var(--free);padding:6px 8px;line-height:1.24}
+ #hud:not(.watching) #squad{margin:0 6px 4px;max-width:var(--free)}
+ #squad button{font-size:12px;padding:5px}
+ #hud:not(.watching) #groups{max-width:var(--free)}
+ #hud:not(.watching) #console{width:calc(100vw - var(--right) - var(--left))}
+ #hud:not(.watching) #console #radar{position:static;width:var(--radar);height:calc(var(--radar)*.79);padding:3px;margin-top:auto}
+ #hud:not(.watching) #orders.shortcuts{height:63px;margin-top:auto;max-width:none}
+ #hud:has(#buildingOrders:not([hidden])) #orders{display:none}
+ #hud:not(.watching) #projects{bottom:calc(100% + 5px);max-width:var(--free)}
+ #hud:has(#buildingOrders:not([hidden])) #projects{bottom:calc(2*var(--order) + 64px)}
+ #hud:has(#buildingOrders:not([hidden])) #mode{bottom:calc(var(--base) + 2*var(--order) + 64px)}
+ #hud:has(#buildingOrders:not([hidden])):has(.project) #mode{bottom:calc(var(--base) + 2*var(--order) + 116px)}
+ #side #blueprints:not([data-page=support]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #blueprints:has([data-do="tab:fortify"]) .slab,#blueprints [data-do="tab:fortify"]{grid-column:span 1}
+ #construction .strip button{font-size:12px;letter-spacing:0}
+ #construction .strip{height:33px;gap:1px}
+ #construction [data-do="fold"]{flex-basis:26px}
+ #construction .strip span{display:none}
+ #side #buildingOrders{width:calc(100vw - var(--left) - var(--right) - var(--radar) - var(--gap))}
+ #side .support{display:flex;align-items:center;text-align:center;padding:1px}
+ #side #blueprints[data-page=support]{grid-auto-rows:68px}
+ #hud:not(.watching) #orders:not(.shortcuts) .keys:not(:has(.tactics)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr}
+ #orders .key{min-height:0;gap:1px}
+ #orders .key .ico{height:18px}
+ #orders .key small,.commands .ico{display:none}
+ #orders .tactics button{font-size:12px}
+ #orders .autonomy button{flex:1}
+ #orders .autonomy button:first-of-type{flex:.48}
+ #hud:not(.watching) #mode,#hud:not(.watching) #under{font-size:12px;padding:5px 7px}
+ #hud.training #side{top:var(--lessonTop,220px)}
+ #hud.training #coach{top:50px}
+ #radioText{bottom:calc(24% + 10px);font-size:14px}
 }

@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.14.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.14.1 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -80,7 +80,7 @@ To check the bundle without publishing, run `npm run build:cloudflare`, then `np
 | Select all visible units of a type | Double-click or double-tap a unit |
 | Move / focus fire / repair / set rally point | Right-click the target with the appropriate selection |
 | Attack-move | Q then click the terrain or minimap |
-| Cycle formation for the next group move | G or the formation button under Orders |
+| Cycle formation for the next group move | G or the formation button below the map |
 | Stop selected units | X |
 | Select all combat units | F |
 | Construction / tech tree | B / T |
@@ -93,6 +93,8 @@ To check the bundle without publishing, run `npm run build:cloudflare`, then `np
 Mouse edge scrolling is on by default. Change it in **Settings → Controls → Pan at screen edges**.
 
 ## Build your base.
+
+**Build** and **Support** share the right panel. Use the double arrow to fold it or press **B** to open Build again. Select a building to see its health, current job and commands in a separate panel at the lower right. You can keep placing foundations while training vehicles. The minimap sits at the lower left. Selecting units shows their orders alongside it.
 
 New battles use a 5,600 × 5,600 map. Start with one Command Center and one Constructor. The tutorial adds a practice tank. The Command Center trains extra Constructors.
 
@@ -128,17 +130,17 @@ Use **Build → Fortify** to build walls, gates, bunkers, minefields or tank tra
 
 Build a **Repair Station** for $1,000 and supply 4 power. Select the station and set **Repair when below** for your ground vehicles. The default is 35% HP. Set it to 0% to disable automatic trips. Vehicles below the threshold travel to a powered station, repair to full health, then resume their orders or return to their post. Constructors keep their jobs and haulers keep their loads. Manual move or stop orders interrupt a trip. Low power suspends automatic service.
 
-To override the fleet threshold, select vehicles, open **Orders → Tactics** and choose **Apply limit**. Choose **Use fleet** to reset the selection. Vehicles leaving for repair at or below 25% health deploy a brief smoke screen. Close observers and scans can still spot them.
+To override the fleet threshold, select vehicles, open **Tactics** below the map and choose **Apply limit**. Choose **Use fleet** to reset the selection. Vehicles leaving for repair at or below 25% health deploy a brief smoke screen. Close observers and scans can still spot them.
 
 ## Movement and formations.
 
 Select units and choose **Save group** followed by a slot from 1 to 9. On desktop, use Ctrl with the number or Shift if the browser reserves Ctrl for tab switching. A new assignment replaces the contents of that slot. Tap a saved number to select the surviving members. Double-tap to center the view. Control groups are local and included in solo saves.
 
-**Orders → Tactics** offers Patrol, Defend area and Escort. For Patrol, choose two positions or hold Shift while adding intermediate points, up to eight in total. For Defend area, set the radius, then choose a center. Escort follows a friendly Hauler, Constructor or Longbow. A new move or hold order ends the assignment.
+Select combat units and open **Tactics** for Patrol, Defend area and Escort. For Patrol, choose two positions or hold Shift while adding intermediate points, up to eight in total. For Defend area, set the radius, then choose a center. Escort follows a friendly Hauler, Constructor or Longbow. A new move or hold order ends the assignment.
 
 Friendly vehicles approaching head-on steer aside before meeting. In a narrow pass a vehicle can pull over to let the other column through, then continue to its original destination. Crowding can still slow large formations.
 
-Under **Orders**, set **Autonomous mode** for your selected combat units. **Defend Base** assigns posts near your HQ. **Attack Bases** targets a rival HQ and chooses another when it falls. **Off** cancels the autonomous assignment. **Fire at will** starts enabled. Toggle it to limit fire to explicit orders. **Hold Position** stops movement and pursuit. **Attack** lets you designate a target or attack-move to a location.
+Below the map, set **Autonomous mode** for your selected combat units. **Defend Base** assigns posts near your HQ. **Attack Bases** targets a rival HQ and chooses another when it falls. **Off** cancels the autonomous assignment. **Fire at will** starts enabled. Toggle it to limit fire to explicit orders. **Hold Position** stops movement and pursuit. **Attack** lets you designate a target or attack-move to a location.
 
 Idle combat units automatically protect nearby workers, troops and structures. Up to three units intercept each visible intruder, then return to their posts. Others can still fire within range. A move or attack order takes priority. Use **Stop** or **X** to hold position until the next order.
 
@@ -160,7 +162,7 @@ Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4
 
 ## Battlefield and results.
 
-Wrecks burn briefly, then fade with craters and scorched earth over five minutes. These effects do not affect movement or construction. A busy map can recycle older marks. Open **Battle report** after a match to compare cumulative income, surviving combat strength by health-adjusted cost, combat unit losses and kills. The timeline includes research, first contact, attacks, retreats and destroyed structures. Older saves only record new samples.
+Wrecks, ruins, craters and scorched ground fade over 20 minutes of game time from the moment of impact. Pausing a solo battle pauses the fade. Flames and smoke still die down quickly. These effects do not affect movement or construction. Open **Battle report** after a match to compare cumulative income, surviving combat strength by health-adjusted cost, combat unit losses and kills. The timeline includes research, first contact, attacks, retreats and destroyed structures. Older saves only record new samples.
 
 ## Audio and progress.
 

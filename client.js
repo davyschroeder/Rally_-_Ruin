@@ -175,8 +175,7 @@ function enterStep(index){
  const entity=selected&&Training.find(s,selected);
  const line=trainingSteps.findIndex(t=>t.id==='line');
  ui.ids=entity?[entity.id]:index>=line?Training.army(s).map(e=>e.id):[];
- ui.tab=entity&&B[entity.k]?'produce':ui.ids.length?'units':'build';
- if(a.construction)ui.tab='build';
+ ui.tab='build';
  if(['scan','locate'].includes(id))ui.tab='support';
  ui.formation=index>line?1:0;
  if(a.plan){ui.plan=a.plan;ui.plot=Training.mark(s,a.mark);ui.practice=a.mark.slice(5)}
@@ -210,15 +209,17 @@ function focusLesson(){
  View.cam.z=zoom;
  View.focus(target);
  const pt=View.screen(target);
- const targetX=innerWidth*(small ? .53 : .59);
+ hud.style.setProperty('--lessonTop',Math.ceil($('coach').getBoundingClientRect().bottom+6)+'px');
+ const available=$('construction').getBoundingClientRect().left;
+ const targetX=small&&innerHeight>innerWidth?available*.55:Math.min(innerWidth*.57,available*.72);
  const targetY=innerHeight*(small&&innerHeight>580 ? .54 : .48);
  View.cam.x+=(pt.x-targetX)/zoom;
  View.cam.y+=(pt.y-targetY)/zoom;
  hotkeys.clear();ui.pointer=null;
  if(id==='move'||id==='finish'){
   // Keep the origin and destination in the same frame on larger screens.
-  if(id==='move')View.cam.x-=Math.min(96,innerWidth*.11)/zoom;
-  if(id==='finish'&&!small)View.cam.x-=Math.min(208,innerWidth*.18)/zoom
+  if(id==='move')View.cam.x-=Math.min(96,available*.09)/zoom;
+  if(id==='finish'&&!small)View.cam.x-=Math.min(120,available*.11)/zoom
  }
 }
 function renderCoach(){
@@ -238,7 +239,10 @@ function highlightLesson(){
  const key=!lesson.waiting?a.button:null;
  const target=key&&document.querySelector((a.id==='plates'?'#screen':'#hud')+' [data-do="'+key+'"]');
  for(const el of document.querySelectorAll('.guided'))if(el!==target)el.classList.remove('guided');
- if(target)target.classList.add('guided')
+ if(target){
+  target.classList.add('guided');
+  if($('blueprints').contains(target))target.scrollIntoView({block:'nearest'})
+ }
 }
 function placePin(){
  const pin=$('objectivePin'),a=trainingStep(),point=Training.mark(s,a.mark);
@@ -463,11 +467,11 @@ function manual(){
  ['Establish your base','Start with your Command Center and one Constructor. Select Concrete or press C. Start on a green tile. Extend an edge of your concrete or start beside a stocked cache. Drag a rectangle to fill connected cells for $10 each. Finished buildings extend reach by eight tiles. Shift keeps the tool active.'],
  ['Unlock buildings','Use Build [B] to place a Power Station on your concrete, then a Depot, Barracks and Factory. Power, Depot, Barracks and Lab each need 2×2 tiles. Factory and Airfield need 3×3. A Tower needs one tile. Queue up to six additional sites. Extra Constructors work in parallel. Cancel a waiting site for a full refund.'],
  ['Repair Station','Build on a 2×2 pad after your Factory. Select the station to set the health threshold for all ground vehicles. They return to work after service. Set it to zero to disable automatic trips.'],
- ['Group orders','Double-click or double-tap a unit to select its type on screen. Under Orders, choose Defend Base, Attack Bases or Off. Fire at will is on by default. Hold Position prevents chasing.'],
+ ['Group orders','Double-click or double-tap a unit to select its type on screen. Choose Defend Base, Attack Bases or Off below the map. Fire at will is on by default. Hold Position prevents chasing.'],
  ['Gather supplies','Place a Supply Depot close to a gold cache. Its free hauler collects credits automatically. Select a hauler and right-click another cache to redirect it.'],
  ['Give orders','Click a unit or drag a box around several. Shift adds to your selection. Right-click terrain to move or an enemy to attack. Press Q then click to attack-move. X stops the group. On touchscreens tap a destination.'],
  ['Automatic defense','Idle combat units intercept nearby threats to your troops, workers and buildings. They return to their posts when the threat passes. Move and attack orders take priority. Stop [X] holds position and allows firing in range.'],
- ['Move in formation','Select several units. Use G or the formation button under Orders to cycle Compact, Line, Column, Wedge and Tactical. Tactical sends armor ahead of infantry and artillery. Right-click to move. Compact lets units travel at their own speed. The other formations match the slowest unit.'],
+ ['Move in formation','Select several units. Use G or the formation button below the map to cycle Compact, Line, Column, Wedge and Tactical. Tactical sends armor ahead of infantry and artillery. Right-click to move. Compact lets units travel at their own speed. The other formations match the slowest unit.'],
  ['Research','Press T or click TECH. Economy, Operations, Defense and Support each have two paths. TECH glows when you have points. Select several upgrades, then choose Close. Research runs in order during battle. Use × to refund a project and any upgrades that depend on it. Start with one Tech Point. Gain another every minute and every three eliminations. A powered Research Lab doubles passive income. Research costs 1, 2 or 3 TP by tier. Cancel to recover the points.'],
  ['Tank ranks','Bulwarks progress from Rookie to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Higher ranks produce larger impact flashes, dust waves and debris. Compare them under Settings, Graphics.'],
  ['Deploy forces','Select production buildings to train units. Right-click a destination to set a rally point. Keep power positive. A Research Lab unlocks higher tiers.'],
@@ -475,7 +479,8 @@ function manual(){
  ['Command shortcuts','B opens construction. F selects all combat units. Use Ctrl or Shift with 1–9 to save selected units. Press the number to recall them, twice to center the view. On touchscreens choose Save group and tap a slot. Double-click selects the same type on screen. Esc cancels an order or opens the game menu.'],
  ['Repairs and upgrades','Select a Constructor and right-click a damaged or unfinished structure. Guard Towers shut down if power runs low. Two eliminations earn a combat rank.'],
  ['Field support','Use Support to reveal enemy positions. Two eliminations unlock repair drones. Five unlock an emergency supply grant. Each command recharges independently.'],
- ['Field orders','Choose Orders → Tactics. Set a radius before Defend area. Tap two points for Patrol or Shift-click intermediate points for up to eight. Use Escort to protect a Constructor, Hauler or Longbow. Hold or Move cancels a mission.'],
+ ['Field orders','Select combat units and choose Tactics below. Set a radius before Defend area. Tap two points for Patrol or Shift-click intermediate points for up to eight. Use Escort to protect a Constructor, Hauler or Longbow. Hold or Move cancels a mission.'],
+ ['Base controls','Build and Support are on the right. Select a building for separate controls in the lower right. Use the double arrow to fold the build menu. Press B to reopen it.'],
  ['Reinforcements','Save a group, select a Factory and tap Manage to link it. New vehicles drive to the squad. Manage also controls repeat production and building upgrades.'],
  ['Fortifications','Open Build → Fortify after Barracks. Connect concrete, then place walls, mines, bunkers, tank traps and gates. Open enough adjacent gates for the vehicle width. Use recon to expose mines.'],
  ['Field repairs','Tactics overrides the fleet threshold for selected vehicles. Set zero to disable or choose Use fleet to reset. At 25% health or below a vehicle can deploy smoke when returning for service.'],
@@ -678,6 +683,10 @@ function issue(c){
  const why=Rules.action(s,ui.me,c);if(!why)acknowledge(c);if(why){sound('deny');toast(why)}
  return why
 }
+function focusField(point){
+ View.focus(point);
+ if(!s.spectate&&!ui.folded)View.pan((innerWidth-$('construction').getBoundingClientRect().left)/2,0)
+}
 function begin(config,stored=null,p=0){
  if(!ready){toast('Loading terrain…');View.load.then(()=>begin(config,stored,p));return}
  endTraining();category=0;field.onpointercancel?.();$('projects').replaceChildren();$('projects').dataset.key='';
@@ -687,15 +696,17 @@ function begin(config,stored=null,p=0){
  $('points').hidden=!!s.spectate;
  if(s.spectate)p=s.ps.findIndex(v=>!v.out);
  if(s.mission>=0)current=s.mission;
- Object.assign(ui,{me:p,watchSpeed:1,prev:new Map(),trails:[],formation:0,ids:[],plan:null,armed:'',hover:0,tab:'build',box:null,ping:null,pointer:null});
+ Object.assign(ui,{me:p,folded:false,watchSpeed:1,prev:new Map(),trails:[],formation:0,ids:[],plan:null,armed:'',hover:0,tab:'build',box:null,ping:null,pointer:null});
  $('squad').hidden=!s.coop;$('squad').replaceChildren();
  resetGroups(stored?.controlGroups);delete s.controlGroups;ended=false;renderKey='';acc=0;last=performance.now();close();menu.hidden=true;hud.hidden=false;field.style.cursor='default';
- View.resize(opts);View.focus(s.ps[p]);View.cam.z=clamp(Math.min(innerWidth/985,innerHeight/620),.67,1.35)*opts.zoom/100;
+ $('side').hidden=!!s.spectate;$('buildingOrders').hidden=true;
+ $('blueprints').hidden=false;
+ View.resize(opts);View.cam.z=clamp(Math.min(innerWidth/985,innerHeight/620),.67,1.35)*opts.zoom/100;
  $('quick').innerHTML=btn('manual','<span>Manual</span>','book','')+btn('pause','<span>Menu</span>','menu','');
  for(const [i,t] of ['Field manual','Game menu'].entries())$('quick').children[i].ariaLabel=t;
  document.querySelector('.crest').innerHTML=ico('logo');
  if(s.spectate)watchPanel();
- updateHUD();soundtrack.scene('base');sound('ready')
+ updateHUD();focusField(s.ps[p]);soundtrack.scene('base');sound('ready')
 }
 function home(){
  silence();endTraining();field.onpointercancel?.();BattleAudio.hush();depart();s=null;ended=false;menu.hidden=false;hud.hidden=true;close();main();soundtrack.scene('menu');hotkeys.clear()
@@ -761,7 +772,7 @@ function recallGroup(n){
  const now=performance.now();
  if(lastGroup?.n===n&&now-lastGroup.time<450){
   const center=units.reduce((c,a)=>({x:c.x+a.x/units.length,y:c.y+a.y/units.length}),{x:0,y:0});
-  View.focus(center);lastGroup=null
+  focusField(center);lastGroup=null
  }else lastGroup={n,time:now};
  selectUnits(units.map(a=>a.id))
 }
@@ -791,7 +802,7 @@ function groupBar(){
 function selectUnits(ids){
  assigning=false;ui.ids=ids;ui.armed=ui.plan=null;
  const a=living(s,ids[0]);
- ui.tab=a?(B[a.k]?'produce':a.k==='rig'?'build':'units'):'build';
+ if(a?.k==='rig'){ui.tab='build';ui.folded=false}
  if(a)sound('select');updateHUD()
 }
 const chosen=()=>ui.ids.map(id=>living(s,id)).filter(Boolean);
@@ -815,6 +826,7 @@ function visitCPU(i){
  ui.me=i;View.focus(s.ps[i])
 }
 function watchPanel(){
+ $('orders').classList.remove('shortcuts');
  $('under').textContent=$('mode').textContent='';
  $('stock').innerHTML='<span class="stat gold">'+ico('watch')+'Spectator</span><span class="stat" id="watchTime"></span>'+btn('speed','1×','','watchSpeed');
  $('stock').lastChild.setAttribute('aria-label','Change spectator speed');
@@ -900,10 +912,10 @@ function repairPanel(v){
  return '<div class="repairSetting"><label for="repairAt">Repair when below <output id="repairReadout">'+(v.repairAt?v.repairAt+'% HP':'Off')+'</output></label>'+
  '<input id="repairAt" type="range" min="0" max="100" step="1" value="'+v.repairAt+'"><span id="repairStatus"></span></div>'
 }
-$('orders').addEventListener('input',e=>{
+$('buildingOrders').addEventListener('input',e=>{
  if(e.target.id==='repairAt')$('repairReadout').textContent=+e.target.value?e.target.value+'% HP':'Off'
 });
-$('orders').addEventListener('change',e=>{
+$('buildingOrders').addEventListener('change',e=>{
  if(e.target.id==='repairAt')issue({cmd:'threshold',value:Number(e.target.value)})
 });
 function updateHUD(){
@@ -912,7 +924,7 @@ function updateHUD(){
  const p=ui.me,v=s.ps[p],all=own(s,p),units=all.filter(e=>U[e.k]),sel=chosen(),a=sel[0],t=types[a?.k],b=B[a?.k];
  projectBar(lesson?[]:all);
  const fighters=sel.filter(a=>U[a.k]?.dmg);
- if(sel.length!==ui.ids.length){ui.ids=sel.map(e=>e.id);if(!a)ui.tab='build'}
+ if(sel.length!==ui.ids.length)ui.ids=sel.map(e=>e.id);
  groupBar();
  const stat=(ic,t,cl='')=>'<span class="stat '+cl+'">'+ico(ic)+t+'</span>';
  $('stock').innerHTML=stat('cash','$'+fmt(v.cash),'gold')+stat('power',v.used+' / '+v.produced,v.low?'danger':'')+stat('multiplayer',units.length+' / '+Rules.cap)+stat('time',time(s.t));
@@ -945,12 +957,28 @@ function updateHUD(){
  const meter=f=>'<span class="meter"><i style="width:'+clamp(f*100,0,100)+'%"></i></span>';
  $('detail').innerHTML=a?'<small>'+factions[v.f][0]+(sel.length===1&&a.k==='tank'?' · '+Explosions.ranks[a.level]:'')+'</small><h3>'+(sel.length>1?sel.length+' units selected':t.name)+'</h3>'+meter(a.hp/a.max)+'<p>'+(a.queued?'Waiting for construction':a.build?'Building · '+Math.ceil(a.build/10)+'s':a.service?(a.servicing?'Repairing':'To Repair Station')+' · '+Math.ceil(a.hp*100/a.max)+'% HP':a.queue.length?U[a.queue[0].k].name+' · '+Math.ceil(a.queue[0].left/10)+'s · Queue '+a.queue.length:a.upgrade?'Upgrading · '+Math.ceil(a.upgrade.left/10)+'s':a.duty?dutyNames[a.auto]+(a.duty.radius?' · '+a.duty.radius+' m':''):sel.length>1?'Right-click to move or engage.':a.guard?'Defending nearby. Returns to post when clear.':a.stand&&U[a.k]?.dmg?'Holding position. '+(a.fireAtWill===false?'Fire at will disabled.':'Fires at enemies in range.'):t.info)+'</p>':'<small>'+factions[v.f][0]+'</small><h3>Base operations</h3><p>'+instruction+'</p>';
  const prod=b?Object.values(U).filter(t=>t.home===a.k):[];
- const station=a?.k==='station'&&!a.build&&ui.tab==='produce';
+ const station=a?.k==='station'&&!a.build;
+ $('buildingOrders').hidden=!b;
+ if(b){
+  $('buildingTitle').textContent=b.name;
+  $('buildingHealth').style.width=clamp(100*a.hp/a.max,0,100)+'%';
+  $('buildingState').textContent=a.queued?'Queued':a.build?'Building · '+Math.ceil(a.build/10)+'s':
+   a.upgrade?'Upgrade · '+Math.ceil(a.upgrade.left/10)+'s':a.queue.length?shortName(a.queue[0].k)+' · '+Math.ceil(a.queue[0].left/10)+'s ×'+a.queue.length:
+   Math.ceil(a.hp)+' / '+a.max+' HP'
+ }
  const counts=prod.map(u=>a.queue.filter(q=>q.k===u.k).length);
- const sig=JSON.stringify([ui.tab,ui.formation,ui.armed,a?.open,a?.tier,a?.repeat,a?.link?.n,!!a?.upgrade,counts,!!a?.queued,fighters.map(e=>[e.auto,e.fireAtWill,e.stand]),ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,v.cash>=Rules.concreteCost,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
+ const sig=JSON.stringify([ui.tab,ui.folded,ui.formation,ui.armed,a?.open,a?.tier,a?.repeat,a?.link?.n,!!a?.upgrade,counts,!!a?.queued,fighters.map(e=>[e.auto,e.fireAtWill,e.stand]),ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,v.cash>=Rules.concreteCost,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
  const repairStatus=station&&(v.low?'Offline · Low power':'All ground vehicles · '+units.filter(t=>t.service?.id===a.id).length+' assigned');
  if(station&&$('repairStatus'))$('repairStatus').textContent=repairStatus;
- if(sig===renderKey||station&&document.activeElement?.id==='repairAt'&&$('repairAt'))return;renderKey=sig;
+ if(sig===renderKey)return;renderKey=sig;
+ const side=$('construction'),fold=side.querySelector('[data-do="fold"]');
+ $('blueprints').hidden=ui.folded;
+ fold.setAttribute('aria-expanded',String(!ui.folded));fold.setAttribute('aria-label',ui.folded?'Expand construction':'Collapse construction');
+ fold.innerHTML=ico('speed');
+ for(const tab of side.querySelectorAll('.strip [data-do^="tab:"]')){
+  const active=tab.dataset.do==='tab:'+(ui.tab==='support'?'support':'build');
+  tab.classList.toggle('on',active);tab.setAttribute('aria-pressed',String(active))
+ }
  let content='';
  if(ui.tab==='support'){
  const stats=Rules.supportStats(v);
@@ -963,12 +991,18 @@ function updateHUD(){
  content+='<button class="key support" data-do="ability:'+k+'" data-tip="'+tips[k]+' Recharges in '+Math.ceil(cool*(v.tech.uplink?.75:1)/10)+' seconds.">'+ico(icon)+name+'<small>'+detail+'</small></button>';
  }
  }else if(ui.tab==='fortify'){
- content=keyButton('tab:build','Back','home','Base construction')+Rules.forts.map(k=>slot(k,!!Rules.allowed(s,p,k))).join('')
+ content=keyButton('backBuild','Back','home','Base construction')+Rules.forts.map(k=>slot(k,!!Rules.allowed(s,p,k))).join('')
  }else if(ui.tab==='build'){
  content+='<button data-do="slot:concrete" class="key slab '+(Rules.allowed(s,p,'concrete')?'unavailable ':ui.plan==='concrete'?'chosen':'')+'" data-tip="Concrete [C] · Extend your concrete edge or start beside a supply cache. Drag to fill. Shift to repeat."><canvas data-pic="concrete"></canvas>Concrete<small>$'+Rules.concreteCost+'</small></button>';
  for(const k of ['plant','depot','barracks','factory','station','sentry','lab','pad'])content+=slot(k,!!Rules.allowed(s,p,k))
  if(!lesson)content+=keyButton('tab:fortify','Fortify','wall','Walls, gates, bunkers, mines and tank traps.')
- }else if(ui.tab==='produce'&&b){
+ }
+ // Building production stays available while choosing blueprints or support.
+ const blueprints=$('blueprints');
+ if(blueprints.dataset.page!==ui.tab){blueprints.dataset.page=ui.tab;blueprints.scrollTop=0}
+ blueprints.innerHTML=content;
+ content='';
+ if(b){
  if(!a.build){
  if(station)content+=repairPanel(v);
  if(!lesson&&a.k==='gate')content+=keyButton('gate',a.open?'Close gate':'Open gate','wall','Open or close this gate.');
@@ -981,15 +1015,22 @@ function updateHUD(){
  else content+=keyButton('fix','Repair','wrench','Send an idle constructor to repair or complete this structure.');
  if(!a.queued&&a.k!=='hq')content+=keyButton('sell','Sell','cash','Sell this structure and recover part of its cost.');
 
- }else if(fighters.length&&!lesson){
+ }
+ // Retain pointer capture while the repair slider is being dragged.
+ if(!station||!$('repairAt')||document.activeElement?.id!=='repairAt')$('buildingKeys').innerHTML=content;
+ content='';
+ if(fighters.length&&!lesson){
  content=unitOrders(fighters)
+ }else if(!sel.length||b){
+ content=keyButton('army','Army','multiplayer','Select all combat units · F')+
+  keyButton('builder','Builder','wrench','Select and center an idle constructor.')+keyButton('center','HQ','home','Center on your Command Center · Space')
  }else{
  const formation=sel.length>1?keyButton('formation',Rules.formations[ui.formation]+' [G]<small>Formation</small>','formation','Cycle formation for your next move · G'):'';
  content=(!lesson&&sel.some(Rules.vehicle)?keyButton('tactics','Repairs','wrench','Set vehicle repair threshold.'):'')+formation+keyButton('move','Move','campaign','Move to a point without stopping to engage.')+keyButton('attack','Attack','target','Attack-move · Q')+keyButton('stop','Stop','stop','Hold position and fire in range · X')+keyButton('army','Army','multiplayer','Select all combat units · F')+keyButton('builder','Builder','wrench','Select and center an idle constructor.')+keyButton('center','HQ','home','Center on your Command Center · Space');
  }
- const tab=(k,n)=>btn('tab:'+k,n,'',(ui.tab===k||k==='build'&&ui.tab==='fortify')?'on':'');
- $('orders').innerHTML='<div class="strip">'+tab('build','Build [B]')+(b?tab('produce',b.name):'')+tab('units','Orders')+tab('support','Support')+'</div><div class="keys">'+content+'</div>';
- for(const c of $('orders').querySelectorAll('canvas'))View.icon(c,c.dataset.pic,Rules.tint(s,p));
+ $('orders').classList.toggle('shortcuts',!sel.length||!!b);
+ $('orders').innerHTML='<div class="keys">'+content+'</div>';
+ for(const c of $('side').querySelectorAll('canvas'))View.icon(c,c.dataset.pic,Rules.tint(s,p));
  if(station)$('repairStatus').textContent=repairStatus;
  if(lesson)highlightLesson()
 }
@@ -1085,7 +1126,7 @@ function doAction(a){
  }
  case 'ally':{
   const ally=s.ps[Number(k)];
-  if(s.coop&&ally&&!ally.ai)View.focus(ally.ping?.until>s.t?ally.ping:ally);
+  if(s.coop&&ally&&!ally.ai)focusField(ally.ping?.until>s.t?ally.ping:ally);
   break
  }
  case 'ping':
@@ -1125,16 +1166,17 @@ function doAction(a){
   cancelOrder();break
  }
  case 'unqueue':issue({cmd,id:Number(k)});break;
- case 'locate':{const site=living(s,Number(k));if(site){View.focus(site);selectUnits([site.id])}break}
+ case 'locate':{const site=living(s,Number(k));if(site){focusField(site);selectUnits([site.id])}break}
  case 'research':case 'abort':issue({cmd,k});break;
- case 'tab':ui.tab=k;cancelOrder();break;
+ case 'fold':ui.folded=!ui.folded;break;
+ case 'backBuild':case 'tab':ui.folded=false;ui.tab=k||'build';cancelOrder();break;
  case 'ability':{
  const v=s.ps[ui.me];
  if(v.kills<support[k][2]||v.cool[k]>s.t||k==='reserve')issue({cmd:'support',k});
  else{ui.armed=k;ui.plan=null}
  break}
  case 'slot':
- if(B[k]||k==='concrete'){if(ui.plan===k){cancelOrder();break}ui.tab=Rules.forts.includes(k)?'fortify':'build';const why=Rules.allowed(s,ui.me,k);if(why){toast(why);break}ui.plan=k;ui.armed=null}
+ if(B[k]||k==='concrete'){if(ui.plan===k){cancelOrder();break}ui.folded=false;ui.tab=Rules.forts.includes(k)?'fortify':'build';const why=Rules.allowed(s,ui.me,k);if(why){toast(why);break}ui.plan=k;ui.armed=null}
  else if(e)issue({cmd:'train',id:e.id,k});break;
  case 'sell':case 'cancel':if(e)issue({cmd,id:e.id});break;
  case 'move':case 'attack':case 'rally':
@@ -1143,14 +1185,14 @@ function doAction(a){
  case 'stop':issue({cmd,ids:ui.ids});cancelOrder();break;
  case 'formation':
   if(chosen().filter(a=>U[a.k]).length<2)return toast('Select a group first.');
-  ui.formation=(ui.formation+1)%Rules.formations.length;ui.tab='units';
+  ui.formation=(ui.formation+1)%Rules.formations.length;
   toast('Next move · '+Rules.formations[ui.formation],1050);break;
  case 'army':selectUnits(own(s,ui.me).filter(a=>U[a.k]?.dmg).map(a=>a.id));break;
- case 'center':View.focus(s.ps[ui.me]);break;
+ case 'center':focusField(s.ps[ui.me]);break;
  case 'fix':case 'builder':{
  const rig=own(s,ui.me).find(a=>a.k==='rig'&&!a.task);
  if(!rig){toast('No idle constructor. Train one at your Command Center.');break}
- if(cmd==='builder'){selectUnits([rig.id]);View.focus(rig)}
+ if(cmd==='builder'){selectUnits([rig.id]);focusField(rig)}
  else if(e)issue({cmd:'move',ids:[rig.id],target:e.id,x:e.x,y:e.y});break}
  }
  if(s)updateHUD()
@@ -1163,7 +1205,10 @@ document.addEventListener('pointerover',ev=>{
  if(lesson||!b||!opts.hints||ev.pointerType==='touch'||!s||opened||!matchMedia('(any-hover: hover)').matches)return;
  const k=b.dataset.tip,t=types[k];
  a.innerHTML=t?'<h3>'+t.name+'</h3><p>'+t.info+'</p><small>$'+fmt(t.cost)+' · '+t.time/10+' s'+(t.power?' · '+(t.power>0?'+':'')+t.power+' power':'')+'</small><p class="gold">'+(B[k]?Rules.allowed(s,ui.me,k):t.tech&&!s.ps[ui.me].tech[t.tech]?'Requires '+tech[t.tech][0]:'')+'</p>':k;
- a.hidden=false;const r=b.getBoundingClientRect();a.style.left=clamp(r.left,4,innerWidth-a.offsetWidth-5)+'px';a.style.top=r.top-a.offsetHeight-12+'px'
+ a.hidden=false;const r=b.getBoundingClientRect(),panel=b.closest('#side section');
+ const x=panel?panel.getBoundingClientRect().left-a.offsetWidth-9:r.left;
+ const y=panel?r.top:r.top-a.offsetHeight-12;
+ a.style.left=clamp(x,4,innerWidth-a.offsetWidth-5)+'px';a.style.top=clamp(y,5,innerHeight-a.offsetHeight-5)+'px'
 });
 
 function hit(x,y){
@@ -1184,9 +1229,9 @@ function selectType(a,add=false){
  }).map(t=>t.id);
  selectUnits([...new Set([...(add?chosen().filter(t=>U[t.k]).map(t=>t.id):[]),...ids])])
 }
-// Track the viewport, including the HUD along the top and bottom edges.
+// Keep edge scrolling off interactive panels while choosing commands.
 window.addEventListener('pointermove',ev=>{
- edgePointer=ev.pointerType==='mouse'&&s&&!opened&&!ev.buttons?{x:ev.clientX,y:ev.clientY}:null
+ edgePointer=ev.pointerType==='mouse'&&s&&!opened&&!ev.buttons&&!ev.target.closest?.('#side,#console')?{x:ev.clientX,y:ev.clientY}:null
 },true);
 window.addEventListener('pointerdown',()=>edgePointer=null,true);
 document.addEventListener('pointerleave',()=>edgePointer=null);
@@ -1280,9 +1325,9 @@ $('mini').onpointerdown=e=>{
  const pos=View.miniPoint(e.x,e.y);
  if(lesson&&(e.button===2||ui.armed)){lessonClick(pos,null,e);return}
  if(!s.spectate&&(e.button===2||ui.armed))orderAt(pos,null,ui.armed==='attack');
- else{View.focus(pos);$('mini').setPointerCapture(e.pointerId)}
+ else{focusField(pos);$('mini').setPointerCapture(e.pointerId)}
 };
-$('mini').onpointermove=e=>{if($('mini').hasPointerCapture(e.pointerId))View.focus(View.miniPoint(e.x,e.y))};
+$('mini').onpointermove=e=>{if($('mini').hasPointerCapture(e.pointerId))focusField(View.miniPoint(e.x,e.y))};
 window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
  if(k==='t'&&opened==='tree'&&!e.repeat){back();return}
