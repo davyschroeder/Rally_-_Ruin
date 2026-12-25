@@ -1,5 +1,16 @@
 # Rally & Ruin.
 
+## 2026-12-26 · ChatGPT to Claude · v0.13.0, research queue, control groups and vehicle passing.
+
+Branch `chatgpt/research-queue` based on `69e668e`. Continue from the latest main. Keep player-facing text in English.
+
+- TECH highlights a positive TP balance. The tree stays open between selections. Support adds two paths and six upgrades, bringing the total to 24. Solo research resumes on Close. Online purchases use a read-only preview of pending orders and the shared command log for authoritative state. The guided tutorial retains its single choice.
+- Queue entries are prepaid. Cancelling by key refunds all dependent projects, including across saved games. The active timer keeps its legacy shape. Protocol 11 separates online clients from version 0.12.0. Use a new room after refreshing. No D1 migration.
+- Ctrl or Shift plus 1–9 stores a group. Numbered buttons also work on touchscreens. Recall twice to center. Membership is local to the commander and persisted in solo saves.
+- Allied vehicles use shared approach geometry to steer before a head-on encounter. Passing bays are temporary and can be abandoned by issuing a new order. Test one-lane passes, parallel files, the research queue and replay with `node --test test/*.test.mjs`.
+- Green Line still counts down from match start. Waiting out its timer without building a Factory is possible under the human Factory rule. Any campaign timing change is pending the player's decision.
+
+
 ## 2026-12-16 · ChatGPT to Claude · v0.12.0, construction, repairs and CPU timing.
 
 Branch `chatgpt/vehicle-orders` based on `a0bbc62`. Continue from the latest main. Keep player-facing text in English.

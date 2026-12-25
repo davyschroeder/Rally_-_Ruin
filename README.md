@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.12.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.13.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -83,7 +83,7 @@ To check the bundle without publishing, run `npm run build:cloudflare`, then `np
 | Select all combat units | F |
 | Construction / tech tree | B / T |
 | Lay a concrete foundation | C, then tap one tile or drag a rectangle. Hold Shift to repeat |
-| Store / recall a control group | Ctrl + 1–9 / 1–9 |
+| Store / recall a control group | Ctrl + 1–9 or Shift + 1–9 to save. Press the number to recall, twice to center. |
 | Pan / zoom | Move the mouse to the screen edge, WASD, arrows, middle-drag / mouse wheel |
 | Return to headquarters | Space |
 | Cancel an order or open the game menu | Esc |
@@ -114,13 +114,17 @@ Older solo saves keep their terrain, positions and structures. Start a new match
 
 Keep the Command Center alive. A Supply Depot includes a hauler. The gold caches are finite. A Constructor builds and repairs structures. Build a Vehicle Factory and a Research Lab to reach the advanced branches of the tech tree. Maintain power to keep towers firing and queues moving. In the Support tab, use a recon sweep to scout. Repair drones and emergency credit grants unlock at two and five eliminations.
 
-The game has three factions with different bonuses, nine structures, eight unit types, eighteen technologies and three support powers. A unit gains a rank every two eliminations, up to three. Each rank increases its damage.
+The game has three factions with different bonuses, nine structures, eight unit types, twenty-four technologies and three support powers. A unit gains a rank every two eliminations, up to three. Each rank increases its damage.
 
 ## Vehicle repairs.
 
 Build a **Repair Station** for $1,000 and supply 4 power. Select the station and set **Repair when below** for your ground vehicles. The default is 35% HP. Set it to 0% to disable automatic trips. Vehicles below the threshold travel to a powered station, repair to full health, then resume their orders or return to their post. Constructors keep their jobs and haulers keep their loads. Manual move or stop orders interrupt a trip. Low power suspends automatic service.
 
 ## Movement and formations.
+
+Select units and choose **Save group** followed by a slot from 1 to 9. On desktop, use Ctrl with the number or Shift if the browser reserves Ctrl for tab switching. A new assignment replaces the contents of that slot. Tap a saved number to select the surviving members. Double-tap to center the view. Control groups are local and included in solo saves.
+
+Friendly vehicles approaching head-on steer aside before meeting. In a narrow pass a vehicle can pull over to let the other column through, then continue to its original destination. Crowding can still slow large formations.
 
 Under **Orders**, set **Autonomous mode** for your selected combat units. **Defend Base** assigns posts near your HQ. **Attack Bases** targets a rival HQ and chooses another when it falls. **Off** cancels the autonomous assignment. **Fire at will** starts enabled. Toggle it to limit fire to explicit orders. **Hold Position** stops movement and pursuit. **Attack** lets you designate a target or attack-move to a location.
 
@@ -132,7 +136,11 @@ Follow the gaps in the sandstone ridges of Cinder Pass, forested bluffs of Eden 
 
 ## Research and tank ranks.
 
-Choose **Economy**, **Operations** or **Defense**. Each category contains two paths of three upgrades. Work down a path to unlock the next tier. A completed Research Lab is required for tiers II and III.
+Choose **Economy**, **Operations**, **Defense** or **Support**. Each category contains two paths of three upgrades. Support adds faster utility production, stronger repair drones, larger supply grants and three vision upgrades. The TECH button glows while you have points. A gold dot on a category means it has an affordable upgrade available.
+
+Select upgrades in any category to add them to one research queue. You can schedule a full path in order if you have enough points and a finished Research Lab for tiers II and III. Points are spent when you schedule a project. Use **×** in the queue to cancel a project and refund its cost along with any dependent projects. Other branches keep their places. On small screens swipe the queue sideways.
+
+Choose **Close** or press **T** or **Esc** when ready. Solo action and research pause while the panel is open. Online battles keep running. The tutorial takes you straight back to the guided exercise after its one required upgrade.
 
 During a match, press **T** or click **TECH ★** in the top bar to open Research. Start with 1 Tech Point. Earn another every 60 seconds of game time and every three eliminations. A powered Research Lab reduces the passive interval to 30 seconds. Additional labs give no further speed bonus. Each upgrade costs 1, 2 or 3 TP according to tier. Cancel an active project to recover the points. Research leaves your credits untouched.
 
