@@ -384,3 +384,50 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  #groups .assignGroup{font-size:14px}
 }
 @media(min-width:1031px) and (max-height:600px){#groups{top:42px}}
+
+/* Field controls and battle telemetry */
+.categories{grid-template-columns:repeat(5,minmax(0,1fr))}
+.categories .tab{font-size:clamp(13px,1.54vw,17px);gap:5px;letter-spacing:0}
+.keys .slab{grid-column:span 1}
+.keys:has([data-do="manage"]),.keys:has([data-do="tab:build"]){overflow-x:auto;touch-action:pan-x}
+.keys:has([data-do="manage"]) .key,.keys:has([data-do="tab:build"]) .key{min-width:60px}
+.keys .repairSetting{min-width:175px}
+.fieldPanel{width:min(580px,95vw)}
+.fieldPanel h3,.report h3{margin:18px 0 9px;color:var(--accent);font:700 21px Barlow;text-transform:uppercase;letter-spacing:1px}
+.fieldPanel h3:first-child{margin-top:0}
+.fieldPanel p,.report p{font-size:15px;line-height:1.38;margin:10px 0;color:#c3d0d0}
+.fieldRow,.metrics{display:flex;gap:6px;flex-wrap:wrap}
+.fieldRow .btn,.metrics .tab{flex:1;padding:9px 10px;white-space:nowrap;letter-spacing:.35px;font-size:17px}
+.activeChoice,.metrics .on,.btn.review{color:var(--accent);background:#ffad2e18;border-color:#ffc064b0}
+.btn.review{width:100%;margin:12px 0 8px}
+.fieldRange{display:block;font:600 16px Barlow;letter-spacing:.5px;text-transform:uppercase;margin-top:12px}
+.fieldRange output{float:right;color:#9af7df}
+.fieldRange input{display:block;width:100%;accent-color:var(--accent);height:29px;touch-action:none}
+#radioText{position:fixed;z-index:11;bottom:32%;left:50%;transform:translateX(-50%);background:#071013d9;padding:5px 12px;color:#e4fffa;border-left:2px solid #6be4db;pointer-events:none;max-width:90vw;font:600 17px Barlow;white-space:nowrap}
+.report{width:min(740px,95vw)}
+.plot{position:relative;background-color:#0e1518;background-image:linear-gradient(#51646940 1px,transparent 1px),linear-gradient(90deg,#51646936 1px,transparent 1px);background-size:10% 25%;border-bottom:1px solid #fff3}
+.plot svg{display:block;height:clamp(110px,22vh,210px);width:100%}
+.plot span{position:absolute;top:3px;left:4px;padding:3px;color:#ffe4ad;background:#0e1518c4;font:12px monospace}
+.axis,.totals div{display:flex;justify-content:space-between}
+.axis{margin:6px 0 14px;font:12px monospace;color:#cad3d6}
+.totals{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.totals div,.report li{font:600 17px Barlow;background:#ffffff06;padding:8px 11px}
+.report ol{list-style:none;padding:0;margin:0}
+.report li{display:grid;grid-template-columns:62px 1fr 1.5fr;align-items:center;margin-bottom:3px;gap:5px}
+.report li time{font:13px monospace;color:#b8c5cb}
+@media(max-width:850px){
+ .categories .tab{flex-direction:column;gap:3px;padding-inline:0;font-size:clamp(11px,3.35vw,15px)}
+ .categories .ico{display:none}
+}
+@media(max-width:610px){
+ #hud #mode{white-space:normal}
+ .metrics .tab,.fieldRow .btn{font-size:14px;padding-inline:5px;letter-spacing:0}
+ .fieldRow .btn .ico{display:none}
+ .totals{grid-template-columns:1fr}
+ .report li{grid-template-columns:44px 1fr 1.1fr;font-size:15px;padding:6px}
+ .keys:has([data-do="manage"]):not(:has(.repairSetting)),.keys:has([data-do="tab:build"]){display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:3px}
+ #hud:has(.keys [data-do="manage"]),#hud:has(.keys [data-do="tab:build"]){--dock:154px}
+ .keys:has([data-do="manage"]) .key,.keys:has([data-do="tab:build"]) .key{min-height:0;font-size:12px;gap:0}
+ .keys:has([data-do="manage"]) .key canvas,.keys:has([data-do="tab:build"]) .key canvas{height:calc(100% - 23px)}
+ .key[data-do="tab:build"] .ico,.keys:has([data-do="manage"]) .key .ico{height:18px}
+}

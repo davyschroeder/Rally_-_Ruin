@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.13.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.14.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -41,6 +41,8 @@ Choose **Multiplayer → Co-op**. The host chooses a map, one or two enemy CPUs,
 Each player controls a separate base, army, economy and research queue. Your team shares vision and recon scans. You can repair a teammate’s completed structures with a Constructor and heal their units with Repair drones. There is no friendly fire. Press **V** or **Ping** and click the battlefield or minimap to mark a target for six seconds. Click a teammate’s name to jump to their ping or base. If your HQ falls, you can spectate. The team wins by eliminating every CPU HQ and loses when its last HQ falls.
 
 Choose **Easy**, **Normal**, **Hard** or **Extreme** in **Settings → Game**, Campaign, Skirmish or Co-op. The default is Normal. Harder levels shorten the attack timers, speed up production and raise army limits. A CPU sends six or more units together and keeps at least two defenders at home on Easy and Normal or three on Hard and Extreme. It delays departures during a raid, repairs damaged structures and can replace a lost hauler. Each group moves at the pace of its slowest member. Extreme also gives each CPU an extra tank. A change in the pause menu affects new games. Saved games, the next mission after a victory and running multiplayer matches retain their current difficulty. Training is untimed.
+
+At higher difficulties CPUs more often adjust their production to scouted units, evaluate different approaches to the base, vary intervals according to funds and local forces, retreat after losses and raid supply lines. The four-minute Green Line clock starts on completion of your first Factory.
 
 In Campaign and Play vs CPU, opponents can defend immediately. The first attack requires the first completed **human Vehicle Factory**. In co-op the first human teammate to finish one starts the shared clock. A CPU Factory has no effect on that clock. Subsequent opponents wait an extra 8.5 seconds per seat. A ready group still needs enough troops and a secure base. The clock continues if the Factory is later sold or destroyed.
 
@@ -114,15 +116,25 @@ Older solo saves keep their terrain, positions and structures. Start a new match
 
 Keep the Command Center alive. A Supply Depot includes a hauler. The gold caches are finite. A Constructor builds and repairs structures. Build a Vehicle Factory and a Research Lab to reach the advanced branches of the tech tree. Maintain power to keep towers firing and queues moving. In the Support tab, use a recon sweep to scout. Repair drones and emergency credit grants unlock at two and five eliminations.
 
-The game has three factions with different bonuses, nine structures, eight unit types, twenty-four technologies and three support powers. A unit gains a rank every two eliminations, up to three. Each rank increases its damage.
+The game has three factions with different bonuses, fourteen structures, eight unit types, twenty-four shared technologies, four exclusive technologies for each faction and three support powers. A unit gains a rank every two eliminations, up to three. Each rank increases its damage.
+
+## Production and fortifications.
+
+Select a completed building and choose **Manage**. Levels 2 and 3 increase durability and improve the building's function. A producer can repeat one unit when its queue empties. It waits for funds and capacity before charging. Turning repeat off leaves prepaid orders in place. In a Vehicle Factory, link a saved group to send new vehicles to its members. Selecting a group remains local. Linking sends the selected group IDs through the shared command log.
+
+Use **Build → Fortify** to build walls, gates, bunkers, minefields or tank traps on connected concrete. Each uses one tile. Use Shift to place more. A gate opens to both sides and cannot close on a unit. For a wide crossing, open several adjacent gates. Infantry can walk through tank traps. Recon reveals hostile mines. Each minefield is consumed when enemy ground units trigger it.
 
 ## Vehicle repairs.
 
 Build a **Repair Station** for $1,000 and supply 4 power. Select the station and set **Repair when below** for your ground vehicles. The default is 35% HP. Set it to 0% to disable automatic trips. Vehicles below the threshold travel to a powered station, repair to full health, then resume their orders or return to their post. Constructors keep their jobs and haulers keep their loads. Manual move or stop orders interrupt a trip. Low power suspends automatic service.
 
+To override the fleet threshold, select vehicles, open **Orders → Tactics** and choose **Apply limit**. Choose **Use fleet** to reset the selection. Vehicles leaving for repair at or below 25% health deploy a brief smoke screen. Close observers and scans can still spot them.
+
 ## Movement and formations.
 
 Select units and choose **Save group** followed by a slot from 1 to 9. On desktop, use Ctrl with the number or Shift if the browser reserves Ctrl for tab switching. A new assignment replaces the contents of that slot. Tap a saved number to select the surviving members. Double-tap to center the view. Control groups are local and included in solo saves.
+
+**Orders → Tactics** offers Patrol, Defend area and Escort. For Patrol, choose two positions or hold Shift while adding intermediate points, up to eight in total. For Defend area, set the radius, then choose a center. Escort follows a friendly Hauler, Constructor or Longbow. A new move or hold order ends the assignment.
 
 Friendly vehicles approaching head-on steer aside before meeting. In a narrow pass a vehicle can pull over to let the other column through, then continue to its original destination. Crowding can still slow large formations.
 
@@ -130,23 +142,29 @@ Under **Orders**, set **Autonomous mode** for your selected combat units. **Defe
 
 Idle combat units automatically protect nearby workers, troops and structures. Up to three units intercept each visible intruder, then return to their posts. Others can still fire within range. A move or attack order takes priority. Use **Stop** or **X** to hold position until the next order.
 
-Select multiple units, press **G** to choose a formation, then right-click a destination. Compact lets units travel at their own speeds. Line, Column and Wedge set a common speed limit based on the slowest unit. Routes can split around an obstacle. Each unit looks for its own parking spot near the destination.
+Select multiple units, press **G** to choose a formation, then right-click a destination. Compact lets units travel at their own speeds. Tactical places armor in front, infantry in the middle and artillery behind. Line, Column, Wedge and Tactical set a common speed limit based on the slowest unit. Routes can split around an obstacle. Each unit looks for its own parking spot near the destination.
 
 Follow the gaps in the sandstone ridges of Cinder Pass, forested bluffs of Eden Valley or ice spurs of Frostline. The highway and its side trails follow clear ground through the passes. You can see roads and barriers on the minimap. Roads are landmarks with normal movement speed. Start a new match to see the network. Old saves keep their original obstacles without overlaying new roads. Ground units steer around them, structures, construction sites, rocks, trees, stocked supply caches and parked units. Aircraft can fly over them. Short grass and gravel are passable. The dashed lines show the current planned route and the rings show the group's target positions. Vehicle tracks fade after a few seconds. Disable **Smoke, dust and explosions** in Graphics to turn off tracks and dust.
 
 ## Research and tank ranks.
 
-Choose **Economy**, **Operations**, **Defense** or **Support**. Each category contains two paths of three upgrades. Support adds faster utility production, stronger repair drones, larger supply grants and three vision upgrades. The TECH button glows while you have points. A gold dot on a category means it has an affordable upgrade available.
+The fifth tab is unique to your faction. Atlas unlocks armor and ordnance, Sunward improves logistics and power, and Vesper gains mobility and concealment. **Economy**, **Operations**, **Defense** and **Support** each contain two shared paths of three upgrades. Support adds faster utility production, stronger repair drones, larger supply grants and three vision upgrades. The TECH button glows while you have points. A gold dot on a category means it has an affordable upgrade available.
 
 Select upgrades in any category to add them to one research queue. You can schedule a full path in order if you have enough points and a finished Research Lab for tiers II and III. Points are spent when you schedule a project. Use **×** in the queue to cancel a project and refund its cost along with any dependent projects. Other branches keep their places. On small screens swipe the queue sideways.
 
 Choose **Close** or press **T** or **Esc** when ready. Solo action and research pause while the panel is open. Online battles keep running. The tutorial takes you straight back to the guided exercise after its one required upgrade.
 
-During a match, press **T** or click **TECH ★** in the top bar to open Research. Start with 1 Tech Point. Earn another every 60 seconds of game time and every three eliminations. A powered Research Lab reduces the passive interval to 30 seconds. Additional labs give no further speed bonus. Each upgrade costs 1, 2 or 3 TP according to tier. Cancel an active project to recover the points. Research leaves your credits untouched.
+During a match, press **T** or click **TECH ★** in the top bar to open Research. Start with 1 Tech Point. Earn another every 60 seconds of game time and every three eliminations. A powered Research Lab reduces the passive interval to 30 seconds. Upgrading a Lab shortens that interval to 20 or 15 seconds. Only the strongest Lab counts. Each upgrade costs 1, 2 or 3 TP according to tier. Cancel an active project to recover the points. Research leaves your credits untouched.
 
 Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Each promotion increases the size and duration of the visual burst. Elite and Ace add secondary flashes. Compare the four ranks in **Settings → Graphics → Tank impacts**. Rank has no effect on audio. The existing combat bonuses are unchanged.
 
+## Battlefield and results.
+
+Wrecks burn briefly, then fade with craters and scorched earth over five minutes. These effects do not affect movement or construction. A busy map can recycle older marks. Open **Battle report** after a match to compare cumulative income, surviving combat strength by health-adjusted cost, combat unit losses and kills. The timeline includes research, first contact, attacks, retreats and destroyed structures. Older saves only record new samples.
+
 ## Audio and progress.
+
+**Settings → Audio → Unit voices** controls spoken confirmations and attack warnings. Voice selection and pronunciation depend on browser speech support and installed English voices. Captions remain available if speech is unsupported. Zero volume or Mute disables both.
 
 Surveillance Protocol plays in the main menu. During base building, Watchful Silence and Radio Silence sometimes leave 15–30 seconds of quiet between tracks. Wind and game effects continue. Choose **Settings → Audio → Play** or **Next** to skip a break.
 

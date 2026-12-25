@@ -35,6 +35,7 @@ test('research costs, queue refunds, unlocks and low power',()=>{
  assert.match(action(s,0,{cmd:'train',id:fac.id,k:'siege'}),/Requires/);
  assert.equal(action(s,0,{cmd:'research',k:'over'}),'Previous technology required');
  for(const k of Object.keys(tech)){
+ if(Rules.researchState(v,k,true)==='faction')continue;
  assert.equal(action(s,0,{cmd:'research',k}),'');
  play(s,tech[k][2]*10+1);assert(v.tech[k]);
  }
@@ -47,7 +48,7 @@ test('research costs, queue refunds, unlocks and low power',()=>{
 test('campaign endings, elimination and timed objectives',()=>{
  for(let i=0;i<5;i++){
  const s=init({mission:i,players:two});
- if(i===1)s.t=2399;
+ if(i===1){s.factoryAt=310;s.t=2709}
  else if(i===2)s.ps[0].collected=12000;
  else if(i===3){s.hold=749;add(s,0,'tank',mid.x,mid.y)}
  else own(s,1).find(a=>a.k==='hq').hp=0;
@@ -262,7 +263,7 @@ test('new construction forces a safe detour and cannot be placed on a unit',()=>
  }
  assert(dist(tank,to)<4)
 });
-test('all four formations pass the base and cross each map with separate slots',()=>{
+test('all five formations pass the base and cross each map with separate slots',()=>{
  for(let map=0;map<3;map++)for(let formation=0;formation<Rules.formations.length;formation++){
   const s=developed({map,players:two,mission:4});
   const group=own(s,0).filter(a=>Rules.U[a.k]?.dmg);
@@ -299,7 +300,7 @@ test('migrating an old map clears obsolete paths and routed games resume exactly
  play(clone,170);play(s,170);assert.equal(JSON.stringify(s),JSON.stringify(clone))
 });
 test('large tank formations find parking around a crowded rock cluster',()=>{
- for(let map=0;map<3;map++)for(let formation=0;formation<4;formation++){
+ for(let map=0;map<3;map++)for(let formation=0;formation<Rules.formations.length;formation++){
   const s=init({players:two,map}),tank=add(s,0,'tank');
   s.es=s.es.filter(a=>a.k==='hq');
   const group=[],obs=Rules.obstacles(s);

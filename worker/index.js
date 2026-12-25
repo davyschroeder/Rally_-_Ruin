@@ -6,14 +6,16 @@ const code5=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>alphabet
 const response=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const error=(message,status=400)=>response({error:message},status);
 const stamp="CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)";
-const commands=new Set(['ping','support','train','concrete','build','cancel','research','abort','sell','rally','surrender','stop','move','unqueue','threshold','auto','fire']);
+const commands=new Set(['ping','support','train','concrete','build','cancel','research','abort','sell','rally','surrender','stop','move','unqueue','threshold','auto','fire','unitrepair','patrol','area','escort','upgrade','gate','repeat','reinforce']);
 function sanitize(c){
  if(!c||!commands.has(c.cmd))return null;
  const a={cmd:c.cmd};
  if(typeof c.k==='string'&&/^[a-z]{1,14}$/.test(c.k))a.k=c.k;
  for(const key of ['value','id','target','ore','x','y','x2','y2'])if(Number.isFinite(c[key]))a[key]=Math.round(c[key]);
  if(c.attack)a.attack=true;
- if(Number.isInteger(c.formation)&&c.formation>=0&&c.formation<4)a.formation=c.formation;
+ if(Number.isInteger(c.formation)&&c.formation>=0&&c.formation<5)a.formation=c.formation;
+ if(c.cmd==='patrol'&&Array.isArray(c.points))a.points=c.points.slice(0,6)
+  .filter(q=>Number.isFinite(q?.x)&&Number.isFinite(q?.y)).map(q=>({x:Math.round(q.x),y:Math.round(q.y)}));
  if(Array.isArray(c.ids))a.ids=c.ids.filter(Number.isSafeInteger).slice(0,64);
  return a;
 }
@@ -37,7 +39,7 @@ async function rooms(req,db){
  await q('DELETE FROM rooms WHERE born<?',now-ttl).run();
  await q('DELETE FROM orders WHERE code NOT IN (SELECT code FROM rooms)').run();
  const ps=[makePlayer()],map=[0,1,2].includes(body.map)?body.map:0;
- if([6,7,8,9,10,11].includes(body.protocol))ps[0].protocol=body.protocol;
+ if([6,7,8,9,10,11,12].includes(body.protocol))ps[0].protocol=body.protocol;
  if(body.coop===true)Object.assign(ps[0],{coop:true,bots:body.bots===1?1:2,difficulty:[0,1,2,3].includes(body.difficulty)?body.difficulty:1});
  for(let i=0;i<5;i++){
  const code=code5();

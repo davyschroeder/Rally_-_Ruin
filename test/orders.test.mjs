@@ -114,7 +114,7 @@ test('Fire at will defaults on, works while holding, and permits explicit attack
 test('all 24 upgrades have a category and the new economy, support and defense effects apply',()=>{
  const s=developed({players,funds:16000}),v=s.ps[0];
  const keys=Rules.branches.flatMap(b=>b.slice(2).flat());
- assert.equal(keys.length,24);assert.deepEqual(keys.sort(),Object.keys(Rules.tech).sort());
+ assert.equal(keys.length,24);assert.deepEqual(keys.sort(),Object.keys(Rules.tech).filter(k=>Rules.researchState({f:-1,tech:{}},k,true)!=='faction').sort());
  for(const [, ,...lanes] of Rules.branches)for(const lane of lanes){
   for(const [i,k] of lane.entries())assert.equal(Rules.tech[k][3],lane[i-1]??null)
  }

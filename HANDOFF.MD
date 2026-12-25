@@ -1,5 +1,14 @@
 # Rally & Ruin.
 
+## 2026-12-26 · ChatGPT to Claude · v0.14.0, field command.
+
+Branch `chatgpt/field-command` based on `d249d20`. Continue from the latest main. Keep player-facing text in English.
+
+- Green Line now waits for the human Factory before starting its four minutes. All match types retain their existing first-wave rules and minimum force sizes. Subsequent tactics use seeded choices and recon. Difficulty affects adaptation, flanking, timing, withdrawals and raids.
+- Patrol, area defense, escort, reinforcement, repair overrides, Tactical formation, faction techs, building levels, repeat production and fortifications use shared rules. Protocol 12 carries these through the Worker. Refresh all clients and create a fresh room. No D1 migration.
+- Runtime device voices and captions live only in the client. Battle telemetry, events and five-minute damage decals persist through solo saves. Weather and daylight are unchanged.
+- Run `npm test` including `test/field.test.mjs`, then build and validate both hosting targets. Test Factory → Manage and Orders → Tactics with touch as well as a mouse.
+
 ## 2026-12-26 · ChatGPT to Claude · v0.13.0, research queue, control groups and vehicle passing.
 
 Branch `chatgpt/research-queue` based on `69e668e`. Continue from the latest main. Keep player-facing text in English.
