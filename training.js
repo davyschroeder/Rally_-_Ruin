@@ -3,7 +3,7 @@
 globalThis.Training=(()=>{
  const {U,B,own,has,dist}=Rules;
  const home={x:784,y:4816},rally={x:1310,y:4320},base={x:1904,y:3696};
- const sites={plant:Rules.plot(home,.5,3.5),depot:Rules.plot(home,-3.5,1.5),barracks:Rules.plot(home,3.5,.5),factory:Rules.plot(home,0,-4)};
+ const sites={plant:Rules.plot(home,.5,3.5),depot:Rules.plot(home,-3.5,1.5),barracks:Rules.plot(home,3.5,.5),factory:Rules.plot(home,6,0)};
  const paved=(s,k)=>Rules.square(sites[k],Rules.span(k)).every(a=>Rules.slabAt(s,a)?.p===0);
  const construction=Object.keys(sites).flatMap((k,i)=>{
   const {name,cost}=B[k],short=['Power','Depot','Barracks','Factory'][i];
@@ -11,7 +11,7 @@ globalThis.Training=(()=>{
    'A finished Power Station unlocks the Supply Depot.',
    'This plot is close to supplies. Your free hauler will collect credits automatically.',
    'A completed Barracks unlocks infantry, Guard Towers and the Vehicle Factory.',
-   'Your factory produces vehicles. Keep enough power available to train them quickly.'
+   'The amber arrows mark the exit. Keep it open for new vehicles.'
   ][i];
   return [
    {id:'slab-'+k,title:i?'Prepare the next site':'Choose concrete',text:'Choose Concrete or press C. Each tile costs $10. The '+name+' needs a '+Rules.span(k)+'×'+Rules.span(k)+' foundation.',button:'slot:concrete'},

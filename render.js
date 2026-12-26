@@ -786,6 +786,25 @@ function drawGrid(s,p,plan,z){
  }
  return distant
 }
+// Paint reserved ground in the same isometric plane as the foundation.
+function drawExit(k,a,z,blocked=false){
+ const zone=Rules.exitZone(k,a);if(!zone)return;
+ const pt=screen(zone),color=blocked?'#ff7966':'#ffc45c';
+ if(!tileVisible(pt,z*3))return;
+ g.save();onTile(g,pt.x,pt.y,z);
+ const {w,h}=zone;
+ g.fillStyle=blocked?'#de35294d':'#ed9d2138';
+ g.fillRect(-w,-h,2*w,2*h);
+ g.strokeStyle=color;g.lineWidth=2;g.setLineDash([8,5]);
+ g.strokeRect(-w+1,-h+1,2*w-2,2*h-2);g.setLineDash([]);
+ for(let x=-w+half;x<w;x+=tile){
+  for(let y=-h+half;y<h;y+=tile){
+   const arrow=[[x-12,y-8],[x,y+5],[x+12,y-8],[x+12,y+1],[x,y+14],[x-12,y+1]];
+   poly(g,arrow,color,'#281b0dae',2)
+  }
+ }
+ g.restore()
+}
 function drawBlueprint(s,p,ui,z){
  const b=B[ui.plan],point=ui.plot||world(ui.pointer.x,ui.pointer.y);
  const a=ui.plot||Rules.placement(s,p,ui.plan,point),pt=screen(a);
@@ -793,6 +812,7 @@ function drawBlueprint(s,p,ui,z){
  if(b){
   const n=Rules.span(ui.plan),why=Rules.allowed(s,p,ui.plan,a);
   color=why?'#ff8b76':'#96ffe3';
+  drawExit(ui.plan,a,z,why.startsWith('Exit '));
   diamond(pt,z*n,color+'3b',color,2);
   g.save();g.globalAlpha=why?.42:.76;
   const w=buildingWidth(b)*z;
@@ -894,6 +914,7 @@ function draw(s,ui,blend,now){
  landscape(s,items);drawFoundations(s,p,z);
  aftermath(s,p,ui,z,now);
  const distant=drawGrid(s,p,ui.plan,z);
+ if(B[ui.plan])for(const a of s.es)if(B[a.k]&&a.hp>0&&Rules.allied(s,p,a.p))drawExit(a.k,a,z);
  if(ui.opts.effects)drawTracks(s,ui);
  drawOrders(arr,ui);drawDuty(s,ui,z);
  for(const scan of Rules.scans(s,p)){

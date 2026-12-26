@@ -9,7 +9,7 @@ function play(s,n){for(let i=0;i<n;i++)step(s)}
 const two=[{name:'Amber',f:0},{name:'Blue',f:1}];
 test('collect, construct across the base, train, rally, save, resume',()=>{
  const s=init({players:two});
- for(const [k,i,j] of [['plant',.5,3.5],['depot',-3.5,1.5],['barracks',3.5,.5],['factory',0,-4]]){
+ for(const [k,i,j] of [['plant',.5,3.5],['depot',-3.5,1.5],['barracks',3.5,.5],['factory',6,0]]){
   const cell=Rules.plot(s.ps[0],i,j);
   assert.equal(action(s,0,Rules.siteOrder(k,cell)),'');
   assert.equal(action(s,0,{cmd:'build',k,...cell}),'');
