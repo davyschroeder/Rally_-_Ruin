@@ -24,7 +24,7 @@ test('construction chains wait for prerequisites, survive reload and refund only
  order(s,{cmd:'unqueue',id:depot.id});assert.equal(s.ps[0].cash,paid+B.depot.cost);
  assert(action(s,0,{cmd:'unqueue',id:depot.id}));
  order(s,{cmd:'build',k:'depot',x:depot.x,y:depot.y});
- build(s,'barracks',3.5,.5);build(s,'factory',0,-4);
+ build(s,'barracks',3.5,.5);build(s,'factory',6,0);
  assert.equal(own(s,0).filter(a=>a.queued).length,3);
  s=Rules.restore(JSON.parse(JSON.stringify(s)));
  run(s,750);for(const k of ['plant','depot','barracks','factory'])assert(has(s,0,k),k);

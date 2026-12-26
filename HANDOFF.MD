@@ -1,5 +1,11 @@
 # Rally & Ruin.
 
+## 2026-12-26 · v0.14.2, production exits, battle audio and spectator controls.
+
+All producers reserve ground on the +Y side, visible as amber chevrons in placement mode. The widest unit determines the depth. The same geometry drives preview, construction, CPU placement, queues and spawning. Concrete may extend through a doorway. Existing saves keep their buildings. The tutorial now puts its factory next to the barracks. Multiplayer protocol 13 separates the new simulation rules from older clients.
+
+The mixer layers existing bank samples locally. Destruction takes priority, spatially separated shots can overlap and a new Salvo preview is available under Audio. The soundtrack and rank effects are unchanged. Spectator controls have compact, independently sized player buttons and minimap.
+
 ## 2026-12-26 · v0.14.1, construction and battlefield damage.
 
 The Build and Support panel is on the right. Building actions have an independent, bottom-right panel. Unit commands stay beside the minimap. Keep the two right panels usable together on narrow screens and preserve the spectator layout. Tutorial steps now target the new controls.

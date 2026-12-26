@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.14.1 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.14.2 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -106,6 +106,8 @@ The Command Center occupies 3 × 3 tiles with one row of concrete around it. Eac
 
 Guard Towers need one tile. Power Stations, Supply Depots, Barracks, Repair Stations and Research Labs use 2 × 2 tiles. Factories and Airfields need 3 × 3. Clear any units from the building footprint.
 
+Amber arrows mark the exit of a Command Center, Supply Depot, Barracks, Vehicle Factory or Airfield while placing a building. Keep that strip clear. You can pave it with concrete. A queued site already reserves its exit. A rally point tells units where to go after leaving the building.
+
 Place up to six additional sites while your Constructors are busy. The build queue above the controls shows progress and missing prerequisites. Click a project to locate it. On a phone, swipe across the queue to see more. Each placement reserves its footprint and charges the full price. Cancel a waiting project with **×** for a full refund. Each free Constructor takes a ready project, so you can build several structures at once.
 
 Start on a green tile along an edge of your own concrete. Touching a corner is insufficient. You can drag in either direction. A rock, another player’s tile or a gap can cut off part of the rectangle. You only pay for the connected tiles. Stay within eight tiles of a completed building.
@@ -165,6 +167,8 @@ Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4
 Wrecks, ruins, craters and scorched ground fade over 20 minutes of game time from the moment of impact. Pausing a solo battle pauses the fade. Flames and smoke still die down quickly. These effects do not affect movement or construction. Open **Battle report** after a match to compare cumulative income, surviving combat strength by health-adjusted cost, combat unit losses and kills. The timeline includes research, first contact, attacks, retreats and destroyed structures. Older saves only record new samples.
 
 ## Audio and progress.
+
+Play **Settings → Audio → Test effects → Salvo** to compare cannon fire, incoming shells and vehicle destruction in stereo. There are also individual previews for Tank, Impact, Wreck and Collapse.
 
 **Settings → Audio → Unit voices** controls spoken confirmations and attack warnings. Voice selection and pronunciation depend on browser speech support and installed English voices. Captions remain available if speech is unsupported. Zero volume or Mute disables both.
 

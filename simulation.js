@@ -435,6 +435,39 @@ function permit(s,p,k){
  if(own(s,p).filter(e=>e.queued).length>=6)return 'Build queue full';
  return ''
 }
+// Production doors face down-left on screen (+Y). Keep the full doorway
+// clear for the widest unit even before a queued site breaks ground.
+const hull={tank:33,siege:33,rover:22,hauler:25,rig:25,team:15,lancer:15,wing:27};
+const exitDepth={};
+for(const u of Object.values(U)){
+ const rows=Math.ceil((hull[u.k]+2)*2/grid);
+ exitDepth[u.home]=Math.max(exitDepth[u.home]||0,rows)
+}
+function exitZone(k,a){
+ const depth=exitDepth[k];
+ if(!depth)return null;
+ const w=span(k)*grid/2,h=depth*grid/2;
+ return {x:a.x,y:a.y+w+h,w,h}
+}
+function blocksExit(zone,a,half){
+ return zone&&Math.abs(zone.x-a.x)<zone.w+half&&Math.abs(zone.y-a.y)<zone.h+half
+}
+function exitConflict(s,k,a,half){
+ const door=exitZone(k,a);
+ for(const e of s.es){
+  if(e.hp<=0||!B[e.k])continue;
+  if(blocksExit(exitZone(e.k,e),a,half))return 'Keep the '+B[e.k].name+' exit clear';
+  if(blocksExit(door,e,footprint(e)))return 'Exit blocked by '+B[e.k].name
+ }
+ if(!door)return '';
+ if(door.y+door.h>size||outside(door))return 'Exit outside map';
+ const blocked=o=>{
+  const dx=Math.max(0,Math.abs(door.x-o.x)-door.w),dy=Math.max(0,Math.abs(door.y-o.y)-door.h);
+  return dx*dx+dy*dy<(o.r??56)**2
+ };
+ if(s.rocks.some(blocked)||s.trees.some(blocked)||s.ore.some(o=>o.amount>0&&blocked(o)))return 'Exit blocked by terrain';
+ return ''
+}
 function survey(s){
  return {slabs:new Map(s.foundations.map(f=>[cellKey(f),f])),nav:indexWorld(obstacles(s))}
 }
@@ -454,6 +487,7 @@ function area(s,p,k,a,site,prepare=false){
  }else{
   if(s.es.some(e=>e.hp>0&&B[e.k]&&
    Math.max(Math.abs(a.x-e.x),Math.abs(a.y-e.y))<half+span(e.k)*grid/2))return 'Plot occupied';
+  const conflict=exitConflict(s,k,a,half);if(conflict)return conflict;
   if(s.es.some(e=>U[e.k]&&!isAir(e)&&e.hp>0&&
    Math.hypot(Math.max(0,Math.abs(a.x-e.x)-half),Math.max(0,Math.abs(a.y-e.y)-half))<footprint(e)+1))return 'Unit in construction area';
   for(const cell of square(a,n)){
@@ -815,7 +849,6 @@ function action(s,p,c){
 
 // Footprints are measured on the ground, before isometric projection.
 // Plants tall enough to hide a vehicle are part of the shared world.
-const hull={tank:33,siege:33,rover:22,hauler:25,rig:25,team:15,lancer:15,wing:27};
 // A building cannot block a clear tile immediately beside its foundation.
 const footprint=e=>B[e.k]?span(e.k)*grid/2:hull[e.k];
 const isAir=e=>e.k==='wing';
@@ -880,13 +913,13 @@ function occupied(units,e,at,r){
  return false
 }
 // Used by spawn, formation slots, blocked clicks and save migration.
-function vacant(nav,e,point,reserved=[],extra=[],from=e){
+function vacant(nav,e,point,reserved=[],extra=[],door=null){
  const r=footprint(e),air=isAir(e);
- const ok=q=>(air||clear(nav,q,q,r+1))&&!reserved.some(b=>dist(b,q)<b.r+r+9)&&!occupied(extra,e,q,r+1);
+ const ok=q=>(air||clear(nav,door||q,q,r+1))&&!reserved.some(b=>dist(b,q)<b.r+r+9)&&!occupied(extra,e,q,r+1);
  const center=bounded(point);
  if(ok(center))return center;
- const start=Math.atan2(from.y-center.y,from.x-center.x);
- for(let ring=1;ring<=60;ring++){
+ const start=door?Math.PI/2:Math.atan2(e.y-center.y,e.x-center.x);
+ for(let ring=1;ring<=(door?12:60);ring++){
   const n=8*ring,d=ring*12;
   for(let j=0;j<n;j++){
    const k=(j%2?1:-1)*Math.ceil(j/2),q=bounded(offset(center,start+tau*k/n,d));
@@ -1199,8 +1232,12 @@ function travel(s,e,to,stop,nav){
 function spawn(s,e,k,units){
  const nav=indexWorld(obstacles(s,U[k].home==='barracks'));
  const unit={k,x:e.x,y:e.y};
- const start=offset(e,e.rally?Math.atan2(e.rally.y-e.y,e.rally.x-e.x):Math.PI*.25,footprint(e)+footprint(unit)+6);
- const q=vacant(nav,unit,start,[],s.es.filter(b=>U[b.k]));
+ // A rally point is the destination. It never relocates the production door.
+ const start=exitZone(e.k,e);
+ // Favor the outward lane when occupied, never jump a wall to find space.
+ // A pre-existing blocked door in an older save keeps the legacy fallback.
+ const door=isAir(unit)||clear(nav,start,start,footprint(unit)+1)?start:null;
+ const q=vacant(nav,unit,start,[],s.es.filter(b=>U[b.k]),door);
  if(!q)return false;
  const a=make(s,e.p,k,q.x,q.y);units.push(a);
  a.dir=Math.atan2(a.y-e.y,a.x-e.x);
@@ -1606,5 +1643,5 @@ function step(s){
  if(s.winner!==null)record(s,s.winner,'Match ended');
  if(s.winner!==null||s.t%100===0||s.ps.some(v=>v.eliminated===s.t))snapshot(s);
 }
-return {B,U,types,scarOpacity,vehicle,branches,paths,forts,improvement,researchPlan,researchState,researchOrder,cancellations,supportStats,roads,onRoad,grid,concreteCost,reach,span,square,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,scarOpacity,vehicle,branches,paths,forts,improvement,researchPlan,researchState,researchOrder,cancellations,supportStats,roads,onRoad,grid,concreteCost,reach,span,square,exitZone,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();

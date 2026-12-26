@@ -427,7 +427,7 @@ function battleSpeed(){
 }
 function settings(tab=lastSettings){
  lastSettings=tab;
- const samples='<div class="examples"><small>Test effects</small>'+[['cannon','Tank'],['impact','Impact'],['wreck','Wreck'],['collapse','Collapse'],['order','Order'],['scan','Scan']].map(([key,title])=>btn('sample:'+key,title,'sound','tab')).join('')+'</div><p id="sampleStatus" role="status"></p>';
+ const samples='<div class="examples"><small>Test effects</small>'+[['cannon','Tank'],['impact','Impact'],['wreck','Wreck'],['collapse','Collapse'],['salvo','Salvo'],['order','Order'],['scan','Scan']].map(([key,title])=>btn('sample:'+key,title,'sound','tab')).join('')+'</div><p id="sampleStatus" role="status"></p>';
  const comparison='<div class="comparison"><div class="examples"><small>Tank impacts</small>'+Explosions.ranks.map((title,i)=>btn('preview:'+i,title,'','tab')).join('')+'</div><canvas id="blastPreview" width="812" height="196" aria-label="Tank impact preview"></canvas></div>';
  const audioUI=slider('volume','Sound effects')+slider('music','Music')+slider('radio','Unit voices')+btn('radio','Test unit voice','sound')+check('ambient','Ambient wind')+check('muted','Mute all audio')+samples+'<p id="song"></p><div class="musicControls"><button class="btn" id="musicPlay" data-do="play">Play</button><button class="btn" id="musicNext" data-do="next">Next</button>'+btn('upload','Add MP3 files','music')+(soundtrack.local?btn('restore-music','Use game soundtrack'):'')+'</div>';
  const tabs=['Game','Graphics','Audio','Controls'];
@@ -465,7 +465,7 @@ function manual(){
  const help=[
  ['Guided training','Choose Tutorial in the main menu for a safe practice battle. Show target restores the view. Do it for me performs the current action. Open Menu to retry a step or leave.'],
  ['Establish your base','Start with your Command Center and one Constructor. Select Concrete or press C. Start on a green tile. Extend an edge of your concrete or start beside a stocked cache. Drag a rectangle to fill connected cells for $10 each. Finished buildings extend reach by eight tiles. Shift keeps the tool active.'],
- ['Unlock buildings','Use Build [B] to place a Power Station on your concrete, then a Depot, Barracks and Factory. Power, Depot, Barracks and Lab each need 2×2 tiles. Factory and Airfield need 3×3. A Tower needs one tile. Queue up to six additional sites. Extra Constructors work in parallel. Cancel a waiting site for a full refund.'],
+ ['Unlock buildings','Use Build [B] to place a Power Station on your concrete, then a Depot, Barracks and Factory. Power, Depot, Barracks and Lab each need 2×2 tiles. Factory and Airfield need 3×3. A Tower needs one tile. Amber arrows mark production exits. These tiles allow concrete only. Queue up to six additional sites. Extra Constructors work in parallel. Cancel a waiting site for a full refund.'],
  ['Repair Station','Build on a 2×2 pad after your Factory. Select the station to set the health threshold for all ground vehicles. They return to work after service. Set it to zero to disable automatic trips.'],
  ['Group orders','Double-click or double-tap a unit to select its type on screen. Choose Defend Base, Attack Bases or Off below the map. Fire at will is on by default. Hold Position prevents chasing.'],
  ['Gather supplies','Place a Supply Depot close to a gold cache. Its free hauler collects credits automatically. Select a hauler and right-click another cache to redirect it.'],
@@ -606,7 +606,7 @@ function pause(){
 
 // Private room token stays in this tab. The short code is only for joining.
 async function request(data){
- const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:12}),signal:AbortSignal.timeout(6800)});
+ const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:13}),signal:AbortSignal.timeout(6800)});
  if(!r.headers.get('content-type')?.includes('json'))throw Error('Use the multiplayer server address to join.');
  const a=await r.json();if(!r.ok){const err=Error(a.error);err.fatal=[403,404].includes(r.status)||r.status===409&&a.error?.includes('game version');throw err}return a
 }
@@ -831,8 +831,9 @@ function watchPanel(){
  $('stock').innerHTML='<span class="stat gold">'+ico('watch')+'Spectator</span><span class="stat" id="watchTime"></span>'+btn('speed','1×','','watchSpeed');
  $('stock').lastChild.setAttribute('aria-label','Change spectator speed');
  $('mission').innerHTML='<small>'+maps[s.map]+' · '+difficultyNames[s.difficulty]+'</small>Tap a CPU to visit its base.';
+ $('orders').style.setProperty('--seats',s.ps.length);
  $('orders').innerHTML=s.ps.map((v,i)=>'<button class="cpuSeat" style="--team:'+colors[i]+'" data-do="visit:'+i+'">'+
-  '<b>CPU '+(i+1)+' <span>'+factions[v.f][0]+'</span></b><small></small><span class="meter"><i></i></span></button>').join('');
+  '<b>CPU '+(i+1)+' <span>'+factions[v.f][0].replace(' ','<span> ')+'</span></span></b><small></small><span class="meter"><i></i></span></button>').join('');
 }
 function updateWatch(){
  if(s.ps[ui.me].out)visitCPU(s.ps.findIndex(v=>!v.out));
@@ -1110,7 +1111,7 @@ function doAction(a){
   if(opts.muted||!opts.volume){$('sampleStatus').textContent='Unmute and raise Sound effects to listen.';break}
   const status=$('sampleStatus');
   status.textContent=BattleAudio.failed()?'Audio unavailable in this browser.':BattleAudio.ready()?'Playing '+k+'…':'Loading audio…';
-  sound(k);
+  BattleAudio.preview(k);
   setTimeout(()=>{if(status.isConnected)status.textContent=BattleAudio.failed()?'Could not decode the audio.':''},1250);
   break
  }
