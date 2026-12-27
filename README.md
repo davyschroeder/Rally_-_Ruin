@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.14.2 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.15.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -79,6 +79,7 @@ To check the bundle without publishing, run `npm run build:cloudflare`, then `np
 | Select / add units | Click, drag a selection box or hold Shift |
 | Select all visible units of a type | Double-click or double-tap a unit |
 | Move / focus fire / repair / set rally point | Right-click the target with the appropriate selection |
+| Tactical map | M or the expand button on the minimap. M or Esc closes it. |
 | Attack-move | Q then click the terrain or minimap |
 | Cycle formation for the next group move | G or the formation button below the map |
 | Stop selected units | X |
@@ -94,7 +95,13 @@ Mouse edge scrolling is on by default. Change it in **Settings → Controls → 
 
 ## Build your base.
 
-**Build** and **Support** share the right panel. Use the double arrow to fold it or press **B** to open Build again. Select a building to see its health, current job and commands in a separate panel at the lower right. You can keep placing foundations while training vehicles. The minimap sits at the lower left. Selecting units shows their orders alongside it.
+**Build** and **Support** share the right panel. Use the double arrow to fold it or press **B** to open Build again. Select a building to see its health, current job and commands in a separate panel at the lower right. You can keep placing foundations while training vehicles. The minimap sits at the lower left. Selecting units shows their orders alongside it. Constructors get a build and repair order, haulers get Gather and combat units get larger Move and Attack buttons.
+
+The expand button on the minimap opens the tactical map. The match continues. Tap to center the camera or choose a destination for an active order. Red rings mark recent fighting in sight and mint flags show friendly rally points. The objective shrinks to a target button after ten seconds. Tap it to read the objective again. Significant mission changes reopen it.
+
+Credits flash red after an unaffordable purchase, below the cost of a tile or when automatic production needs funds. Red power warns of overload. The population display includes queued units when they fill the last slots. Turning on reduced motion in the operating system keeps these warnings steady.
+
+Go to **Settings → Interface** for a live preview and separate Desktop, Tablet and Phone sizes from 65% to 125%. This browser remembers the settings. The tutorial keeps its guided controls at 100%.
 
 New battles use a 5,600 × 5,600 map. Start with one Command Center and one Constructor. The tutorial adds a practice tank. The Command Center trains extra Constructors.
 
@@ -124,6 +131,8 @@ The game has three factions with different bonuses, fourteen structures, eight u
 
 ## Production and fortifications.
 
+Select a producer to see its queue. Each icon groups consecutive identical units. The ring shows progress on the next unit. The building header gives its remaining time and the queue total includes the current power penalty. During placement, look for amber exit markings, blue approach arrows at supply depots and repair stations, and dashed circles for tank servicing or defensive range.
+
 Select a completed building and choose **Manage**. Levels 2 and 3 increase durability and improve the building's function. A producer can repeat one unit when its queue empties. It waits for funds and capacity before charging. Turning repeat off leaves prepaid orders in place. In a Vehicle Factory, link a saved group to send new vehicles to its members. Selecting a group remains local. Linking sends the selected group IDs through the shared command log.
 
 Use **Build → Fortify** to build walls, gates, bunkers, minefields or tank traps on connected concrete. Each uses one tile. Use Shift to place more. A gate opens to both sides and cannot close on a unit. For a wide crossing, open several adjacent gates. Infantry can walk through tank traps. Recon reveals hostile mines. Each minefield is consumed when enemy ground units trigger it.
@@ -136,7 +145,7 @@ To override the fleet threshold, select vehicles, open **Tactics** below the map
 
 ## Movement and formations.
 
-Select units and choose **Save group** followed by a slot from 1 to 9. On desktop, use Ctrl with the number or Shift if the browser reserves Ctrl for tab switching. A new assignment replaces the contents of that slot. Tap a saved number to select the surviving members. Double-tap to center the view. Control groups are local and included in solo saves.
+Select units and choose **Save group** followed by a slot from 1 to 9. On desktop, use Ctrl with the number or Shift if the browser reserves Ctrl for tab switching. A new assignment replaces the contents of that slot. Tap a saved number to select the surviving members. Double-tap to center the view. The group strip shows the most common unit types, surviving count, mean health and current order. Swipe sideways to see more groups. Control groups are local and included in solo saves.
 
 Select combat units and open **Tactics** for Patrol, Defend area and Escort. For Patrol, choose two positions or hold Shift while adding intermediate points, up to eight in total. For Defend area, set the radius, then choose a center. Escort follows a friendly Hauler, Constructor or Longbow. A new move or hold order ends the assignment.
 

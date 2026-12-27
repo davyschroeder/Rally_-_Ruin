@@ -591,6 +591,8 @@ function dispatch(s,p){
 const vehicle=e=>!!U[e.k]&&U[e.k].home!=='barracks'&&U[e.k].home!=='pad';
 // Navigation to a service bay is a detour, not a new order. The original
 // destination, target, resource, load, job and group assignment stay intact.
+const serviceRange=(station,unit)=>footprint(station)+footprint(unit)+38;
+const deliveryRange=(depot,unit)=>footprint(depot)+footprint(unit)+12;
 function serviceVehicle(s,e,v,nav){
  const threshold=e.repairAt??v.repairAt,needed=e.hp*100<e.max*threshold;
  if(!e.service&&(!needed||e.afterService>s.t||v.low))return false;
@@ -613,7 +615,7 @@ function serviceVehicle(s,e,v,nav){
   e.service.id=station.id;e.path=null;e.retry=0
  }
  const pace=e.pace;e.pace=0;
- e.servicing=travel(s,e,station,footprint(station)+footprint(e)+38,nav);
+ e.servicing=travel(s,e,station,serviceRange(station,e),nav);
  e.pace=pace;
  if(e.servicing){
   e.hp=Math.min(e.max,e.hp+(v.tech.tools?12:8)+4*tier(station));
@@ -1319,7 +1321,7 @@ function logistics(s,e,v,obs){
  const depot=nearest(e,docks);if(!depot)return;
  if(e.wait>0){e.wait--;return}
  if(e.loaded){
- if(travel(s,e,depot,footprint(depot)+footprint(e)+12,obs)){
+ if(travel(s,e,depot,deliveryRange(depot,e),obs)){
  const money=Math.floor(e.loaded*(v.tech.cargo?1.4:1)*(v.f===1?1.25:1)*(1+.1*tier(depot))*(v.tech.exchange?1.12:1));
  v.cash+=money;v.earned=(v.earned||0)+money;v.collected+=money;e.loaded=0;e.wait=v.tech.handling?13:17;effect(s,'income',e)
  }
@@ -1643,5 +1645,5 @@ function step(s){
  if(s.winner!==null)record(s,s.winner,'Match ended');
  if(s.winner!==null||s.t%100===0||s.ps.some(v=>v.eliminated===s.t))snapshot(s);
 }
-return {B,U,types,scarOpacity,vehicle,branches,paths,forts,improvement,researchPlan,researchState,researchOrder,cancellations,supportStats,roads,onRoad,grid,concreteCost,reach,span,square,exitZone,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
+return {B,U,types,scarOpacity,vehicle,serviceRange,deliveryRange,branches,paths,forts,improvement,researchPlan,researchState,researchOrder,cancellations,supportStats,roads,onRoad,grid,concreteCost,reach,span,square,exitZone,siteOrder,pourPlan,placement,plot,snap,slabAt,planGrid,inRange,levels,allied,tint,scans,tech,formations,footprint,obstacles,turnDelta,techRate,tpInterval,tpKillStep,restore,support,colors,missions,maps,factions,size,tick,cap,mid,clamp,dist,sight,seen,range,init,step,action,allowed,own,living,has};
 })();

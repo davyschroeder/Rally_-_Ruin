@@ -56,9 +56,105 @@ const difficultyNames=Rules.levels.map(a=>a.name);
 const savedLevel=read('difficulty',1);
 const setup={map:0,faction:0,count:2,spectate:false,coop:true,bots:2,difficulty:Number.isInteger(savedLevel)&&Rules.levels[savedLevel]?savedLevel:1,funds:5500,fog:true,name:read('name','Commander')};
 const field=$('field'),hud=$('hud'),menu=$('menu'),screenEl=$('screen'),hotkeys=new Set();
+const uiProfiles=read('hudScales',{})||{};
+const currentProfile=()=>CommandHUD.device(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches,screen.width||innerWidth,screen.height||innerHeight);
+let editingProfile=currentProfile(),objectiveState={},creditWarning=0;
+function scaleHUD(){
+ const percent=CommandHUD.scale(uiProfiles[currentProfile()]);
+ // Training pins are positioned in viewport pixels.
+ const scale=s?.mode==='tutorial'?1:percent/100;
+ hud.style.setProperty('--ui',scale);
+ hud.style.setProperty('--view',innerWidth/scale+'px');
+ hud.classList.toggle('slim',innerWidth/scale<940);
+ hud.classList.toggle('compactWidth',innerWidth/scale<565);
+ hud.classList.toggle('tight',innerWidth/scale<375);
+ hud.classList.toggle('short',innerHeight/scale<295||innerWidth/scale<565)
+}
+function interfacePanel(){
+ return '<div class="profileSettings"><div class="tabs">'+CommandHUD.profiles.map(name=>
+  btn('profile:'+name,name,'','tab '+(name===editingProfile?'on':''))).join('')+'</div>'+
+  '<p>Active device · '+currentProfile()+' · Profiles saved in this browser.</p>'+
+  row('hudScale','HUD size','<input id="item-hudScale" type="range" min="65" max="125" step="1" data-bind="hudScale" value="'+CommandHUD.scale(uiProfiles[editingProfile])+'"><output></output>')+
+  '<div class="profileDemo"><div id="sampleHud"><div class="demoStats">'+ico('cash')+' $5,500 '+ico('power')+' 12 / 36</div>'+
+  '<div class="demoBuild"><span>'+ico('wrench')+'Build</span><span>'+ico('target')+'Attack</span></div></div></div>'+
+  '<div class="demoFoot">Preview · '+editingProfile+btn('defaultScale','Reset to 100%','clockwise','tab')+'</div></div>'
+}
+function updateScaleDemo(){
+ const n=CommandHUD.scale(uiProfiles[editingProfile]);
+ $('item-hudScale').value=n;
+ $('item-hudScale').nextElementSibling.textContent=n+'%';
+ $('sampleHud').style.setProperty('--demo',n/100)
+}
+function objectiveBanner(title,message){
+ const button=$('mission'),expanded=CommandHUD.objective(objectiveState,CommandHUD.milestone(s,ui.me));
+ button.setAttribute('aria-expanded',String(expanded));
+ button.setAttribute('aria-label',(expanded?'Collapse':'Show')+' objective · '+message);
+ const html=ico('target')+'<span><small>'+title+'</small>'+message+'</span>';
+ if(button.dataset.message!==html){button.innerHTML=html;button.dataset.message=html}
+}
+function stockPanel(v,all){
+ const bar=$('stock'),info=CommandHUD.supplies(v,all,performance.now()<creditWarning);
+ if(!bar.querySelector('[data-stat]'))bar.innerHTML=['cash','power','multiplayer','time'].map(k=>
+  '<span class="stat" data-stat="'+k+'">'+ico(k)+'<span></span></span>').join('');
+ const stat=(i,text,alert,title)=>{
+  const el=bar.children[i];
+  el.lastElementChild.textContent=text;
+  el.classList.toggle('shortage',alert);el.classList.toggle('gold',!i&&!alert);
+  el.title=title
+ };
+ stat(0,'$'+fmt(v.cash),info.broke,info.broke?'Insufficient credits':'Credits');
+ stat(1,v.used+' / '+v.produced,info.power,info.power?'Low power':'Power used / available');
+ stat(2,(info.full?info.count+info.queued:info.count)+' / '+Rules.cap,info.full,(info.full?'Unit limit reached':'Unit capacity')+' · '+info.count+' active · '+info.queued+' queued');
+ stat(3,time(s.t),false,'Battle time')
+}
+function productionStrip(a,v,p){
+ const bar=$('production');
+ bar.hidden=!a?.queue.length;
+ if(bar.hidden)return;
+ const batches=CommandHUD.queue(a.queue,v.low),key=[p,a.id,...a.queue.map(q=>q.k)].join('.');
+ if(bar.dataset.key!==key){
+  bar.dataset.key=key;
+  bar.innerHTML=batches.map(batch=>'<span class="batch"><span class="dial"><canvas></canvas></span><b>×'+batch.count+'</b></span>').join('')+'<span class="eta"></span>';
+  batches.forEach((batch,i)=>View.icon(bar.children[i].querySelector('canvas'),batch.k,Rules.tint(s,p)))
+ }
+ batches.forEach((batch,i)=>{
+  const el=bar.children[i];
+  el.style.setProperty('--fill',100*batch.progress+'%');
+  el.title=batch.count+' × '+U[batch.k].name+' · Last ready in '+batch.seconds+'s';
+  el.setAttribute('aria-label',el.title)
+ });
+ const eta=bar.lastChild;
+ eta.textContent='Σ '+batches.at(-1).seconds+'s';
+ eta.title='Total queue time at current power';
+ eta.classList.toggle('danger',v.low)
+}
+function tacticalMap(show){
+ if(!show&&!ui.mapOpen)return;
+ if(show&&(!s||lesson||opened||ended))return;
+ ui.mapOpen=show;
+ $('tactical').hidden=!show;hud.inert=show;
+ hotkeys.clear();field.onpointercancel();ui.pointer=null;$('hint').hidden=true;
+ if(show){
+  $('mapTime').textContent=time(s.t);
+  $('mapHint').textContent=ui.armed==='rally'?'Select a rally point':ui.armed?'Select a destination · '+ui.armed:'Tap to move camera · M or Esc to close';
+  $('tactical').querySelector('button').focus({preventScroll:true})
+ }else $('mapToggle').focus({preventScroll:true})
+}
+$('mapToggle').innerHTML=ico('full');
+$('bigMap').oncontextmenu=ev=>ev.preventDefault();
+$('bigMap').onpointerdown=ev=>{
+ if(!ui.mapOpen||!s)return;
+ const pos=View.miniPoint(ev.clientX,ev.clientY,$('bigMap'));
+ const order=!s.spectate&&!s.ps[ui.me].out&&(ui.armed||ev.button===2&&ui.ids.length);
+ tacticalMap(false);
+ if(order)mapOrder(pos,ev.shiftKey);
+ else focusField(pos)
+};
+$('tactical').onclick=ev=>{if(ev.target===$('tactical'))tacticalMap(false)};
 let messageTimer,renderKey='',ready=false;
 const fmt=n=>Math.floor(n).toLocaleString('en-US'),time=t=>String(Math.floor(t/600)).padStart(2,'0')+':'+String(Math.floor(t/10)%60).padStart(2,'0');
 function toast(t,ms=2600){
+ if(t==='Insufficient credits')creditWarning=performance.now()+2400;
  clearTimeout(messageTimer);$('toast').hidden=false;$('toast').textContent=t;
  messageTimer=setTimeout(()=>$('toast').hidden=true,ms)
 }
@@ -371,6 +467,7 @@ fitDialog();
 main();volume();
 View.load.then(()=>ready=true).catch(()=>toast('Failed to load map artwork. Check the assets folder.',8000));
 function dialog(id,title,content,footer='',cl=''){
+ tacticalMap(false);
  $('toast').hidden=true;$('radioText').hidden=true;field.onpointercancel?.();hud.inert=menu.inert=true;BattleAudio.hush();opened=id;ui.box=null;hotkeys.clear();$('hint').hidden=true;screenEl.hidden=false;
  screenEl.innerHTML='<section role="dialog" aria-modal="true" aria-label="'+title+'" class="panel '+cl+'"><div class="heading"><h1>'+title+'</h1><div class="space"></div>'+(id==='end'?'':'<button data-do="back" aria-label="Close">'+ico('close')+'</button>')+'</div><div class="main">'+content+'</div>'+(footer?'<div class="foot">'+footer+'</div>':'')+'</section>';
 }
@@ -430,12 +527,13 @@ function settings(tab=lastSettings){
  const samples='<div class="examples"><small>Test effects</small>'+[['cannon','Tank'],['impact','Impact'],['wreck','Wreck'],['collapse','Collapse'],['salvo','Salvo'],['order','Order'],['scan','Scan']].map(([key,title])=>btn('sample:'+key,title,'sound','tab')).join('')+'</div><p id="sampleStatus" role="status"></p>';
  const comparison='<div class="comparison"><div class="examples"><small>Tank impacts</small>'+Explosions.ranks.map((title,i)=>btn('preview:'+i,title,'','tab')).join('')+'</div><canvas id="blastPreview" width="812" height="196" aria-label="Tank impact preview"></canvas></div>';
  const audioUI=slider('volume','Sound effects')+slider('music','Music')+slider('radio','Unit voices')+btn('radio','Test unit voice','sound')+check('ambient','Ambient wind')+check('muted','Mute all audio')+samples+'<p id="song"></p><div class="musicControls"><button class="btn" id="musicPlay" data-do="play">Play</button><button class="btn" id="musicNext" data-do="next">Next</button>'+btn('upload','Add MP3 files','music')+(soundtrack.local?btn('restore-music','Use game soundtrack'):'')+'</div>';
- const tabs=['Game','Graphics','Audio','Controls'];
+ const tabs=['Game','Graphics','Audio','Controls','Interface'];
  const difficultyRow=room?(room.coop?'<p>Co-op · '+difficultyNames[room.difficulty]+' · Set by host</p>':''):select('difficulty',s?'Next match difficulty':'Difficulty',difficultyNames);
  const pages=[difficultyRow+(room?'<p>Online matches run at normal speed.</p>':battleSpeed())+check('hints','Command tooltips')+check('bars','Always show health bars')+check('ranges','Show selected attack range'),
  select('quality','Render resolution',['Standard','High','Ultra'],[0,1,2],opts)+check('shadows','Unit shadows')+check('effects','Smoke, dust and explosions')+'<div class="line">'+btn('full','Toggle fullscreen','full')+'</div>'+comparison,
- audioUI,slider('scroll','Pan speed',20,100)+slider('zoom','Default zoom',65,155)+check('edge','Pan at screen edges')+'<p style="margin-top:16px">Pan with WASD, arrow keys or the middle mouse button. Use the wheel to zoom. See the field manual for all commands.</p>'];
+ audioUI,slider('scroll','Pan speed',20,100)+slider('zoom','Default zoom',65,155)+check('edge','Pan at screen edges')+'<p style="margin-top:16px">Pan with WASD, arrow keys or the middle mouse button. Use the wheel to zoom. See the field manual for all commands.</p>',interfacePanel()];
  dialog('settings','Settings','<div class="tabs">'+tabs.map(t=>btn('settings:'+t,t,'','tab '+(t===tab?'on':''))).join('')+'</div>'+pages[tabs.indexOf(tab)],btn('back','Done','check','btn primary'));
+ if($('item-hudScale'))updateScaleDemo();
  if($('blastPreview'))previewRank(0,false);
  if($('song'))soundtrack.notify()
 }
@@ -444,6 +542,10 @@ screenEl.oninput=e=>{
  const value=a.type==='checkbox'?a.checked:Number(a.value);
  if(k==='difficulty'){setup.difficulty=value;save('difficulty',value);return}
  if(opened==='settings'){
+ if(k==='hudScale'){
+  uiProfiles[editingProfile]=CommandHUD.scale(value);save('hudScales',uiProfiles);
+  updateScaleDemo();scaleHUD();return
+ }
  if(k==='watchSpeed'){ui.watchSpeed=value;updateHUD();return}
  opts[k]=value;if(k==='edge')opts.edgeConfigured=true;volume();if(a.type==='range')a.nextElementSibling.textContent=value+'%';
  if(s&&k==='quality')View.resize(opts);if(s&&k==='zoom')View.cam.z=value/100;
@@ -463,6 +565,8 @@ screenEl.oninput=e=>{
 };
 function manual(){
  const help=[
+ ['Tactical map','Select the expand icon on the minimap or press M. Tap to move the camera or set an armed destination. Red rings mark recent fighting. Flags show friendly rally points. The battle continues while the map is open.'],
+ ['Interface','Select the target icon to reopen your mission. Set a HUD size per device in Settings → Interface. Health percentages in groups average all members. The production ring tracks the next unit. The total time includes the entire queue at current power.'],
  ['Guided training','Choose Tutorial in the main menu for a safe practice battle. Show target restores the view. Do it for me performs the current action. Open Menu to retry a step or leave.'],
  ['Establish your base','Start with your Command Center and one Constructor. Select Concrete or press C. Start on a green tile. Extend an edge of your concrete or start beside a stocked cache. Drag a rectangle to fill connected cells for $10 each. Finished buildings extend reach by eight tiles. Shift keeps the tool active.'],
  ['Unlock buildings','Use Build [B] to place a Power Station on your concrete, then a Depot, Barracks and Factory. Power, Depot, Barracks and Lab each need 2×2 tiles. Factory and Airfield need 3×3. A Tower needs one tile. Amber arrows mark production exits. These tiles allow concrete only. Queue up to six additional sites. Extra Constructors work in parallel. Cancel a waiting site for a full refund.'],
@@ -688,10 +792,11 @@ function focusField(point){
  if(!s.spectate&&!ui.folded)View.pan((innerWidth-$('construction').getBoundingClientRect().left)/2,0)
 }
 function begin(config,stored=null,p=0){
+ tacticalMap(false);objectiveState={};creditWarning=0;
  if(!ready){toast('Loading terrain…');View.load.then(()=>begin(config,stored,p));return}
  endTraining();category=0;field.onpointercancel?.();$('projects').replaceChildren();$('projects').dataset.key='';
  silence();lastAlarm=lastRadio=-Infinity;
- s=stored?Rules.restore(stored):Rules.init(config);s.config=config;
+ s=stored?Rules.restore(stored):Rules.init(config);s.config=config;scaleHUD();
  hud.classList.toggle('watching',!!s.spectate);
  $('points').hidden=!!s.spectate;
  if(s.spectate)p=s.ps.findIndex(v=>!v.out);
@@ -709,6 +814,7 @@ function begin(config,stored=null,p=0){
  updateHUD();focusField(s.ps[p]);soundtrack.scene('base');sound('ready')
 }
 function home(){
+ tacticalMap(false);
  silence();endTraining();field.onpointercancel?.();BattleAudio.hush();depart();s=null;ended=false;menu.hidden=false;hud.hidden=true;close();main();soundtrack.scene('menu');hotkeys.clear()
 }
 function report(metric=0){
@@ -786,18 +892,36 @@ function groupBar(){
  bar.hidden=!!(lesson||s.ps[ui.me].out||ui.plan||ui.armed||!selected.length&&!Object.keys(group).length);
  if(bar.hidden)return;
  const key=JSON.stringify([assigning,ui.ids,group]);
- if(bar.dataset.key===key)return;
- bar.dataset.key=key;
- const edit=btn('groups',assigning?'':'Save group',assigning?'close':'plus','assignGroup');
- const slots=groupKeys.filter(n=>assigning||group[n]).map(n=>{
-  const count=group[n]?.length||0;
-  const active=count&&count===selected.length&&group[n].every(id=>ui.ids.includes(id));
-  const title=assigning?(count?'Replace':'Save to')+' group '+n:'Group '+n+' · '+count+' units · Double-tap to center';
-  return '<button data-do="'+(assigning?'bind:':'recall:')+n+'" class="groupSlot'+(active?' selected':'')+'" title="'+title+'" aria-label="'+title+'">'+n+
-   (!assigning?'<small>'+ico('multiplayer')+count+'</small>':count?'<i></i>':'')+'</button>'
- }).join('');
- bar.innerHTML=(selected.length?edit:'')+slots;
- if(assigning)bar.firstElementChild.setAttribute('aria-label','Cancel assignment')
+ // Do not replace buttons under a finger as the squad takes damage or moves.
+ if(bar.dataset.key!==key){
+  bar.dataset.key=key;
+  const edit=btn('groups',assigning?'':'Save group',assigning?'close':'plus','assignGroup');
+  const slots=groupKeys.filter(n=>assigning||group[n]).map(n=>{
+   const count=group[n]?.length||0;
+   const active=count&&count===selected.length&&group[n].every(id=>ui.ids.includes(id));
+   if(assigning)return '<button data-do="bind:'+n+'" aria-label="'+(count?'Replace':'Save to')+' group '+n+'">'+n+(count?'<i></i>':'')+'</button>';
+   const summary=CommandHUD.squad(group[n].map(id=>living(s,id)));
+   return '<button data-do="recall:'+n+'" data-group="'+n+'" aria-pressed="'+!!active+'" class="groupSlot'+(active?' selected':'')+'">'+
+    '<b>'+n+'</b><span class="silhouettes">'+summary.icons.slice(0,2).map(k=>'<canvas data-pic="'+k+'"></canvas>').join('')+'</span>'+
+    '<span class="groupInfo"><strong>×'+count+' <em></em></strong><small></small></span><span class="groupHP"></span></button>'
+  }).join('');
+  bar.innerHTML=(selected.length?edit:'')+slots;
+  if(selected.length)bar.firstElementChild.setAttribute('aria-label',assigning?'Cancel assignment':'Save group');
+  for(const c of bar.querySelectorAll('canvas'))View.icon(c,c.dataset.pic,Rules.tint(s,ui.me));
+  if(assigning)bar.scrollLeft=0;
+ }
+ for(const button of bar.querySelectorAll('[data-group]')){
+  const n=button.dataset.group,summary=CommandHUD.squad(group[n].map(id=>living(s,id)));
+  const {health,order,icons,counts}=summary,signature=health+order;
+  if(button.dataset.status===signature)continue;
+  button.dataset.status=signature;
+  button.style.setProperty('--hp',health+'%');
+  button.style.setProperty('--condition',health<30?'#ff705d':health<60?'#ffbf5b':'#82e1be');
+  button.querySelector('em').textContent=health+'%';
+  button.querySelector('small').textContent=order;
+  button.title='Group '+n+' · '+icons.map(k=>counts[k]+' '+U[k].name).join(', ')+' · '+health+'% HP · '+order+' · Double-tap to center';
+  button.setAttribute('aria-label',button.title)
+ }
 }
 function selectUnits(ids){
  assigning=false;ui.ids=ids;ui.armed=ui.plan=null;
@@ -830,12 +954,13 @@ function watchPanel(){
  $('under').textContent=$('mode').textContent='';
  $('stock').innerHTML='<span class="stat gold">'+ico('watch')+'Spectator</span><span class="stat" id="watchTime"></span>'+btn('speed','1×','','watchSpeed');
  $('stock').lastChild.setAttribute('aria-label','Change spectator speed');
- $('mission').innerHTML='<small>'+maps[s.map]+' · '+difficultyNames[s.difficulty]+'</small>Tap a CPU to visit its base.';
+
  $('orders').style.setProperty('--seats',s.ps.length);
  $('orders').innerHTML=s.ps.map((v,i)=>'<button class="cpuSeat" style="--team:'+colors[i]+'" data-do="visit:'+i+'">'+
   '<b>CPU '+(i+1)+' <span>'+factions[v.f][0].replace(' ','<span> ')+'</span></span></b><small></small><span class="meter"><i></i></span></button>').join('');
 }
 function updateWatch(){
+ objectiveBanner(maps[s.map]+' · '+difficultyNames[s.difficulty],'Tap a CPU to visit its base.');
  if(s.ps[ui.me].out)visitCPU(s.ps.findIndex(v=>!v.out));
  $('watchTime').textContent=time(s.t);
  $('stock').lastChild.textContent=ui.watchSpeed+'×';
@@ -865,16 +990,24 @@ function projectBar(all){
   el.querySelector('span').textContent=a.queued?(need&&!Rules.has(s,ui.me,need)?'Needs '+shortName(need):'#'+(++n)):Math.floor(100*progress)+'%'
  }
 }
-function unitOrders(group){
+function unitOrders(group,selected){
  const mode=group.every(a=>(a.auto||'off')===(group[0].auto||'off'))?(group[0].auto||'off'):'mixed';
  const firing=group.every(a=>a.fireAtWill!==false),hold=group.every(a=>a.stand);
  const button=(cmd,label,on)=>'<button data-do="'+cmd+'" aria-pressed="'+on+'">'+label+'</button>';
  const control=(name,title,shape,on=false)=>button(name,ico(shape)+title,on);
- return '<div class="tactics"><div class="autonomy"><span>Autonomous mode</span>'+
+ return '<div class="tactics fieldOrders"><div class="autonomy"><span>Autonomous mode</span>'+
   [['off','Off'],['defend','Defend Base'],['attack','Attack Bases']].map(([key,title])=>button('auto:'+key,title,mode===key)).join('')+
   '</div><div class="commands">'+control('move','Move','campaign',ui.armed==='move')+control('attack','Attack','target',ui.armed==='attack')+
   control('fire','Fire at will','watch',firing)+control('hold','Hold position','stop',hold)+
-  (group.length>1?control('formation',Rules.formations[ui.formation],'formation'):'')+control('tactics',dutyNames[mode]||'Tactics','campaign',!!dutyNames[mode])+'</div></div>'
+  (selected.length>1?control('formation',Rules.formations[ui.formation],'formation'):'')+control('tactics','Tactics','settings',!!dutyNames[mode])+'</div></div>'
+}
+function utilityOrders(units){
+ const button=(cmd,name,shape)=>keyButton(cmd,name,shape,name);
+ return button('move','Move','campaign')+
+  (units.some(a=>a.k==='rig')?button('work','Build / repair','wrench'):'')+
+  (units.some(a=>a.k==='hauler')?button('gather','Gather','crate'):'')+
+  button('stop','Stop','stop')+button('tactics','Repairs','heart')+
+  (units.length>1?button('formation',Rules.formations[ui.formation],'formation'):'')
 }
 const dutyNames={patrol:'Patrol',area:'Defend area',escort:'Escort'};
 function tactics(){
@@ -921,14 +1054,14 @@ $('buildingOrders').addEventListener('change',e=>{
 });
 function updateHUD(){
  if(!s)return;
+ if(ui.mapOpen)$('mapTime').textContent=time(s.t);
  if(s.spectate)return updateWatch();
  const p=ui.me,v=s.ps[p],all=own(s,p),units=all.filter(e=>U[e.k]),sel=chosen(),a=sel[0],t=types[a?.k],b=B[a?.k];
  projectBar(lesson?[]:all);
  const fighters=sel.filter(a=>U[a.k]?.dmg);
  if(sel.length!==ui.ids.length)ui.ids=sel.map(e=>e.id);
  groupBar();
- const stat=(ic,t,cl='')=>'<span class="stat '+cl+'">'+ico(ic)+t+'</span>';
- $('stock').innerHTML=stat('cash','$'+fmt(v.cash),'gold')+stat('power',v.used+' / '+v.produced,v.low?'danger':'')+stat('multiplayer',units.length+' / '+Rules.cap)+stat('time',time(s.t));
+ stockPanel(v,all);
  const points=$('points'),study=v.research;
  const caption=study?tech[study.k][0]+' · '+Math.ceil(study.left*(v.low?3:1)/10)+'s':'Research';
  const tp=v.tp+' TP';
@@ -938,7 +1071,8 @@ function updateHUD(){
  points.setAttribute('aria-label','Tech · '+tp+' · '+caption+' · T');
  points.style.setProperty('--research',study?100*(1-study.left/(tech[study.k][2]*10))+'%':'0%');
  if(opened==='tree')refreshResearch();
- $('under').textContent=room?.fail?'Connection interrupted…':room&&room.horizon-s.t>10?'Restoring match · '+time(s.t)+' / '+time(room.horizon):v.low?'Low power · Build a Power Station':'';
+ $('under').classList.toggle('powerNote',v.low&&!room?.fail&&!(room&&room.horizon-s.t>10));
+ $('under').textContent=room?.fail?'Connection interrupted…':room&&room.horizon-s.t>10?'Restoring match · '+time(s.t)+' / '+time(room.horizon):v.low?(hud.classList.contains('compactWidth')?'Low power':'Low power · Build a Power Station'):'';
  let objective=s.mission>=0?missions[s.mission][3]:'Destroy all rival command centers.';
  if(s.mission===1)objective=s.factoryAt==null?'Build a Vehicle Factory to start the 4-minute defense.':'Hold the line · '+time(Math.max(0,2400-s.t+s.factoryAt))+' remaining';
  if(s.mission===2)objective='Supply deliveries · $'+fmt(v.collected)+' / $12,000';
@@ -951,24 +1085,25 @@ function updateHUD(){
   squadPanel()
  }
  if(s.coop||!room&&!lesson)detail+=' · '+difficultyNames[s.difficulty];
- $('mission').innerHTML='<small>'+detail+'</small>'+objective;
- $('mode').textContent=ui.plan?(ui.plan==='concrete'?'Concrete · $10 · Join an edge or cache':B[ui.plan].name+' · '+Rules.span(ui.plan)+'×'+Rules.span(ui.plan)+' concrete'):ui.armed?(ui.armed==='patrol'?'Patrol · Choose point '+(ui.waypoints.length+1):ui.armed==='area'?'Defend · Choose center · '+ui.radius+' m':ui.armed==='escort'?'Select a friendly Hauler, Constructor or Longbow':ui.armed==='ping'?'Mark the map for your team':support[ui.armed]?.[0]||'Choose a destination')+' · Esc cancels':'';
+ objectiveBanner(detail,objective);
+ $('mode').textContent=ui.plan?(ui.plan==='concrete'?'Concrete · $10 · Join an edge or cache':B[ui.plan].name+' · '+Rules.span(ui.plan)+'×'+Rules.span(ui.plan)+' concrete'):ui.armed?(ui.armed==='patrol'?'Patrol · Choose point '+(ui.waypoints.length+1):ui.armed==='area'?'Defend · Choose center · '+ui.radius+' m':ui.armed==='escort'?'Select a friendly Hauler, Constructor or Longbow':ui.armed==='work'?'Select a damaged building or construction site':ui.armed==='gather'?'Choose a supply cache':ui.armed==='ping'?'Mark the map for your team':support[ui.armed]?.[0]||'Choose a destination')+' · Esc cancels':'';
  const next=['plant','depot','barracks','factory'].find(k=>!all.some(e=>e.k===k));
  const instruction=next?'Next • '+B[next].name+' · '+Rules.span(next)+'×'+Rules.span(next)+' tiles. Drag to lay concrete [C].':'Select a production building to train units. Use [C] to expand your base.';
  const meter=f=>'<span class="meter"><i style="width:'+clamp(f*100,0,100)+'%"></i></span>';
- $('detail').innerHTML=a?'<small>'+factions[v.f][0]+(sel.length===1&&a.k==='tank'?' · '+Explosions.ranks[a.level]:'')+'</small><h3>'+(sel.length>1?sel.length+' units selected':t.name)+'</h3>'+meter(a.hp/a.max)+'<p>'+(a.queued?'Waiting for construction':a.build?'Building · '+Math.ceil(a.build/10)+'s':a.service?(a.servicing?'Repairing':'To Repair Station')+' · '+Math.ceil(a.hp*100/a.max)+'% HP':a.queue.length?U[a.queue[0].k].name+' · '+Math.ceil(a.queue[0].left/10)+'s · Queue '+a.queue.length:a.upgrade?'Upgrading · '+Math.ceil(a.upgrade.left/10)+'s':a.duty?dutyNames[a.auto]+(a.duty.radius?' · '+a.duty.radius+' m':''):sel.length>1?'Right-click to move or engage.':a.guard?'Defending nearby. Returns to post when clear.':a.stand&&U[a.k]?.dmg?'Holding position. '+(a.fireAtWill===false?'Fire at will disabled.':'Fires at enemies in range.'):t.info)+'</p>':'<small>'+factions[v.f][0]+'</small><h3>Base operations</h3><p>'+instruction+'</p>';
+ $('detail').innerHTML=a?'<small>'+factions[v.f][0]+(sel.length===1&&a.k==='tank'?' · '+Explosions.ranks[a.level]:'')+'</small><h3>'+(sel.length>1?sel.length+' units selected':t.name)+'</h3>'+meter(a.hp/a.max)+'<p>'+(a.queued?'Waiting for construction':a.build?'Building · '+Math.ceil(a.build/10)+'s':a.service?(a.servicing?'Repairing':'To Repair Station')+' · '+Math.ceil(a.hp*100/a.max)+'% HP':a.queue.length?U[a.queue[0].k].name+' · '+Math.ceil(a.queue[0].left*(v.low?3:1)/10)+'s · Queue '+a.queue.length:a.upgrade?'Upgrading · '+Math.ceil(a.upgrade.left/10)+'s':a.duty?dutyNames[a.auto]+(a.duty.radius?' · '+a.duty.radius+' m':''):sel.length>1?'Right-click to move or engage.':a.guard?'Defending nearby. Returns to post when clear.':a.stand&&U[a.k]?.dmg?'Holding position. '+(a.fireAtWill===false?'Fire at will disabled.':'Fires at enemies in range.'):t.info)+'</p>':'<small>'+factions[v.f][0]+'</small><h3>Base operations</h3><p>'+instruction+'</p>';
  const prod=b?Object.values(U).filter(t=>t.home===a.k):[];
  const station=a?.k==='station'&&!a.build;
  $('buildingOrders').hidden=!b;
+ productionStrip(b?a:null,v,p);
  if(b){
   $('buildingTitle').textContent=b.name;
   $('buildingHealth').style.width=clamp(100*a.hp/a.max,0,100)+'%';
   $('buildingState').textContent=a.queued?'Queued':a.build?'Building · '+Math.ceil(a.build/10)+'s':
-   a.upgrade?'Upgrade · '+Math.ceil(a.upgrade.left/10)+'s':a.queue.length?shortName(a.queue[0].k)+' · '+Math.ceil(a.queue[0].left/10)+'s ×'+a.queue.length:
+   a.upgrade?'Upgrade · '+Math.ceil(a.upgrade.left/10)+'s':a.queue.length?shortName(a.queue[0].k)+' · '+Math.ceil(a.queue[0].left*(v.low?3:1)/10)+'s':
    Math.ceil(a.hp)+' / '+a.max+' HP'
  }
  const counts=prod.map(u=>a.queue.filter(q=>q.k===u.k).length);
- const sig=JSON.stringify([ui.tab,ui.folded,ui.formation,ui.armed,a?.open,a?.tier,a?.repeat,a?.link?.n,!!a?.upgrade,counts,!!a?.queued,fighters.map(e=>[e.auto,e.fireAtWill,e.stand]),ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,v.cash>=Rules.concreteCost,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
+ const sig=JSON.stringify([a?.hp<a?.max,ui.tab,ui.folded,ui.formation,ui.armed,a?.open,a?.tier,a?.repeat,a?.link?.n,!!a?.upgrade,counts,!!a?.queued,fighters.map(e=>[e.auto,e.fireAtWill,e.stand]),ui.tab==='support'?Math.floor(s.t/10):0,ui.ids,ui.plan,!!a?.build,a?.queue.length,v.tech,v.cash>=Rules.concreteCost,Object.keys(B).map(k=>!Rules.allowed(s,p,k)),prod.map(x=>v.cash>=x.cost)]);
  const repairStatus=station&&(v.low?'Offline · Low power':'All ground vehicles · '+units.filter(t=>t.service?.id===a.id).length+' assigned');
  if(station&&$('repairStatus'))$('repairStatus').textContent=repairStatus;
  if(sig===renderKey)return;renderKey=sig;
@@ -1009,11 +1144,11 @@ function updateHUD(){
  if(!lesson&&a.k==='gate')content+=keyButton('gate',a.open?'Close gate':'Open gate','wall','Open or close this gate.');
  if(!lesson&&a.k!=='mine')content+=keyButton('manage','Manage<small>'+(a.repeat?'↻ '+shortName(a.repeat):a.upgrade?'Upgrading':a.link?'Group '+a.link.n:'Level '+(a.tier||1))+'</small>','settings','Upgrade, repeat production and link groups.');
  for(const [i,u] of prod.entries())content+=slot(u.k,v.cash<u.cost||u.tech&&!v.tech[u.tech]).replace('</button>',(counts[i]?'<span class="dims">×'+counts[i]+'</span>':'')+'</button>');
- if(prod.length)content+=keyButton('rally','Rally','campaign','Set a rally point for new units.');
+ if(prod.length&&a.k!=='depot')content+=keyButton('rally','Rally','campaign','Set a rally point for new units.');
  if(a.queue.length)content+=keyButton('cancel','Cancel ×'+a.queue.length,'close','Refund the last queued unit.');
  }
  if(a.queued)content+=keyButton('unqueue:'+a.id,'Cancel build','close','Cancel this queued site for a full refund.');
- else content+=keyButton('fix','Repair','wrench','Send an idle constructor to repair or complete this structure.');
+ else if(a.build||a.hp<a.max)content+=keyButton('fix','Repair','wrench','Send an idle constructor to repair or complete this structure.');
  if(!a.queued&&a.k!=='hq')content+=keyButton('sell','Sell','cash','Sell this structure and recover part of its cost.');
 
  }
@@ -1021,21 +1156,33 @@ function updateHUD(){
  if(!station||!$('repairAt')||document.activeElement?.id!=='repairAt')$('buildingKeys').innerHTML=content;
  content='';
  if(fighters.length&&!lesson){
- content=unitOrders(fighters)
+ content=unitOrders(fighters,sel)
  }else if(!sel.length||b){
  content=keyButton('army','Army','multiplayer','Select all combat units · F')+
   keyButton('builder','Builder','wrench','Select and center an idle constructor.')+keyButton('center','HQ','home','Center on your Command Center · Space')
+ }else if(!lesson){
+ content=utilityOrders(sel)
  }else{
  const formation=sel.length>1?keyButton('formation',Rules.formations[ui.formation]+' [G]<small>Formation</small>','formation','Cycle formation for your next move · G'):'';
  content=(!lesson&&sel.some(Rules.vehicle)?keyButton('tactics','Repairs','wrench','Set vehicle repair threshold.'):'')+formation+keyButton('move','Move','campaign','Move to a point without stopping to engage.')+keyButton('attack','Attack','target','Attack-move · Q')+keyButton('stop','Stop','stop','Hold position and fire in range · X')+keyButton('army','Army','multiplayer','Select all combat units · F')+keyButton('builder','Builder','wrench','Select and center an idle constructor.')+keyButton('center','HQ','home','Center on your Command Center · Space');
  }
+ $('orders').classList.toggle('utilities',!!(sel.length&&!b&&!lesson&&!fighters.length));
  $('orders').classList.toggle('shortcuts',!sel.length||!!b);
  $('orders').innerHTML='<div class="keys">'+content+'</div>';
- for(const c of $('side').querySelectorAll('canvas'))View.icon(c,c.dataset.pic,Rules.tint(s,p));
+ for(const c of $('side').querySelectorAll('canvas[data-pic]'))View.icon(c,c.dataset.pic,Rules.tint(s,p));
  if(station)$('repairStatus').textContent=repairStatus;
  if(lesson)highlightLesson()
 }
 function orderAt(pos,target,attack=false,extra=false){
+ if(ui.armed==='work'||ui.armed==='gather'){
+  const work=ui.armed==='work',ids=chosen().filter(a=>a.k===(work?'rig':'hauler')).map(a=>a.id);
+  if(work&&(!target||!B[target.k]||target.queued||!Rules.allied(s,ui.me,target.p)||target.build&&target.p!==ui.me||!target.build&&target.hp>=target.max))
+   return toast('Select a damaged friendly building or your active construction site.');
+  const ore=s.ore.findIndex(n=>n.amount>0&&dist(n,pos)<62);
+  if(!work&&ore===-1)return toast('Select a stocked supply cache.');
+  if(!issue({cmd:'move',ids,...pos,formation:0,...(work?{target:target.id}:{ore})}))cancelOrder();
+  return
+ }
  if(dutyNames[ui.armed]){
   const cmd=ui.armed,order={cmd,ids:ui.ids,formation:ui.formation,...pos};
   if(cmd==='patrol'){
@@ -1053,7 +1200,10 @@ function orderAt(pos,target,attack=false,extra=false){
  if(ui.armed==='ping'){issue({cmd:'ping',...pos});cancelOrder();return}
  if(support[ui.armed]){if(!issue({cmd:"support",k:ui.armed,...pos}))cancelOrder();return}
  const a=chosen()[0];if(!a)return;
- if(B[a.k])issue({cmd:'rally',id:a.id,...pos});
+ if(B[a.k]){
+  if(a.build||a.k==='depot'||!Rules.exitZone(a.k,a))return;
+  issue({cmd:'rally',id:a.id,...pos})
+ }
  else{
  const ore=s.ore.findIndex(n=>dist(n,pos)<62);
  issue({cmd:'move',ids:ui.ids,...pos,attack,formation:ui.formation,target:target?.id,ore})
@@ -1064,9 +1214,13 @@ function cancelOrder(){ui.pourStart=null;ui.plan=ui.armed=null;ui.box=null;updat
 function doAction(a){
  if(lesson&&(!opened||opened==='tree')&&!['pause','manual','back'].includes(a))return lessonAction(a);
  const [cmd,k]=a.split(':'),e=s&&chosen()[0];
- if(s?.spectate&&!opened&&!['pause','manual','visit','center','speed'].includes(cmd))return;
- if(s?.coop&&s.ps[ui.me].out&&!opened&&!['pause','ally','manual','center'].includes(cmd))return toast('Spectating your team')
+ if(s?.spectate&&!opened&&!['pause','manual','visit','center','speed','map','objective'].includes(cmd))return;
+ if(s?.coop&&s.ps[ui.me].out&&!opened&&!['pause','ally','manual','center','map','objective'].includes(cmd))return toast('Spectating your team')
  switch(cmd){
+ case 'map':tacticalMap(!ui.mapOpen);break;
+ case 'objective':objectiveState.remaining=objectiveState.remaining>0?0:10000;updateHUD();break;
+ case 'profile':if(CommandHUD.profiles.includes(k)){editingProfile=k;settings('Interface')}break;
+ case 'defaultScale':uiProfiles[editingProfile]=100;save('hudScales',uiProfiles);scaleHUD();updateScaleDemo();break;
  case 'back':back();break;
  case 'report':report(Number(k));break;
  case 'manage':manage(e);break;
@@ -1180,7 +1334,7 @@ function doAction(a){
  if(B[k]||k==='concrete'){if(ui.plan===k){cancelOrder();break}ui.folded=false;ui.tab=Rules.forts.includes(k)?'fortify':'build';const why=Rules.allowed(s,ui.me,k);if(why){toast(why);break}ui.plan=k;ui.armed=null}
  else if(e)issue({cmd:'train',id:e.id,k});break;
  case 'sell':case 'cancel':if(e)issue({cmd,id:e.id});break;
- case 'move':case 'attack':case 'rally':
+ case 'work':case 'gather':case 'move':case 'attack':case 'rally':
  if(!e||B[e.k]&&cmd!=='rally')return toast('Select mobile units first.');
  ui.armed=cmd;ui.plan=null;break;
  case 'stop':issue({cmd,ids:ui.ids});cancelOrder();break;
@@ -1239,7 +1393,7 @@ document.addEventListener('pointerleave',()=>edgePointer=null);
 document.addEventListener('visibilitychange',()=>edgePointer=null);
 field.oncontextmenu=e=>e.preventDefault();
 field.onpointerdown=e=>{
- if(!s||opened)return;audio();
+ if(!s||opened||ui.mapOpen)return;audio();
  field.setPointerCapture(e.pointerId);
  fingers.set(e.pointerId,[e.x,e.y]);
  if(fingers.size>1){multiTouch=true;ui.pourStart=ui.box=drag=null;return}
@@ -1321,16 +1475,37 @@ field.addEventListener('wheel',e=>{
  const pt=View.world(e.x,e.y);View.cam.z=clamp(View.cam.z*Math.exp(-e.deltaY*.00136),.44,2.1);
  const q=View.screen(pt);View.pan(q.x-e.x,q.y-e.y)
 },{passive:false});
+function mapOrder(pos,extra=false){
+ // Snap commands that require a specific target to the nearest eligible map icon.
+ const mode=ui.armed;
+ let target;
+ if(['work','escort','gather'].includes(mode)){
+  const nearby=mode==='gather'?s.ore.filter(o=>o.amount>0):
+   s.es.filter(a=>a.hp>0&&Rules.allied(s,ui.me,a.p)&&(mode==='escort'?['rig','hauler','siege'].includes(a.k):
+    B[a.k]&&!a.queued&&(a.build?a.p===ui.me:a.hp<a.max)));
+  const hit=nearby.filter(a=>dist(a,pos)<155).sort((a,b)=>dist(a,pos)-dist(b,pos))[0];
+  if(hit){
+   pos={x:hit.x,y:hit.y};
+   if(mode!=='gather')target=hit
+  }
+ }
+ orderAt(pos,target,mode==='attack',extra)
+}
 $('mini').oncontextmenu=e=>e.preventDefault();
 $('mini').onpointerdown=e=>{
  const pos=View.miniPoint(e.x,e.y);
  if(lesson&&(e.button===2||ui.armed)){lessonClick(pos,null,e);return}
- if(!s.spectate&&(e.button===2||ui.armed))orderAt(pos,null,ui.armed==='attack');
+ if(!s.spectate&&!s.ps[ui.me].out&&(e.button===2||ui.armed))mapOrder(pos,e.shiftKey);
  else{focusField(pos);$('mini').setPointerCapture(e.pointerId)}
 };
 $('mini').onpointermove=e=>{if($('mini').hasPointerCapture(e.pointerId))focusField(View.miniPoint(e.x,e.y))};
 window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
+ if(ui.mapOpen){
+  if(k==='m'||k==='escape'){e.preventDefault();if(!e.repeat)tacticalMap(false)}
+  return
+ }
+ if(k==='m'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!lesson&&!opened&&s){e.preventDefault();tacticalMap(true);return}
  if(k==='t'&&opened==='tree'&&!e.repeat){back();return}
  if(k==='escape'){
  if(!opened&&assigning){assigning=false;groupBar();return}
@@ -1356,7 +1531,7 @@ window.addEventListener('keydown',e=>{
 });
 window.onkeyup=e=>hotkeys.delete(e.key.toLowerCase());
 window.onblur=()=>{hotkeys.clear();ui.pointer=null;field.onpointercancel()};
-window.onresize=()=>{View.resize(opts);if(lesson)focusLesson()};
+window.onresize=()=>{scaleHUD();View.resize(opts);if(lesson)focusLesson()};
 let last=performance.now(),acc=0,ended=false,lastHUD=0;
 function advance(){
  ui.prev.clear();for(const e of s.es)if(U[e.k])ui.prev.set(e.id,{x:e.x,y:e.y,dir:e.dir,turret:e.turret??e.dir});
@@ -1382,7 +1557,8 @@ function advance(){
 function frame(now){
  requestAnimationFrame(frame);
  const dt=Math.max(0,Math.min(280,now-last));last=now;if(!s||ended||opened&&!room)return;
- if(!opened){
+ if(!opened&&!ui.mapOpen&&!document.hidden&&objectiveState.remaining>0)objectiveState.remaining=Math.max(0,objectiveState.remaining-dt);
+ if(!opened&&!ui.mapOpen){
  const step=opts.scroll*.013*dt;
  const k=(a,b)=>Number(hotkeys.has(a)||hotkeys.has(b));
  let x=k('d','arrowright')-k('a','arrowleft'),y=k('s','arrowdown')-k('w','arrowup');
