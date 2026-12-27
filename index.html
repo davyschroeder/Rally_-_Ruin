@@ -25,12 +25,12 @@
 </g></g></svg>
 <nav id="choices" aria-label="Main menu"></nav>
 </div>
-<footer><span class="version"><i></i> V 0.14.2</span><div id="utilities"></div></footer>
+<footer><span class="version"><i></i> V 0.15.0</span><div id="utilities"></div></footer>
 </main>
 <section id="hud" hidden>
 <header><div class="crest"></div><div id="stock"></div><button id="points" data-do="tree" aria-label="Tech Points · T">TECH <span aria-hidden="true">★</span><b id="balance">1</b></button><div class="space"></div><div id="quick"></div></header>
 <aside id="coach" aria-label="Training guidance" hidden></aside><div id="objectivePin" aria-hidden="true" hidden><span></span></div>
-<div id="mission"></div><div id="squad" hidden></div><nav id="groups" aria-label="Control groups" hidden></nav><div id="mode"></div><div id="under"></div>
+<button id="mission" data-do="objective" aria-expanded="true"></button><div id="squad" hidden></div><nav id="groups" aria-label="Control groups" hidden></nav><div id="mode"></div><div id="under"></div>
 <aside id="side" aria-label="Construction and building orders">
  <section id="construction" aria-label="Construction">
   <div class="strip">
@@ -43,13 +43,22 @@
  <section id="buildingOrders" aria-labelledby="buildingTitle" hidden>
   <div class="buildingHead"><h3 id="buildingTitle"></h3><span id="buildingState"></span></div>
   <span class="meter"><i id="buildingHealth"></i></span>
+  <div id="production" aria-label="Production queue" hidden></div>
   <div class="keys" id="buildingKeys"></div>
  </section>
 </aside>
-<div id="console"><section id="projects" aria-label="Build queue"></section><div id="radar"><canvas id="mini" width="360" height="280"></canvas></div><div id="detail"></div><div id="orders"></div></div>
+<div id="console"><section id="projects" aria-label="Build queue"></section><div id="radar"><canvas id="mini" width="360" height="280"></canvas><button id="mapToggle" data-do="map" aria-label="Expand tactical map" aria-keyshortcuts="M" title="Tactical map · M"></button></div><div id="detail"></div><div id="orders"></div></div>
+</section>
+<section id="tactical" hidden role="dialog" aria-modal="true" aria-labelledby="mapHeading">
+ <div class="mapSheet">
+  <div class="mapHead"><h2 id="mapHeading">Tactical map</h2><span id="mapTime"></span><button data-do="map" aria-label="Close tactical map">×</button></div>
+  <canvas id="bigMap" width="1080" height="840" aria-label="Select a location on the battlefield"></canvas>
+  <div class="mapLegend"><span class="mapUnit">Units</span><span class="mapHits">Combat</span><span class="mapFlags">Rally</span><span class="mapOre">Supply</span></div>
+  <div id="mapHint"></div>
+ </div>
 </section>
 <div id="radioText" role="status" hidden></div>
 <div id="screen" hidden></div><div id="hint" hidden></div><div id="toast" role="status" hidden></div>
 <input hidden id="tracks" type="file" accept=".mp3,audio/mpeg" multiple>
-<script src="simulation.js"></script><script src="assets/soundbank.js"></script><script src="audio.js"></script><script src="explosions.js"></script><script src="render.js"></script><script src="training.js"></script><script src="soundtrack.js"></script><script src="client.js"></script>
+<script src="simulation.js"></script><script src="assets/soundbank.js"></script><script src="audio.js"></script><script src="explosions.js"></script><script src="render.js"></script><script src="training.js"></script><script src="soundtrack.js"></script><script src="hud.js"></script><script src="client.js"></script>
 </body></html>

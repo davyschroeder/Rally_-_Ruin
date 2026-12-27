@@ -168,7 +168,7 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
 /* Keep the map usable and size the camera buttons independently of it. */
 #hud.watching{--dock:clamp(58px,19dvh,104px);--seat:172px}
 .watching #console{width:max-content;max-width:calc(100vw - 12px - 2*max(env(safe-area-inset-left),env(safe-area-inset-right)));height:auto;align-items:flex-end;bottom:max(5px,env(safe-area-inset-bottom));pointer-events:none}
-.watching #console #radar{position:static;width:calc(var(--dock)*1.3);height:var(--dock);padding:2px}
+.watching #console #radar{width:calc(var(--dock)*1.3);height:var(--dock);padding:2px}
 .watching #console #orders{pointer-events:none;display:grid;grid-template-columns:repeat(var(--seats),minmax(0,1fr));flex:0 1 auto;width:calc(var(--seat)*var(--seats));border:none;background:none;gap:4px;padding:0}
 .cpuSeat{min-width:0;min-height:54px;flex-direction:column;align-items:stretch;text-align:left;gap:3px;letter-spacing:.3px;background:#10191ef5;padding:6px 9px;border:1px solid #536167;border-top:2px solid var(--team);white-space:nowrap}
 .cpuSeat[aria-pressed=true],.cpuSeat:hover:enabled{border-color:var(--team);background:color-mix(in srgb,var(--team) 15%,#10191e)}
@@ -532,7 +532,7 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  #squad button{font-size:12px;padding:5px}
  #hud:not(.watching) #groups{max-width:var(--free)}
  #hud:not(.watching) #console{width:calc(100vw - var(--right) - var(--left))}
- #hud:not(.watching) #console #radar{position:static;width:var(--radar);height:calc(var(--radar)*.79);padding:3px;margin-top:auto}
+ #hud:not(.watching) #console #radar{width:var(--radar);height:calc(var(--radar)*.79);padding:3px;margin-top:auto}
  #hud:not(.watching) #orders.shortcuts{height:63px;margin-top:auto;max-width:none}
  #hud:has(#buildingOrders:not([hidden])) #orders{display:none}
  #hud:not(.watching) #projects{bottom:calc(100% + 5px);max-width:var(--free)}
@@ -559,4 +559,207 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  #hud.training #side{top:var(--lessonTop,220px)}
  #hud.training #coach{top:50px}
  #radioText{bottom:calc(24% + 10px);font-size:14px}
+}
+
+/* HUD size is independent of the world camera. */
+#hud{--ui:1;--view:100vw;width:var(--view);height:calc(100% / var(--ui));transform-origin:top left;transform:scale(var(--ui))}
+#hud:not(.watching){--free:calc(var(--view) - var(--rail) - var(--right) - var(--left) - var(--gap))}
+#hud.watching #console{max-width:calc(var(--view) - 12px - 2*max(env(safe-area-inset-left),env(safe-area-inset-right)))}
+#hud.slim #quick span{display:none}
+#hud.slim header{gap:9px}
+#hud.slim #stock{gap:12px}
+#hud.compactWidth .crest,#hud.compactWidth .stat:nth-child(4),#hud.compactWidth #quick button:first-child{display:none}
+#hud.compactWidth #stock,#hud.compactWidth header{gap:6px}
+#hud.compactWidth .stat{gap:3px;letter-spacing:0}
+#hud.compactWidth #quick button{padding:5px}
+#hud.tight #stock,#hud.tight header{gap:4px}
+#hud.tight header{padding:0 4px}
+#hud.tight .stat{font-size:14px;letter-spacing:0;gap:2px;white-space:nowrap}
+#hud.tight .stat svg{height:13px;width:13px}
+#hud.tight #quick button{padding:3px}
+#hud.tight #points{padding:5px 3px;font-size:13px;letter-spacing:0}
+
+#stock .stat{white-space:nowrap}
+#stock .shortage,#stock .shortage svg{color:#ff776c;text-shadow:0 0 7px #ff392f8f}
+#stock .shortage{animation:shortage 1.65s ease-in-out infinite;border-bottom:2px solid #ff766c}
+@keyframes shortage{50%{color:#ffaaa2;filter:drop-shadow(0 0 4px #ff4738);background:#d32b2526}}
+@media(prefers-reduced-motion:reduce){#stock .shortage{animation:none}}
+#mission{display:inline-flex;justify-content:flex-start;gap:8px;vertical-align:top;text-transform:none;text-align:left;min-height:32px}
+#mission .ico{color:var(--accent);flex:none;font-size:17px}
+#hud #mission[aria-expanded=false]{width:36px;height:34px;padding:0;justify-content:center;background:#111b20e8;border:1px solid #ffb13c8a}
+#mission[aria-expanded=false] span{display:none}
+#hud #mission:hover{background:#202a30}
+#hud:not(.watching) #under{top:var(--start);right:calc(var(--rail) + var(--right) + 4px);left:auto;transform:none;padding:5px 9px;font-size:13px}
+#hud:not(.watching):has(#mission[aria-expanded=true]) #under{top:auto;bottom:calc(var(--base) + var(--dock) + 8px)}
+#hud:has(#mode:not(:empty)) #under.powerNote,body:has(#toast:not([hidden])) #under.powerNote{display:none}
+#hud.compactWidth:not(.watching) #under{max-width:calc(var(--free) - 48px)}
+#hud.compactWidth:has(#mission[aria-expanded=true]) #under.powerNote{display:none}
+#hud.compactWidth:not(.watching):has(#mission[aria-expanded=false]) #under{top:calc(var(--start) + 4px)}
+
+/* Tactical map */
+#hud #console #radar{position:relative;inset:auto}
+#mapToggle{position:absolute;top:0;right:0;width:30px;height:30px;background:#1a2a31ee;border:1px solid #93afba85;color:#ffbe61;font-size:16px}
+#mapToggle:hover{background:#34464c}
+.training #mapToggle{display:none}
+#tactical{position:fixed;inset:0;z-index:16;display:grid;place-items:center;background:#060d11bf;backdrop-filter:blur(4px)}
+.mapSheet{width:min(94vw,calc((100dvh - 118px)*1.2857),980px);background:#0e191dfc;border:1px solid #647980;border-top:3px solid var(--accent);box-shadow:0 15px 65px #000b}
+.mapHead,.mapLegend,.mapLegend span{display:flex;align-items:center}
+.mapHead{padding-left:14px;gap:12px;border-bottom:1px solid var(--line);height:46px;color:#c5d5db}
+.mapHead h2{color:var(--white);font:700 22px Barlow;text-transform:uppercase;letter-spacing:1px}
+.mapHead button{margin-left:auto;width:44px;height:100%;font-size:28px;color:var(--accent)}
+#mapTime{font:700 15px monospace}
+#bigMap{display:block;width:100%;height:auto;cursor:crosshair;touch-action:none}
+.mapLegend{border-top:1px solid var(--line);gap:10px 24px;padding:8px 4px 4px;justify-content:center;flex-wrap:wrap}
+.mapLegend span{gap:6px;color:#e3e7e8;font:700 14px Barlow;text-transform:uppercase;letter-spacing:.5px}
+.mapLegend span:before{content:'';width:8px;height:8px;background:#52d9fa;border-radius:50%}
+.mapLegend .mapHits:before{border:2px solid #ff6d57;background:transparent}
+.mapLegend .mapFlags:before{background:#a7ffde;border-radius:0;clip-path:polygon(0 0,100% 30%,0 60%)}
+.mapLegend .mapOre:before{background:#ffbc35;border-radius:0}
+#mapHint{text-align:center;color:#b8c5c6;font-size:13px;padding:4px 6px 11px}
+@media(max-width:540px){.mapLegend{gap:11px}.mapLegend span{font-size:12px}#mapHint{font-size:12px}}
+@media(max-height:500px) and (orientation:landscape){
+ .mapSheet{width:auto;display:grid;grid-template-columns:min(69vw,108dvh) min(28vw,175px);grid-template-rows:auto 1fr auto}
+ #bigMap{grid-row:1/4;grid-column:1}
+ .mapHead,.mapLegend,#mapHint{grid-column:2;min-width:0}
+ .mapHead{padding-left:8px;gap:3px}.mapHead h2{font-size:16px}.mapHead button{width:34px;flex:none}
+ #mapTime{display:none}
+ .mapLegend{align-content:center;display:grid;justify-content:start;padding-left:12px;border:none;gap:6px}
+ .mapLegend span{font-size:13px}#mapHint{font-size:12px}
+}
+
+/* Group composition, orders and mean health */
+#groups button.groupSlot{display:grid;grid-template-columns:auto auto 1fr;padding:3px 7px 5px;gap:4px;height:45px;min-width:119px}
+.groupSlot b{font:700 18px Barlow;color:#ffc15a}
+.silhouettes{display:flex;align-items:center}
+.silhouettes canvas{width:36px;height:24px;object-fit:contain;filter:drop-shadow(0 2px 2px #000a)}
+.silhouettes canvas+canvas{margin-left:-17px;transform:translateY(4px)}
+.groupInfo{display:grid;min-width:56px;justify-items:start;gap:2px;font:700 13px/1 Barlow;letter-spacing:.25px}
+.groupInfo em{color:var(--condition);font-style:normal}
+#groups .groupInfo small{font:700 11px/1 Barlow;color:#d4e0e4;white-space:nowrap}
+.groupHP{position:absolute;inset:auto 0 0;height:3px;background:linear-gradient(90deg,var(--condition) var(--hp),#0008 var(--hp))}
+#groups{align-items:center}
+#groups .assignGroup{min-height:36px}
+@media(max-width:720px),(max-height:490px){
+ #groups button.groupSlot{height:39px;min-width:106px;gap:2px;padding:2px 5px 4px}
+ .silhouettes canvas{width:29px;height:20px}
+ #groups .assignGroup{font-size:0;gap:0;min-width:32px;padding:3px}
+ #groups .assignGroup svg{font-size:16px}
+}
+
+/* Production order. Ring progress tracks the first unit in a batch. */
+#production{display:flex;align-items:center;gap:3px;min-height:38px;margin-top:3px;background:#0a1116bd;padding:3px 4px}
+.batch{display:flex;align-items:center;position:relative;min-width:0}
+.dial{--diameter:clamp(23px,3.8vh,34px);display:grid;place-items:center;border-radius:50%;width:var(--diameter);height:var(--diameter);background:conic-gradient(#67e6ce var(--fill),#36444e var(--fill));padding:2px}
+.dial canvas{width:100%;height:100%;object-fit:contain;background:#101b22;border-radius:50%}
+.batch b{font:700 11px Barlow;margin-left:-4px;align-self:flex-end;background:#13212c;border-radius:2px;padding:0 2px;color:#f5e8cc}
+.eta{margin-left:auto;font:700 13px Barlow;color:#b6dfeb;white-space:nowrap}
+.batch:has(~.batch:nth-child(5)) b,.batch:nth-child(n+5) b{position:absolute;right:-2px;bottom:-2px}
+#production:has(.batch:nth-child(5)) .dial{--diameter:24px}
+@media(max-width:930px),(max-height:600px){
+ #production{min-height:30px;gap:2px;padding:2px}
+ .dial{--diameter:25px}
+ #production:has(.batch:nth-child(5)) .dial{--diameter:22px}
+ .batch b{font-size:10px}.eta{font-size:12px}
+}
+
+/* Make the primary orders the largest tap targets. */
+#orders{container-type:inline-size}
+.fieldOrders .commands{display:grid;grid-template-columns:1.35fr 1.35fr repeat(4,1fr)}
+.fieldOrders .commands:not(:has([data-do=formation])){grid-template-columns:1.4fr 1.4fr repeat(3,1fr)}
+.fieldOrders .commands :is([data-do=move],[data-do=attack]){font-size:16px;background:#21556270;color:#abf0ff;border-color:#65cfe774}
+.fieldOrders .commands [data-do=attack]{color:#ffb497;border-color:#cf7e6799;background:#93483633}
+.fieldOrders .commands :is([data-do=move],[data-do=attack])[aria-pressed=true]{background:#ffb84138;border-color:#ffb841;color:#ffc468}
+#orders.utilities .key:first-child{flex:1.5;color:#a7ebff;background:#26556160}
+@container(max-width:550px){
+ #orders .fieldOrders{grid-template-rows:1fr 2fr;gap:3px}
+ #orders .fieldOrders .commands{grid-template-columns:1.22fr 1.22fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:2px}
+ #orders .fieldOrders .commands :is([data-do=move],[data-do=attack]){grid-row:span 2;font-size:14px;flex-direction:column}
+ #orders .fieldOrders .commands :is([data-do=move],[data-do=attack]) .ico{display:block}
+ #orders .fieldOrders .commands:not(:has([data-do=formation])) [data-do=tactics]{grid-column:span 2}
+ #orders .fieldOrders .commands button{font-size:12px;letter-spacing:0}
+ #orders .fieldOrders .commands button:nth-child(n+3) .ico,#orders .autonomy span{display:none}
+}
+@container(max-width:315px){
+ #orders .fieldOrders .commands{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1.25fr 1fr}
+ #orders .fieldOrders .commands :is([data-do=move],[data-do=attack]){grid-row:auto;font-size:13px}
+ #orders .fieldOrders .commands :is([data-do=move],[data-do=attack]) .ico{display:none}
+ #orders .fieldOrders .commands button,#orders .fieldOrders .autonomy button{font-size:11px;letter-spacing:0;min-width:0;padding:1px}
+}
+@container(max-width:295px){
+ #hud:not(.watching) #orders.utilities .keys:not(:has(.tactics)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr}
+ #hud:not(.watching) #orders.utilities .keys .ico{display:none}
+ #hud:not(.watching) #orders.utilities .keys .key{min-height:0;padding:1px}
+ #orders .fieldOrders .autonomy button:first-child{flex:.48}
+}
+@container(max-width:182px){
+ #orders .fieldOrders .commands button,#orders .fieldOrders .autonomy button,#hud:not(.watching) #orders .key{font-size:10px;line-height:1}
+ #orders .fieldOrders .commands,#orders .autonomy{gap:1px}
+ #orders .key .ico{height:16px}
+}
+@media(max-height:385px) and (orientation:landscape){
+ #hud:not(.watching):has(.fieldOrders){--dock:98px}
+ #hud:not(.watching):has(#buildingOrders:not([hidden])) #side .keys{gap:2px}
+ #side #buildingOrders:has(#production:not([hidden])) #buildingKeys{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:42px}
+ #side #construction:has(+ #buildingOrders:not([hidden])) #blueprints{grid-auto-rows:44px}
+}
+@media(max-width:640px) and (orientation:portrait){
+ #hud:not(.watching) #console{width:calc(var(--view) - var(--right) - var(--left))}
+ #side #buildingOrders{width:calc(var(--view) - var(--left) - var(--right) - var(--radar) - var(--gap))}
+ #hud.tight:not(.watching){--rail:114px;--radar:70px}
+ #hud.tight #buildingTitle{font-size:13px}
+ #hud.tight #buildingState{font-size:11px}
+ #hud.tight .repairSetting label{font-size:13px}
+ #hud.tight #buildingKeys{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #hud.tight #production{overflow-x:auto;touch-action:pan-x}
+ #hud.tight .batch{flex:none}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #hud.short:not(.watching) #side #buildingOrders #buildingKeys:not(:has(.repairSetting)){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(56px,1fr);grid-template-rows:47px;overflow-x:auto;touch-action:pan-x;scrollbar-width:thin}
+ #hud.short #buildingOrders{max-width:100%}
+ #hud.short #side #buildingOrders #buildingKeys:has(.repairSetting){grid-template-rows:40px 32px;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #hud.short #buildingKeys:has(.repairSetting) .key .ico,#hud.short #buildingKeys #repairStatus{display:none}
+ #hud.short #buildingKeys .repairSetting{padding:1px 3px}
+ #hud.short #buildingKeys .repairSetting label{font-size:12px;white-space:nowrap}
+ #hud.compactWidth:not(.watching){--rail:clamp(155px,calc(var(--view)*.39),210px);--dock:83px}
+ #hud.compactWidth:not(.watching) #console #radar{width:63px;height:51px;padding:2px}
+ #hud.compactWidth #mapToggle{width:22px;height:22px;font-size:12px}
+ #hud.compactWidth #side #blueprints[data-page=build]{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #hud.compactWidth #construction .strip button{font-size:12px}
+ #hud.compactWidth #construction .strip span{display:none}
+ #hud.compactWidth #side #buildingKeys{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #hud.compactWidth #buildingTitle{font-size:12px}
+ #hud.compactWidth #buildingState{font-size:10px}
+ #hud.compactWidth #production{overflow-x:auto;touch-action:pan-x}
+ #hud.compactWidth .batch{flex:none}
+ #hud.compactWidth:not(.watching) #mission{font-size:12px;letter-spacing:0;padding:4px 5px;line-height:1.13}
+ #hud.compactWidth #mission small{display:none}
+}
+
+/* The settings panel itself stays accessible at every game scale. */
+.profileSettings p{color:#b4c6cf;font-size:14px;margin:6px 0}
+.profileDemo{display:grid;place-items:center;height:175px;border:1px solid #566771;background:linear-gradient(#121a2036,#0b13198a),url(assets/mesa.webp) center/cover}
+#sampleHud{display:grid;gap:5px;width:186px;transform:scale(var(--demo));pointer-events:none}
+.demoStats,.demoBuild span{display:flex;align-items:center;justify-content:center;gap:6px;color:#f1eee7;background:#111d22f7;border:1px solid #778d9966;font:700 17px Barlow}
+.demoStats{height:34px;border-top:2px solid var(--accent)}
+.demoStats svg{color:var(--accent);width:16px}
+.demoBuild{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.demoBuild span{height:58px;flex-direction:column;text-transform:uppercase;font-size:14px}
+.demoBuild svg{color:#96dcec}
+.demoFoot{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--faint)}
+.demoFoot .tab{font-size:14px;padding:10px}
+@media(max-width:480px){
+ .panel:has([data-do="settings:Interface"]) .main>.tabs{gap:0}
+ .panel:has([data-do="settings:Interface"]) .main>.tabs button{padding:7px 4px;font-size:13px;letter-spacing:0;flex:1}
+ .profileSettings .tab{font-size:14px}
+}
+
+@media(min-width:650px) and (max-height:430px){
+ .panel:has(.profileSettings) .main>.tabs{margin-bottom:5px}
+ .profileSettings{display:grid;grid-template-columns:1fr 248px;grid-template-rows:auto auto 1fr auto;gap:2px 12px}
+ .profileSettings .tabs,.profileSettings p{margin:0}
+ .profileSettings .tab,.panel:has(.profileSettings) .main>.tabs button{padding:5px 10px;min-height:30px;font-size:14px}
+ .profileDemo{grid-column:2;grid-row:1/5;height:134px}
+ .profileSettings .line{min-height:31px}
+ .profileSettings .demoFoot{grid-column:1}
+ .panel:has(.profileSettings) .main{padding-block:5px}
 }

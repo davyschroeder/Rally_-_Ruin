@@ -1,5 +1,11 @@
 # Rally & Ruin.
 
+## 2026-12-27 · v0.15.0, tactical map and command interface.
+
+The minimap expand button and M open a real-time tactical map. Combat indicators use visible contacts and flags follow friendly rally orders. Objectives collapse after ten seconds and reopen on milestones. The stock bar highlights shortages. Unit orders follow the selection, groups show live health and orders, and production shows consecutive batches, progress and remaining time. Placement includes approach arrows and range indicators.
+
+Settings → Interface stores three local scale preferences under rr.hudScales. Tutorial pins retain the default scale. Keep hud.js in the static file list before client.js. The simulation exposes the existing repair and depot distance calculations to the renderer. No multiplayer protocol, save format or database changes are required.
+
 ## 2026-12-26 · v0.14.2, production exits, battle audio and spectator controls.
 
 All producers reserve ground on the +Y side, visible as amber chevrons in placement mode. The widest unit determines the depth. The same geometry drives preview, construction, CPU placement, queues and spawning. Concrete may extend through a doorway. Existing saves keep their buildings. The tutorial now puts its factory next to the barracks. Multiplayer protocol 13 separates the new simulation rules from older clients.

@@ -697,7 +697,8 @@ function burst(f,s,blend,detailed){
  else if(f.kind==='income'&&t<1.4)label(pt.x,pt.y-40-t*42,'+ SUPPLY','#ffdc78')
 }
 const rx=252/size,ry=rx;
-function radar(s,p,arr){
+const tactical=el('bigMap'),largeMap=tactical.getContext('2d');
+function radar(s,p,arr,m,expanded=false){
  const trans=a=>{const b=plane(a);return [180+b.x*rx,140+b.y*ry]};
  m.fillStyle='#10191c';m.fillRect(0,0,360,280);
  m.save();m.translate(180,140);m.scale(rx,ry*tilt);m.rotate(PI/4);
@@ -714,8 +715,36 @@ function radar(s,p,arr){
  }
  for(const a of s.ore)if(a.amount){const [x,y]=trans(a);m.fillStyle='#ffbc35';m.fillRect(x-4,y-4,8,8)}
  for(const e of s.ps)if(!e.out){const [x,y]=trans(e);oval(m,x,y,13,13,null,colors[Rules.tint(s,s.ps.indexOf(e))],2)}
- for(const e of arr){
+ if(!expanded)for(const e of arr){
  const [x,y]=trans(e),r=B[e.k]?5:3;m.fillStyle=colors[Rules.tint(s,e.p)];m.fillRect(x-r,y-r,r*2,r*2)
+ }
+ if(expanded){
+  // Use only visible entities and allied orders. Hidden attackers and enemy
+  // rally points must never appear through fog of war.
+  const hot=[];
+  for(const a of arr){
+   const [x,y]=trans(a),team=colors[Rules.tint(s,a.p)];
+   if(B[a.k]){
+    m.fillStyle=team;m.fillRect(x-2.8,y-2.8,5.6,5.6);
+    m.strokeStyle='#09141a';m.lineWidth=.85;m.strokeRect(x-2.8,y-2.8,5.6,5.6)
+   }else oval(m,x,y,2,2,team,'#08171e',.7);
+   if(a.hurt!=null&&s.t-a.hurt<35)hot.push(a);
+   if(!a.rally||!Rules.exitZone(a.k,a)||(!s.spectate&&!Rules.allied(s,p,a.p)))continue;
+   const [tx,ty]=trans(a.rally);
+   m.save();m.setLineDash([3,3]);poly(m,[[x,y],[tx,ty]],null,'#ffffff90',.9);m.restore();
+   poly(m,[[tx,ty],[tx,ty-11]],null,'white',1.3);
+   poly(m,[[tx,ty-11],[tx+7,ty-9],[tx,ty-6]],'#9bfbd9','#163939',.5)
+  }
+  for(const f of s.fx)if(f.kind==='blast'&&(s.spectate||seen(s,p,f)))hot.push(f);
+  const centers=[];
+  for(const a of hot){
+   const [x,y]=trans(a);
+   if(centers.some(q=>Math.hypot(x-q.x,y-q.y)<14))continue;
+   centers.push({x,y});
+   const r=8+(s.t%15)*.35;
+   oval(m,x,y,r,r,'#ff44221a','#ff694f',1.55);
+   oval(m,x,y,r-2,r-2,null,'#ffbd75',.6)
+  }
  }
  if(s.coop)for(const [i,v] of s.ps.entries())if(!v.ai&&v.ping?.until>s.t){
   const [x,y]=trans(v.ping),r=9+(s.t%15);
@@ -724,7 +753,7 @@ function radar(s,p,arr){
  if(s.mission===3)oval(m,180,140,12,12,null,'#fff',3);
  m.lineWidth=2;m.strokeStyle='#fffc';m.strokeRect(180+(cam.x-W/2/cam.z)*rx,140+(cam.y-center()/cam.z)*ry,W/cam.z*rx,H/cam.z*ry)
 }
-function miniPoint(x,y){const r=mini.getBoundingClientRect();return flat(((x-r.x)/r.width*360-180)/rx,((y-r.y)/r.height*280-140)/ry)}
+function miniPoint(x,y,canvas=mini){const r=canvas.getBoundingClientRect();return flat(((x-r.x)/r.width*360-180)/rx,((y-r.y)/r.height*280-140)/ry)}
 // One surface per simulation tile. All edges share the same 2:1 projection.
 const slabCache=new Map(),tile=Rules.grid,half=tile/2;
 function concrete(variant){
@@ -805,6 +834,30 @@ function drawExit(k,a,z,blocked=false){
  }
  g.restore()
 }
+function previewAccess(s,p,k,a,z,color){
+ const pt=screen(a),unit={k,p},radius=k==='station'?Rules.serviceRange(unit,{k:'tank'}):Rules.range(s,unit);
+ const bay=k==='station'||k==='depot';
+ if(radius){
+  g.save();g.setLineDash([7,4]);
+  oval(g,pt.x,pt.y,radius*z,radius*z*tilt,k==='station'?'#65f7cc1f':'#ffc65a12',color,1.8);
+  g.restore()
+ }
+ // Logistics and service vehicles approach from any clear direction.
+ if(bay){
+  const vehicle={k:k==='station'?'tank':'hauler'},width=Rules.footprint(vehicle);
+  const reach=radius||Rules.deliveryRange(unit,vehicle),obs=Rules.obstacles(s);
+  for(let i=0;i<4;i++){
+   const angle=i*PI/2,x=Math.cos(angle),y=Math.sin(angle);
+   const spot={x:a.x+x*reach,y:a.y+y*reach};
+   if(spot.x<40||spot.y<40||spot.x>size-40||spot.y>size-40||
+    obs.some(o=>Rules.dist(o,spot)<o.r+width&&seen(s,p,o)))continue;
+   const tip=screen(spot);
+   g.save();onTile(g,tip.x,tip.y,z);g.rotate(angle);
+   poly(g,[[-12,0],[5,-12],[5,-5],[18,-5],[18,5],[5,5],[5,12]],'#91f2ff','#17313c',2);
+   g.restore()
+  }
+ }
+}
 function drawBlueprint(s,p,ui,z){
  const b=B[ui.plan],point=ui.plot||world(ui.pointer.x,ui.pointer.y);
  const a=ui.plot||Rules.placement(s,p,ui.plan,point),pt=screen(a);
@@ -817,9 +870,10 @@ function drawBlueprint(s,p,ui,z){
   g.save();g.globalAlpha=why?.42:.76;
   const w=buildingWidth(b)*z;
   g.drawImage(buildingSprite(ui.plan,Rules.tint(s,p)),pt.x-w/2,pt.y-w*.97*.725,w,w*.97);
-  if(b.range)oval(g,pt.x,pt.y,b.range*z,b.range*tilt*z,null,color)
   g.restore();
-  msg=why||(b.name+' · $'+b.cost)
+  previewAccess(s,p,ui.plan,a,z,color);
+  const use=ui.plan==='station'?' · Repair radius':ui.plan==='depot'?' · Delivery access':b.range?' · Range '+Math.round(Rules.range(s,{k:ui.plan,p})):Rules.exitZone(ui.plan,a)?' · Exit':'';
+  msg=why||(b.name+' · $'+b.cost+use)
  }else{
   const c=ui.plot?Rules.siteOrder(ui.practice,a):{...(ui.pourStart||a),x2:a.x,y2:a.y};
   const key=[c.x,c.y,c.x2,c.y2].join(':');
@@ -959,7 +1013,8 @@ function draw(s,ui,blend,now){
  if(ui.plan&&(ui.pointer||ui.plot))drawBlueprint(s,p,ui,z);
  if(ui.box){const {x,y,x2,y2}=ui.box;g.fillStyle='#65d9ee28';g.fillRect(x,y,x2-x,y2-y);g.strokeStyle='#a1f2ff';g.lineWidth=1.5;g.strokeRect(x,y,x2-x,y2-y)}
  if(ui.ping&&now-ui.ping.t<.65){const a=screen(ui.ping),r=9+30*(now-ui.ping.t);oval(g,a.x,a.y,r,r*tilt,null,ui.ping.red?'#ff6348':'#74ffdb',2)}
- radar(s,p,arr)
+ radar(s,p,arr,m);
+ if(ui.mapOpen){largeMap.setTransform(3,0,0,3,0,0);radar(s,p,arr,largeMap,true)}
 }
 function preview(canvas,rank,t){
  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
