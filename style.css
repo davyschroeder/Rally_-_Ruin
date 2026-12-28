@@ -763,3 +763,14 @@ header{height:54px;background:linear-gradient(180deg,#0d1316,#10181bed);border-b
  .profileSettings .demoFoot{grid-column:1}
  .panel:has(.profileSettings) .main{padding-block:5px}
 }
+
+.crewPreview{margin:8px 0 12px;border:1px solid #53636b;padding:10px 12px;background:#101b22}
+.crewPreview h3{color:#d5eeef;font-size:18px}
+.crewPreview .examples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0}
+.crewPreview .tab{font-size:15px;letter-spacing:0;padding:7px 4px;gap:4px}
+.crewPreview .tab .ico{color:#95d5cb;width:14px}
+.crewPreview #voiceSample{color:#a7eddc;font-size:14px;min-height:20px;margin:2px 0}
+@media(max-width:560px){
+ .crewPreview .examples{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .crewPreview .tab{min-height:37px}
+}

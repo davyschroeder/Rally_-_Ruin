@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.15.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.16.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -97,7 +97,7 @@ Mouse edge scrolling is on by default. Change it in **Settings → Controls → 
 
 **Build** and **Support** share the right panel. Use the double arrow to fold it or press **B** to open Build again. Select a building to see its health, current job and commands in a separate panel at the lower right. You can keep placing foundations while training vehicles. The minimap sits at the lower left. Selecting units shows their orders alongside it. Constructors get a build and repair order, haulers get Gather and combat units get larger Move and Attack buttons.
 
-The expand button on the minimap opens the tactical map. The match continues. Tap to center the camera or choose a destination for an active order. Red rings mark recent fighting in sight and mint flags show friendly rally points. The objective shrinks to a target button after ten seconds. Tap it to read the objective again. Significant mission changes reopen it.
+The expand button on the minimap opens the tactical map. The match continues. Tap to center the camera or choose a destination for an active order. With fog of war on, enemy headquarters appear on the field and both maps only while in sight of a unit, an ally or a scan. Autonomous attack routes to hidden headquarters stay hidden. Supply sites remain marked, but their stocks require vision. Red rings mark recent fighting in sight and mint flags show friendly rally points. The objective shrinks to a target button after ten seconds. Tap it to read the objective again. Significant mission changes reopen it.
 
 Credits flash red after an unaffordable purchase, below the cost of a tile or when automatic production needs funds. Red power warns of overload. The population display includes queued units when they fill the last slots. Turning on reduced motion in the operating system keeps these warnings steady.
 
@@ -179,7 +179,7 @@ Wrecks, ruins, craters and scorched ground fade over 20 minutes of game time fro
 
 Play **Settings → Audio → Test effects → Salvo** to compare cannon fire, incoming shells and vehicle destruction in stereo. There are also individual previews for Tank, Impact, Wreck and Collapse.
 
-**Settings → Audio → Unit voices** controls spoken confirmations and attack warnings. Voice selection and pronunciation depend on browser speech support and installed English voices. Captions remain available if speech is unsupported. Zero volume or Mute disables both.
+**Settings → Audio → Unit voices** controls spoken confirmations and attack warnings. Select a crew under **Unit radio** to preview different responses. Combat and support units have distinct lines. Base alarms take priority over regular messages. All eight crews use distinct pre-generated English AI voices from [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) with light radio processing. Tap the same crew again to hear movement, action and warning lines. The game plays local recordings and falls back to captions if audio is unavailable. Zero volume or Mute disables both.
 
 Surveillance Protocol plays in the main menu. During base building, Watchful Silence and Radio Silence sometimes leave 15–30 seconds of quiet between tracks. Wind and game effects continue. Choose **Settings → Audio → Play** or **Next** to skip a break.
 

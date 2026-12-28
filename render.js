@@ -352,10 +352,10 @@ function soft(x,y,w,h,opacity=.6){
  grad.addColorStop(1,'rgba(20,12,8,0)');
  g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore()
 }
-function supplies(a,pt){
+function supplies(a,pt,visible){
  const {x,y}=pt;
  soft(x+9,y+7,85,40);prop(7,x,y+11,127,116);
- label(x,y-78,'$ '+a.amount.toLocaleString('en-US'),'#ffd374')
+ if(visible)label(x,y-78,'$ '+a.amount.toLocaleString('en-US'),'#ffd374')
 }
 // Short ground cover can be crossed. Tall props are drawn in depth order with
 // buildings and mobile units using the exact locations from the simulation.
@@ -456,7 +456,7 @@ function crag(variant){
  }
  crags.set(key,a);return a
 }
-function scenery(a,pt,kind,shadows){
+function scenery(a,pt,kind,shadows,visible){
  g.save();g.translate(pt.x,pt.y);g.scale(cam.z,cam.z);
  if(kind==='tree'){
   if(shadows)soft(a.w*.11,a.w*.025,a.w*.55,a.w*.23,.54);
@@ -468,7 +468,7 @@ function scenery(a,pt,kind,shadows){
  }else if(kind==='rock'){
   if(shadows)soft(a.r*.27,0,a.r*1.6,a.r*.81,.82);
   prop(4+mapped,0,a.r*.25,a.r*2.35,a.r*2.13)
- }else supplies(a,{x:0,y:0});
+ }else supplies(a,{x:0,y:0},visible);
  g.restore()
 }
 // Trails are transient, local and visibility filtered. Neither saves nor room
@@ -511,9 +511,12 @@ function drawTracks(s,ui){
  }
  g.restore()
 }
-function drawOrders(arr,ui){
+function drawOrders(arr,ui,headquarters){
  for(const e of arr){
   if(!ui.ids.includes(e.id)||!(e.service||e.rally||e.dest))continue;
+  // Attack Bases assigns an HQ automatically. Its route would reveal the
+  // destination through fog. Service detours still show the friendly station.
+  if(e.objective&&!headquarters.some(h=>h.id===e.objective)&&!(e.service&&e.path?.length))continue;
   const points=e.path?.length?e.path:[e.rally||e.dest||e];
   const pt=screen(e),d=screen(points.at(-1)),z=cam.z;
   g.save();
@@ -698,7 +701,7 @@ function burst(f,s,blend,detailed){
 }
 const rx=252/size,ry=rx;
 const tactical=el('bigMap'),largeMap=tactical.getContext('2d');
-function radar(s,p,arr,m,expanded=false){
+function radar(s,p,arr,headquarters,m,expanded=false){
  const trans=a=>{const b=plane(a);return [180+b.x*rx,140+b.y*ry]};
  m.fillStyle='#10191c';m.fillRect(0,0,360,280);
  m.save();m.translate(180,140);m.scale(rx,ry*tilt);m.rotate(PI/4);
@@ -714,7 +717,11 @@ function radar(s,p,arr,m,expanded=false){
   oval(m,x,y,a.r*rx,a.r*rx*tilt,['#70371e','#173820','#a1cce3'][s.map])
  }
  for(const a of s.ore)if(a.amount){const [x,y]=trans(a);m.fillStyle='#ffbc35';m.fillRect(x-4,y-4,8,8)}
- for(const e of s.ps)if(!e.out){const [x,y]=trans(e);oval(m,x,y,13,13,null,colors[Rules.tint(s,s.ps.indexOf(e))],2)}
+ // A spawn coordinate is not scouting information. Both maps use the
+ // same visible headquarters as the battlefield and autonomous routes.
+ for(const e of headquarters){
+  const [x,y]=trans(e);oval(m,x,y,13,13,null,colors[Rules.tint(s,e.p)],2)
+ }
  if(!expanded)for(const e of arr){
  const [x,y]=trans(e),r=B[e.k]?5:3;m.fillStyle=colors[Rules.tint(s,e.p)];m.fillRect(x-r,y-r,r*2,r*2)
  }
@@ -970,7 +977,8 @@ function draw(s,ui,blend,now){
  const distant=drawGrid(s,p,ui.plan,z);
  if(B[ui.plan])for(const a of s.es)if(B[a.k]&&a.hp>0&&Rules.allied(s,p,a.p))drawExit(a.k,a,z);
  if(ui.opts.effects)drawTracks(s,ui);
- drawOrders(arr,ui);drawDuty(s,ui,z);
+ const headquarters=arr.filter(e=>e.k==='hq'&&e.hp>0&&!s.ps[e.p].out);
+ drawOrders(arr,ui,headquarters);drawDuty(s,ui,z);
  for(const scan of Rules.scans(s,p)){
  const a=screen(scan);const r=(scan.radius??510)*z;
  oval(g,a.x,a.y,r,r*tilt,'#64ddfc0a','#96ecffa6',1.3);
@@ -987,7 +995,7 @@ function draw(s,ui,blend,now){
  }
  items.sort((a,b)=>a.depth-b.depth);
  for(const {a,pt,kind} of items){
-  if(kind)scenery(a,pt,kind,ui.opts.shadows);
+  if(kind)scenery(a,pt,kind,ui.opts.shadows,kind!=='cache'||s.spectate||seen(s,p,a));
   else paint(a,pt,s,ui,now,blend)
  }
  shadowFog(s,p);
@@ -1003,7 +1011,6 @@ function draw(s,ui,blend,now){
   const q=screen(v);
   if(s.spectate)label(q.x,q.y-175*z-5,'CPU '+(i+1),color);
   else if(s.coop&&!v.ai)label(q.x,q.y-153*z,(i===p?'YOU':'ALLY')+' · '+v.name.toUpperCase(),color);
-  else if(i!==p&&!seen(s,p,v))label(q.x,q.y,'HOSTILE HQ',color)
  }
  for(const f of s.fx)if(seen(s,p,f)&&(ui.opts.effects||f.kind!=='blast'))burst(f,s,blend,ui.opts.effects);
  if(ui.pointer&&['field','scan'].includes(ui.armed)){
@@ -1013,8 +1020,8 @@ function draw(s,ui,blend,now){
  if(ui.plan&&(ui.pointer||ui.plot))drawBlueprint(s,p,ui,z);
  if(ui.box){const {x,y,x2,y2}=ui.box;g.fillStyle='#65d9ee28';g.fillRect(x,y,x2-x,y2-y);g.strokeStyle='#a1f2ff';g.lineWidth=1.5;g.strokeRect(x,y,x2-x,y2-y)}
  if(ui.ping&&now-ui.ping.t<.65){const a=screen(ui.ping),r=9+30*(now-ui.ping.t);oval(g,a.x,a.y,r,r*tilt,null,ui.ping.red?'#ff6348':'#74ffdb',2)}
- radar(s,p,arr,m);
- if(ui.mapOpen){largeMap.setTransform(3,0,0,3,0,0);radar(s,p,arr,largeMap,true)}
+ radar(s,p,arr,headquarters,m);
+ if(ui.mapOpen){largeMap.setTransform(3,0,0,3,0,0);radar(s,p,arr,headquarters,largeMap,true)}
 }
 function preview(canvas,rank,t){
  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;

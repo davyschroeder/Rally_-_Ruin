@@ -1,0 +1,108 @@
+// Each crew has its own script. Line order matches the offsets in its voice bank.
+globalThis.UnitLines={
+ tank:{
+  ready:['Bulwark here.','Where do you need us?','Heavy armor, standing by.'],
+  move:['Driver, take us out.','Rolling out.','Let’s get her moving.','We’ll lead the way.'],
+  attack:['Gunner, take the shot!','Put a round through it!','Load the main gun.','I’ve got the target.'],
+  stop:['Driver, hold here.','Set the brakes.'],
+  defend:['We’ll cover the base.','Bring us back to command.'],
+  patrol:['Let’s make the rounds.','We’ll run that route.'],
+  area:['We’ll hold this ground.','Lock it down.'],
+  escort:['Stay behind our armor.','We’ll cover them.'],
+  fire:['Gunner, weapons free.','Fire at will!'],
+  safe:['Hold your fire.','Keep the gun down.'],
+  off:['Back to you, Commander.','Standing by.'],
+  service:['Get us to the shop.','She needs some work.'],
+  alarm:['We’re taking hits!','They’re through our armor!','We need cover, now!']
+ },
+ rig:{
+  ready:['What needs fixing?','Got a job for me?','Constructor here.'],
+  move:['I’m on my way.','Let me grab my tools.','See you on site.','Yeah, I can get there.'],
+  stop:['I’ll park here.','This’ll do.'],
+  build:['Let’s break ground.','I’ve got the plans.','I’ll get right on it.'],
+  fix:['I can fix that.','Pass me the torch.','Let’s patch it up.'],
+  service:['Back to the shop.','My turn for a tune-up.'],
+  alarm:['They hit the rig!','Get me some cover!','Hey, I’m taking fire!'],
+  base:['Our base is under attack!','They’re inside the wire!','Command, we’re taking fire!']
+ },
+ hauler:{
+  ready:['Where to, boss?','Need a pickup?','Hauler here.'],
+  move:['I’m on the road.','You got it.','I’ll meet you there.','Let’s roll.'],
+  stop:['Pulling over.','I’ll wait here.'],
+  gather:['Let’s load her up.','I’ll grab those supplies.','One more run.','I’ve got room for that.'],
+  service:['Time for a pit stop.','Better get this checked.'],
+  alarm:['They hit my truck!','I’m taking fire here!','Where’s my escort?']
+ },
+ wing:{
+  ready:['Go for Kestrel.','Kestrel, standing by.','What’s my heading?'],
+  move:['Changing course.','Banking now.','I’ve got your heading.','On my way.'],
+  attack:['Lining up the run.','I’ve got a visual.','Going in hot!','Target locked.'],
+  stop:['Holding station.','I’ll circle here.'],
+  defend:['Returning to base.','I’ll cover our airspace.'],
+  patrol:['Flying the circuit.','I’ll take that patrol.'],
+  area:['I’ll orbit the zone.','On overwatch.'],
+  escort:['I’ve got your wing.','Air cover inbound.'],
+  fire:['Cleared to engage.','Weapons free.'],
+  safe:['Weapons safe.','Holding fire.'],
+  off:['Awaiting vectors.','Back on your lead.'],
+  alarm:['Kestrel taking fire!','I’m hit!','They’ve got a lock on me!']
+ },
+ team:{
+  ready:['Rangers, check in.','Squad’s ready.','What’s the plan?'],
+  move:['Let’s go, people!','Moving out.','On the double!','On me, Rangers.'],
+  attack:['Rangers, push up!','Light ’em up!','Contact, front!','Move in, move in!'],
+  stop:['Hold this line.','Dig in right here.'],
+  defend:['Back to base, squad.','Cover headquarters.'],
+  patrol:['We’ll walk the route.','Let’s run a patrol.'],
+  area:['Secure the perimeter.','We hold this ground.'],
+  escort:['Watch their flanks.','We’ve got their backs.'],
+  fire:['Fire at will!','Weapons free.'],
+  safe:['Hold your fire!','Safeties on.'],
+  off:['Standing by.','Your call, Commander.'],
+  alarm:['Rangers under fire!','We need backup!','Incoming, get down!']
+ },
+ rover:{
+  ready:['Eyes up, Commander.','Jackal here.','What are we looking for?'],
+  move:['I’ll take point.','Try to keep up!','Already moving.','Race you there.'],
+  attack:['I’ll hit the flank!','I see them!','Let’s get in close.','I’m on them!'],
+  stop:['Going quiet.','I’ll stay put.'],
+  defend:['Heading home.','I’ll watch the base.'],
+  patrol:['I’ll check the route.','Running a sweep.'],
+  area:['I’ll watch this sector.','Eyes on the perimeter.'],
+  escort:['I’ll scout ahead.','Riding shotgun.'],
+  fire:['Cleared to engage.','Weapons free.'],
+  safe:['Guns cold.','I’ll hold my fire.'],
+  off:['Over to you.','Ready when you are.'],
+  service:['Better fix this.','Quick pit stop.'],
+  alarm:['Jackal taking fire!','They spotted me!','I’m hit!']
+ },
+ lancer:{
+  ready:['Lancer ready.','Launcher’s up.','Who’s first?'],
+  move:['On the move.','Changing position.','Moving up.','I’m on my way.'],
+  attack:['Tracking the target.','I’ve got a lock!','Lining up the shot.','Missile away!'],
+  stop:['Holding position.','I’ll set up here.'],
+  defend:['I’ll cover the base.','Back to headquarters.'],
+  patrol:['Sweeping the route.','I’ll take that patrol.'],
+  area:['This sector’s mine.','Watching the skies.'],
+  escort:['I’ve got your flank.','I’ll go with them.'],
+  fire:['Weapons free.','Cleared to fire.'],
+  safe:['Holding fire.','Launcher’s safe.'],
+  off:['Awaiting orders.','Your call.'],
+  alarm:['Lancer under fire!','I need cover here!','Incoming!']
+ },
+ siege:{
+  ready:['Longbow here.','Battery standing by.','Send coordinates.'],
+  move:['Pack up the guns.','We’re on the move.','Changing position.','Moving the battery.'],
+  attack:['Range confirmed.','Plotting the shot.','Bring the guns to bear.','Fire mission received.'],
+  stop:['Set the brakes.','We’ll hold here.'],
+  defend:['We’ll cover the base.','Returning to base.'],
+  patrol:['Route plotted.','We’ll run a patrol.'],
+  area:['Covering this sector.','We’ve got the range.'],
+  escort:['Providing cover.','Moving with them.'],
+  fire:['Fire at will.','Guns are cleared.'],
+  safe:['Cease fire!','Guns silent.'],
+  off:['Standing by.','Awaiting orders.'],
+  service:['Off for repairs.','Back to the workshop.'],
+  alarm:['Battery under fire!','They’ve found us!','Cover the guns!']
+ }
+};
