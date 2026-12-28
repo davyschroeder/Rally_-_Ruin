@@ -1,0 +1,108 @@
+// Fixed order within each session, independent shuffle bags during play.
+globalThis.UnitLines={
+ tank:{
+  ready:['Bulwark ready.','Armor standing by.','Gunner here.'],
+  move:['Tracks rolling.','Taking the heavy route.','On the move.'],
+  attack:['Load the main gun.','Target in sight.','Punch through.','Gun up. Engaging.'],
+  stop:['Brakes set.','Holding here.'],
+  defend:['Back to base.','Covering headquarters.'],
+  patrol:['Patrol route set.','Making the rounds.'],
+  area:['Guarding this sector.','Locking it down.'],
+  escort:['Stay behind us.','Covering the convoy.'],
+  fire:['Weapons free.','Fire at will.'],
+  safe:['Hold fire.','Guns tight.'],
+  off:['Standing by.','Your orders, Commander.'],
+  service:['Heading for repairs.','Taking her in.'],
+  alarm:['Taking hits!','Armor under fire!','We need cover!']
+ },
+ rig:{
+  ready:['Constructor here.','Tools are ready.','What needs fixing?'],
+  move:['On my way.','Packing up.','Rolling to site.','Mind the tools.'],
+  stop:['Parking here.','Handbrake on.'],
+  build:['Breaking ground.','Blueprints in hand.','Starting the build.'],
+  fix:['I can fix that.','Getting the torch.','On the repairs.'],
+  service:['Back to the shop.','I need a tune-up.'],
+  alarm:['Rig taking fire!','Get me some cover!','They hit the rig!'],
+  base:['Base under attack!','They’re inside the wire!','Our base is taking fire!']
+ },
+ hauler:{
+  ready:['Hauler here.','Ready for a run.','Where to, boss?'],
+  move:['On the road.','Wheels turning.','Taking the long way.','You got it.'],
+  stop:['Pulling over.','Parked up.'],
+  gather:['Loading supplies.','Heading to the cache.','Another pickup.','Let’s fill her up.'],
+  service:['Pit stop.','Off to the shop.'],
+  alarm:['They hit the truck!','Cargo under fire!','I need an escort!']
+ },
+ wing:{
+  ready:['Kestrel online.','Flight standing by.','Go for Kestrel.'],
+  move:['Changing course.','Banking now.','Vector received.','On your heading.'],
+  attack:['Lining up.','Tally one.','Going in hot.','Target locked.'],
+  stop:['Holding station.','Holding here.'],
+  defend:['Returning to base.','Covering home airspace.'],
+  patrol:['Flying the circuit.','Patrol confirmed.'],
+  area:['Orbiting the zone.','On overwatch.'],
+  escort:['I have your wing.','Air cover inbound.'],
+  fire:['Cleared to engage.','Weapons free.'],
+  safe:['Weapons safe.','Holding fire.'],
+  off:['Awaiting vectors.','Back on your lead.'],
+  alarm:['Kestrel taking fire!','I’m hit!','Taking flak!']
+ },
+ team:{
+  ready:['Rangers up.','Squad ready.','Orders, sir?'],
+  move:['Boots on the ground.','Moving out.','On the double.','Follow me.'],
+  attack:['Rangers, push!','Engaging now.','Contact front.','Move in!'],
+  stop:['Hold this line.','Digging in.'],
+  defend:['Back to base.','Cover headquarters.'],
+  patrol:['Walking the route.','On patrol.'],
+  area:['Secure the perimeter.','We own this ground.'],
+  escort:['Watch their flanks.','We’ve got their backs.'],
+  fire:['Fire at will.','Weapons free.'],
+  safe:['Hold your fire.','Safeties on.'],
+  off:['Standing by.','Your call, sir.'],
+  alarm:['Rangers under fire!','We need backup!','Incoming!']
+ },
+ rover:{
+  ready:['Jackal here.','Eyes up.','Scout ready.'],
+  move:['I’ll take point.','Dusting off.','Already moving.','Race you there.'],
+  attack:['Flanking now.','I see them.','Moving to engage.','I’m on them.'],
+  stop:['Going quiet.','Holding here.'],
+  defend:['Back to base.','Watching home turf.'],
+  patrol:['Checking the route.','Running a sweep.'],
+  area:['Watching this sector.','Eyes on the perimeter.'],
+  escort:['I’ll scout ahead.','Riding shotgun.'],
+  fire:['Cleared to engage.','Weapons free.'],
+  safe:['Guns cold.','Holding fire.'],
+  off:['Over to you.','Standing by.'],
+  service:['Time for repairs.','Pit stop.'],
+  alarm:['Jackal taking fire!','They spotted me!','I’m hit!']
+ },
+ lancer:{
+  ready:['Lancer ready.','Launcher up.','Who’s first?'],
+  move:['On the move.','Changing position.','Moving up.','On my way.'],
+  attack:['Tracking now.','I’ve got a lock.','Lining up a shot.','Going for the kill.'],
+  stop:['Holding position.','Bracing here.'],
+  defend:['Covering the base.','Back to headquarters.'],
+  patrol:['Sweeping the route.','On patrol.'],
+  area:['Securing the sector.','Watching the skies.'],
+  escort:['I’ve got your flank.','Escort confirmed.'],
+  fire:['Weapons free.','Cleared to fire.'],
+  safe:['Holding fire.','Launcher safe.'],
+  off:['Awaiting orders.','Your call.'],
+  alarm:['Lancer under fire!','Need cover here!','Incoming!']
+ },
+ siege:{
+  ready:['Longbow ready.','Battery online.','Send coordinates.'],
+  move:['Relocating.','Guns on the move.','Changing position.','Moving the battery.'],
+  attack:['Range confirmed.','Plotting the shot.','Guns to bearing.','Fire mission received.'],
+  stop:['Setting the brakes.','Holding position.'],
+  defend:['Covering the base.','Returning to base.'],
+  patrol:['Route plotted.','On patrol.'],
+  area:['Covering this sector.','Zone registered.'],
+  escort:['Providing cover.','Moving with them.'],
+  fire:['Fire at will.','Guns cleared.'],
+  safe:['Cease fire.','Guns silent.'],
+  off:['Standing by.','Awaiting orders.'],
+  service:['Off for repairs.','Returning to the shop.'],
+  alarm:['Battery under fire!','They found us!','Cover the guns!']
+ }
+};

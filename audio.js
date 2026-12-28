@@ -229,6 +229,6 @@ globalThis.BattleAudio = (() => {
   loop('wind',options.ambient ? .34 : 0,0,[.84,1,1.14][s.map]);
  }
  document.addEventListener('visibilitychange',()=>{if(options)set(options);if(document.hidden)hush()});
- return {set,start,cue,preview,field,hush,ready:()=>!!decoded,failed:()=>failed};
+ return {set,start,cue,preview,field,hush,context:()=>ctx,ready:()=>!!decoded,failed:()=>failed};
 })();
 

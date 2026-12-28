@@ -5,7 +5,7 @@ export const musicFiles=[
 ].map(name=>'assets/'+name+'.mp3');
 
 export const staticFiles=[
- 'index.html','style.css','hud.js','client.js','training.js','audio.js','explosions.js','simulation.js','render.js',
+ 'index.html','style.css','hud.js','voice-lines.js','unit-radio.js','assets/voices-tank.js','client.js','training.js','audio.js','explosions.js','simulation.js','render.js',
  'assets/Barlow-LICENSE.txt','assets/barlow.ttf','assets/base.webp','assets/north.webp',
  'assets/front.webp','assets/props.webp','assets/mesa.webp','assets/soundbank.js',
  'assets/atlas.webp','assets/sunward.webp','assets/vesper.webp','soundtrack.js',...musicFiles

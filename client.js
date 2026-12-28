@@ -166,48 +166,48 @@ const soundtrack=createSoundtrack(track=>{
  play.textContent=track.playing?'Pause':'Play';
  next.disabled=track.total<2;
 });
-// Radio uses the speech voices installed on this device. No speech or
-// commander data enters the lockstep simulation.
-let lastRadio=-Infinity,lastAlarm=-Infinity,radioTimer;
+// The on-device voice and captions remain available if a recording cannot play.
+const crewChannel=UnitRadio.channel(),nextLine=UnitRadio.deck();
+let allowRadio=UnitRadio.scheduler(),radioTimer,selectTimer;
 function silence(){
- window.speechSynthesis?.cancel();clearTimeout(radioTimer);$('radioText').hidden=true
+ clearTimeout(selectTimer);clearTimeout(radioTimer);
+ crewChannel.stop();window.speechSynthesis?.cancel();$('radioText').hidden=true
 }
-function radio(a,order,preview=false){
- if(!opts.radio||opts.muted||document.hidden||lesson||!preview&&(!s||s.spectate||opened))return;
- const now=performance.now(),alarm=order==='alarm';
- if(!preview&&(alarm?now-lastAlarm<13500:now-lastRadio<2100||now-lastAlarm<3500))return;
- const f=preview?setup.faction:s.ps[ui.me].f,k=a?.k||'tank';
- const call=U[k]?.name||B[k]?.name||'Command';
- const line=alarm?(B[k]?'Base under attack!':call+' taking fire!'):{
-  patrol:'Patrol route set.',area:'Securing the perimeter.',escort:'Moving to escort.',stop:'Holding position.',
-  attack:['Weapons ready.','Engaging.','Closing in.'][f],defend:'Returning to base.',off:'Standing by.',
-  move:['Rolling out.','On our way.','Moving fast.'][f],ready:'Reporting for duty.',fire:'Orders received.'
- }[order];
- if(!line)return;
- const caption=alarm?line:call+'. '+line;
- if(!preview){lastRadio=now;if(alarm)lastAlarm=now}
- silence();
- $('radioText').textContent=caption;$('radioText').hidden=false;
- radioTimer=setTimeout(()=>$('radioText').hidden=true,2400);
+function deviceVoice(k,f,line){
  const synth=window.speechSynthesis;
  if(!synth||!window.SpeechSynthesisUtterance)return;
  const voices=synth.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang));
- const index=Math.max(0,Object.keys(U).indexOf(k)),msg=new SpeechSynthesisUtterance(caption);
+ const index=Math.max(0,Object.keys(U).indexOf(k)),msg=new SpeechSynthesisUtterance(line);
  const voice=voices.length?voices[(index+f)%voices.length]:null;
  if(voice)msg.voice=voice;
  msg.lang=voice?.lang||['en-US','en-GB','en-AU'][f];
  msg.pitch=[.83,1.04,1.16][f]+[0,-.06,.08,.04,.12,-.1,-.03,.15][index];
- msg.rate=(alarm?1.09:[.93,.99,1.06][f])+(index%3)*.035;
+ msg.rate=[.93,.99,1.06][f]+(index%3)*.035;
  msg.volume=opts.radio/100;synth.speak(msg)
 }
-function acknowledge(c){
- if(!['move','auto','patrol','area','escort','stop','fire'].includes(c.cmd))return;
- const a=living(s,c.ids?.[0]);
- if(!a||a.p!==ui.me)return;
- const attacking=c.attack||c.target&&living(s,c.target)&&!Rules.allied(s,ui.me,living(s,c.target).p);
- radio(a,c.cmd==='auto'?c.k:c.cmd==='move'&&attacking?'attack':c.cmd)
+function radio(role,order,preview=false){
+ if(!opts.radio||opts.muted||document.hidden||!preview&&(lesson||!s||s.spectate||opened||s.ps[ui.me].out))return;
+ if(!UnitLines[role]?.[order]||!preview&&!allowRadio(order,performance.now()))return;
+ const cue=nextLine(role,order),f=preview?setup.faction:s.ps[ui.me].f;
+ silence();
+ const caption=(order==='base'?'Command':U[role].name)+' · '+cue.text;
+ const target=preview?$('voiceSample'):$('radioText');
+ if(target){target.textContent=caption;target.hidden=false}
+ radioTimer=setTimeout(()=>{if(target)target.hidden=true},2450);
+ crewChannel.play(BattleAudio.context(),cue,()=>{
+  if(!opts.muted&&opts.radio&&!document.hidden)deviceVoice(role,f,cue.text)
+ })
 }
-function volume(){if(opts.muted||!opts.radio)silence();BattleAudio.set(opts);soundtrack.volume(opts,document.hidden);save('options',opts)}
+function acknowledge(c){
+ const reply=UnitRadio.response(s,ui.me,c);
+ if(reply){clearTimeout(selectTimer);radio(...reply)}
+}
+function crewPreview(){
+ const roles=Object.keys(U);
+ return '<div class="crewPreview"><h3>Unit radio</h3><div class="examples">'+roles.map(k=>
+  btn('radio:'+k,U[k].name,'sound','tab')).join('')+'</div><p role="status" id="voiceSample">Select a unit to hear its radio checks.</p></div>'
+}
+function volume(){if(opts.muted||!opts.radio)silence();crewChannel.volume(opts.muted?0:opts.radio);BattleAudio.set(opts);soundtrack.volume(opts,document.hidden);save('options',opts)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)silence();soundtrack.volume(opts,document.hidden)});
 $('tracks').onchange=()=>{
  const files=[...$('tracks').files];if(!files.length)return;
@@ -467,11 +467,11 @@ fitDialog();
 main();volume();
 View.load.then(()=>ready=true).catch(()=>toast('Failed to load map artwork. Check the assets folder.',8000));
 function dialog(id,title,content,footer='',cl=''){
- tacticalMap(false);
- $('toast').hidden=true;$('radioText').hidden=true;field.onpointercancel?.();hud.inert=menu.inert=true;BattleAudio.hush();opened=id;ui.box=null;hotkeys.clear();$('hint').hidden=true;screenEl.hidden=false;
+ tacticalMap(false);silence();
+ $('toast').hidden=true;field.onpointercancel?.();hud.inert=menu.inert=true;BattleAudio.hush();opened=id;ui.box=null;hotkeys.clear();$('hint').hidden=true;screenEl.hidden=false;
  screenEl.innerHTML='<section role="dialog" aria-modal="true" aria-label="'+title+'" class="panel '+cl+'"><div class="heading"><h1>'+title+'</h1><div class="space"></div>'+(id==='end'?'':'<button data-do="back" aria-label="Close">'+ico('close')+'</button>')+'</div><div class="main">'+content+'</div>'+(footer?'<div class="foot">'+footer+'</div>':'')+'</section>';
 }
-function close(){hud.inert=menu.inert=false;screenEl.hidden=true;screenEl.innerHTML='';opened='';$('hint').hidden=true;last=performance.now()}
+function close(){if(opened==='settings')silence();hud.inert=menu.inert=false;screenEl.hidden=true;screenEl.innerHTML='';opened='';$('hint').hidden=true;last=performance.now()}
 function back(){
  if(opened==='end')return;
  if(opened==='report')return conclude(true);
@@ -526,7 +526,7 @@ function settings(tab=lastSettings){
  lastSettings=tab;
  const samples='<div class="examples"><small>Test effects</small>'+[['cannon','Tank'],['impact','Impact'],['wreck','Wreck'],['collapse','Collapse'],['salvo','Salvo'],['order','Order'],['scan','Scan']].map(([key,title])=>btn('sample:'+key,title,'sound','tab')).join('')+'</div><p id="sampleStatus" role="status"></p>';
  const comparison='<div class="comparison"><div class="examples"><small>Tank impacts</small>'+Explosions.ranks.map((title,i)=>btn('preview:'+i,title,'','tab')).join('')+'</div><canvas id="blastPreview" width="812" height="196" aria-label="Tank impact preview"></canvas></div>';
- const audioUI=slider('volume','Sound effects')+slider('music','Music')+slider('radio','Unit voices')+btn('radio','Test unit voice','sound')+check('ambient','Ambient wind')+check('muted','Mute all audio')+samples+'<p id="song"></p><div class="musicControls"><button class="btn" id="musicPlay" data-do="play">Play</button><button class="btn" id="musicNext" data-do="next">Next</button>'+btn('upload','Add MP3 files','music')+(soundtrack.local?btn('restore-music','Use game soundtrack'):'')+'</div>';
+ const audioUI=slider('volume','Sound effects')+slider('music','Music')+slider('radio','Unit voices')+crewPreview()+check('ambient','Ambient wind')+check('muted','Mute all audio')+samples+'<p id="song"></p><div class="musicControls"><button class="btn" id="musicPlay" data-do="play">Play</button><button class="btn" id="musicNext" data-do="next">Next</button>'+btn('upload','Add MP3 files','music')+(soundtrack.local?btn('restore-music','Use game soundtrack'):'')+'</div>';
  const tabs=['Game','Graphics','Audio','Controls','Interface'];
  const difficultyRow=room?(room.coop?'<p>Co-op · '+difficultyNames[room.difficulty]+' · Set by host</p>':''):select('difficulty',s?'Next match difficulty':'Difficulty',difficultyNames);
  const pages=[difficultyRow+(room?'<p>Online matches run at normal speed.</p>':battleSpeed())+check('hints','Command tooltips')+check('bars','Always show health bars')+check('ranges','Show selected attack range'),
@@ -782,7 +782,7 @@ function depart(){
 function issue(c){
  if(s.spectate)return 'Spectator mode';
  if(room){
- acknowledge(c);room.pending.push({c,nonce:Date.now().toString(36)+'-'+(room.next++)});sync();return ''
+ room.pending.push({c,nonce:Date.now().toString(36)+'-'+(room.next++)});sync();return ''
  }
  const why=Rules.action(s,ui.me,c);if(!why)acknowledge(c);if(why){sound('deny');toast(why)}
  return why
@@ -795,7 +795,7 @@ function begin(config,stored=null,p=0){
  tacticalMap(false);objectiveState={};creditWarning=0;
  if(!ready){toast('Loading terrain…');View.load.then(()=>begin(config,stored,p));return}
  endTraining();category=0;field.onpointercancel?.();$('projects').replaceChildren();$('projects').dataset.key='';
- silence();lastAlarm=lastRadio=-Infinity;
+ silence();allowRadio=UnitRadio.scheduler();
  s=stored?Rules.restore(stored):Rules.init(config);s.config=config;scaleHUD();
  hud.classList.toggle('watching',!!s.spectate);
  $('points').hidden=!!s.spectate;
@@ -927,7 +927,15 @@ function selectUnits(ids){
  assigning=false;ui.ids=ids;ui.armed=ui.plan=null;
  const a=living(s,ids[0]);
  if(a?.k==='rig'){ui.tab='build';ui.folded=false}
- if(a)sound('select');updateHUD()
+ clearTimeout(selectTimer);
+ if(a){
+  sound('select');
+  if(U[a.k]&&a.p===ui.me&&!lesson&&!s.spectate&&!opened){
+   // A quick order supersedes a pending selection acknowledgement.
+   selectTimer=setTimeout(()=>{if(chosen()[0]===a)radio(a.k,'ready')},340)
+  }
+ }
+ updateHUD()
 }
 const chosen=()=>ui.ids.map(id=>living(s,id)).filter(Boolean);
 const keyButton=(a,name,icon,info)=>'<button data-do="'+a+'" class="key" data-tip="'+info+'">'+ico(icon)+name+'</button>';
@@ -1260,7 +1268,10 @@ function doAction(a){
  case 'manual':manual();break;
  case 'settings':settings(k);break;
  case 'preview':previewRank(Number(k));break;
- case 'radio':radio({k:'tank'},'ready',true);break;
+ case 'radio':{
+  if(opts.muted||!opts.radio){$('voiceSample').hidden=false;$('voiceSample').textContent='Unmute audio and turn up Unit voices to preview.';break}
+  radio(k,'ready',true);break
+ }
  case 'sample':{
   if(opts.muted||!opts.volume){$('sampleStatus').textContent='Unmute and raise Sound effects to listen.';break}
   const status=$('sampleStatus');
@@ -1536,7 +1547,7 @@ let last=performance.now(),acc=0,ended=false,lastHUD=0;
 function advance(){
  ui.prev.clear();for(const e of s.es)if(U[e.k])ui.prev.set(e.id,{x:e.x,y:e.y,dir:e.dir,turret:e.turret??e.dir});
  if(room)while(room.log.length&&room.log[0][1]<=s.t+1){
- const [,frame,p,c]=room.log.shift();const why=Rules.action(s,p,c);if(why&&p===ui.me&&room.horizon-frame<30)toast(why)
+ const [,frame,p,c]=room.log.shift();const why=Rules.action(s,p,c);if(p===ui.me&&room.horizon-frame<30){if(why)toast(why);else if(room.horizon-frame<4)acknowledge(c)}
  if(!why&&c.cmd==='ping'&&room.horizon-frame<30){toast(s.ps[p].name+' marked the map',1700);sound('scan')}
  }
  if(lesson&&!lesson.waiting&&['attack','finish'].includes(trainingStep().id))s.ps[0].scan.until=s.t+180;
@@ -1544,12 +1555,10 @@ function advance(){
  Rules.step(s);
  if(s.seq>startId)for(const a of own(s,ui.me))if(a.id>=startId&&a.joinGroup)(group[a.joinGroup]??=[]).push(a.id);
  if(!opened&&!s.spectate&&(!room||room.horizon-s.t<4)){
-  const hit=s.es.find(a=>a.p===ui.me&&a.hurt===s.t);
-  if(hit)radio(hit,'alarm');
-  else{
-   const loss=s.fx.find(a=>a.t===s.t&&a.destroyed&&a.p===ui.me);
-   if(loss)radio(loss,'alarm')
-  }
+  const hits=s.es.filter(a=>a.p===ui.me&&a.hurt===s.t);
+  const losses=s.fx.filter(a=>a.t===s.t&&a.destroyed&&a.p===ui.me);
+  if(hits.some(a=>B[a.k])||losses.some(a=>B[a.k]))radio('rig','base');
+  else if(hits.length||losses.length)radio((hits[0]||losses[0]).k,'alarm')
  }
  if(ui.opts.effects&&!opened&&(!room||room.horizon-s.t<4))View.track(s,ui);
  if(!opened&&(!room||room.horizon-s.t<4)){BattleAudio.field(s,ui.me);soundtrack.field(s,ui.me)}
