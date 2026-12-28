@@ -179,7 +179,7 @@ Wrecks, ruins, craters and scorched ground fade over 20 minutes of game time fro
 
 Play **Settings → Audio → Test effects → Salvo** to compare cannon fire, incoming shells and vehicle destruction in stereo. There are also individual previews for Tank, Impact, Wreck and Collapse.
 
-**Settings → Audio → Unit voices** controls spoken confirmations and attack warnings. Voice selection and pronunciation depend on browser speech support and installed English voices. Captions remain available if speech is unsupported. Zero volume or Mute disables both.
+**Settings → Audio → Unit voices** controls spoken confirmations and attack warnings. Select a crew under **Unit radio** to preview different responses. Combat and support units have distinct lines. Base alarms take priority over regular messages. Bulwark, Longbow and Lancers have recorded English voices with radio processing. Other units and missing clips use the English voices installed on your device. Captions remain available if speech is unsupported. Zero volume or Mute disables both.
 
 Surveillance Protocol plays in the main menu. During base building, Watchful Silence and Radio Silence sometimes leave 15–30 seconds of quiet between tracks. Wind and game effects continue. Choose **Settings → Audio → Play** or **Next** to skip a break.
 

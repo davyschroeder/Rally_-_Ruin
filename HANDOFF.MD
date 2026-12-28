@@ -1,5 +1,12 @@
 # Rally & Ruin.
 
+## 2026-12-28 · Unit radio, partial voice cast.
+
+The scripts in phrases.js have 226 individual cues for eight roles. The 93 recorded English lines cover Bulwark, Longbow and Lancers. Constructor, Hauler, Rangers, Jackal and Kestrel still use browser speech. Do not mark the full voice cast complete. The project keeps private recording sessions and continuation data outside the repository.
+
+radio.js handles order mapping, a shuffle bag for each order, single-channel playback, radio EQ and compression. Preview each unit via Settings → Audio. The shared simulation and multiplayer protocol remain unchanged. Voice banks load after radio.js and before client.js. Register each additional asset in index.html and scripts/static-files.mjs. Each entry holds MP3 data and ordered [offset in seconds, duration in seconds, caption] rows per action. The mixer checks the caption before playback and decodes once per role. Validate all lines in a browser before release.
+
+
 ## 2026-12-27 · v0.15.0, tactical map and command interface.
 
 The minimap expand button and M open a real-time tactical map. Combat indicators use visible contacts and flags follow friendly rally orders. Objectives collapse after ten seconds and reopen on milestones. The stock bar highlights shortages. Unit orders follow the selection, groups show live health and orders, and production shows consecutive batches, progress and remaining time. Placement includes approach arrows and range indicators.
