@@ -166,46 +166,36 @@ const soundtrack=createSoundtrack(track=>{
  play.textContent=track.playing?'Pause':'Play';
  next.disabled=track.total<2;
 });
-// The on-device voice and captions remain available if a recording cannot play.
+// Keep captions on decode failure. Never switch to a device voice.
 const crewChannel=UnitRadio.channel(),nextLine=UnitRadio.deck();
 let allowRadio=UnitRadio.scheduler(),radioTimer,selectTimer;
 function silence(){
  clearTimeout(selectTimer);clearTimeout(radioTimer);
- crewChannel.stop();window.speechSynthesis?.cancel();$('radioText').hidden=true
-}
-function deviceVoice(k,f,line){
- const synth=window.speechSynthesis;
- if(!synth||!window.SpeechSynthesisUtterance)return;
- const voices=synth.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang));
- const index=Math.max(0,Object.keys(U).indexOf(k)),msg=new SpeechSynthesisUtterance(line);
- const voice=voices.length?voices[(index+f)%voices.length]:null;
- if(voice)msg.voice=voice;
- msg.lang=voice?.lang||['en-US','en-GB','en-AU'][f];
- msg.pitch=[.83,1.04,1.16][f]+[0,-.06,.08,.04,.12,-.1,-.03,.15][index];
- msg.rate=[.93,.99,1.06][f]+(index%3)*.035;
- msg.volume=opts.radio/100;synth.speak(msg)
+ crewChannel.stop();$('radioText').hidden=true
 }
 function radio(role,order,preview=false){
  if(!opts.radio||opts.muted||document.hidden||!preview&&(lesson||!s||s.spectate||opened||s.ps[ui.me].out))return;
  if(!UnitLines[role]?.[order]||!preview&&!allowRadio(order,performance.now()))return;
- const cue=nextLine(role,order),f=preview?setup.faction:s.ps[ui.me].f;
+ const cue=nextLine(role,order);
  silence();
  const caption=(order==='base'?'Command':U[role].name)+' · '+cue.text;
  const target=preview?$('voiceSample'):$('radioText');
  if(target){target.textContent=caption;target.hidden=false}
  radioTimer=setTimeout(()=>{if(target)target.hidden=true},2450);
  crewChannel.play(BattleAudio.context(),cue,()=>{
-  if(!opts.muted&&opts.radio&&!document.hidden)deviceVoice(role,f,cue.text)
+  if(preview&&target)target.textContent=caption+' · Audio unavailable'
  })
 }
 function acknowledge(c){
  const reply=UnitRadio.response(s,ui.me,c);
  if(reply){clearTimeout(selectTimer);radio(...reply)}
 }
+const previewIndices=new Map();
 function crewPreview(){
+ previewIndices.clear();
  const roles=Object.keys(U);
  return '<div class="crewPreview"><h3>Unit radio</h3><div class="examples">'+roles.map(k=>
-  btn('radio:'+k,U[k].name,'sound','tab')).join('')+'</div><p role="status" id="voiceSample">Select a unit to hear its radio checks.</p></div>'
+  btn('radio:'+k,U[k].name,'sound','tab')).join('')+'</div><p role="status" id="voiceSample">Select a crew to hear its radio checks.</p><small>AI voices generated with Supertonic 3. Tap again for another order.</small></div>'
 }
 function volume(){if(opts.muted||!opts.radio)silence();crewChannel.volume(opts.muted?0:opts.radio);BattleAudio.set(opts);soundtrack.volume(opts,document.hidden);save('options',opts)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)silence();soundtrack.volume(opts,document.hidden)});
@@ -593,7 +583,7 @@ function manual(){
  ['CPU vs CPU','Choose CPU vs CPU in Skirmish to watch two to four computer players. Pick a faction for each. Tap a CPU panel or press 1–4 to visit its base. Drag to pan, pinch or scroll to zoom, and use the speed button for 1×, 2× or 4× playback.'],
  ['Map routes','Ground units go around sandstone ridges on Cinder Pass, forested bluffs in Eden Valley and ice walls on Frostline. Follow the roads and trails through the passes. Your minimap shows the routes. Aircraft can fly over obstacles.'],
  ['Difficulty','The first CPU attack waits for a human Factory plus 90, 60, 40 or 20 seconds from Easy to Extreme. Easy allows more preparation. Normal is balanced. Hard sends larger groups more often. Extreme adds an extra enemy tank and the shortest gaps between attacks. Higher difficulties scout and counter your forces, attack weak flanks and supply lines, vary wave timing and regroup after losses more often.'],
- ['Winning a match','Rival HQ locations are marked on the minimap. Destroy every rival HQ or meet the mission goal. In multiplayer, share the room code with up to three other players on the same server.']
+ ['Winning a match','With fog of war, scout or scan to reveal enemy headquarters. Markers disappear when you lose sight. Destroy every rival HQ or meet the mission goal. In multiplayer, share the room code with up to three other players on the same server.']
  ];
  dialog('manual','Field manual','<div class="manual">'+help.map(([h,p])=>'<div><h3>'+h+'</h3><p>'+p+'</p></div>').join('')+'</div>',btn('back','Close'))
 }
@@ -1270,7 +1260,9 @@ function doAction(a){
  case 'preview':previewRank(Number(k));break;
  case 'radio':{
   if(opts.muted||!opts.radio){$('voiceSample').hidden=false;$('voiceSample').textContent='Unmute audio and turn up Unit voices to preview.';break}
-  radio(k,'ready',true);break
+  const orders=['ready','move',k==='rig'?'build':k==='hauler'?'gather':'attack','alarm'];
+  const index=previewIndices.get(k)||0;
+  radio(k,orders[index],true);previewIndices.set(k,(index+1)%orders.length);break
  }
  case 'sample':{
   if(opts.muted||!opts.volume){$('sampleStatus').textContent='Unmute and raise Sound effects to listen.';break}

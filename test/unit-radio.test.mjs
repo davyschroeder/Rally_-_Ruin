@@ -35,8 +35,9 @@ test('every unit has multiple answers per applicable order and avoids boundary r
 });
 
 test('recorded crews have non-overlapping audio and matching captions for every response',()=>{
- for(const role of ['tank','lancer','siege'])assert.ok(UnitBank[role]);
+ assert.deepEqual(Object.keys(UnitBank).sort(),Object.keys(Rules.U).sort());
  for(const [role,{spans,audio}] of Object.entries(UnitBank)){
+  assert.deepEqual(Object.keys(spans),Object.keys(UnitLines[role]));
   assert.ok(Buffer.from(audio,'base64').length>30000);
   let end=0;
   for(const [order,lines] of Object.entries(UnitLines[role])){
@@ -70,6 +71,12 @@ test('one valid crew answers mixed orders and cannot respond for an enemy',()=>{
  assert.deepEqual(reply('stop',{ids:[hauler]}),['hauler','stop'])
 });
 
+test('a brief selection check leaves room for the next order',()=>{
+ const accept=UnitRadio.scheduler();
+ assert.ok(accept('ready',0));assert.equal(accept('move',500),false);
+ assert.ok(accept('attack',1300));assert.equal(accept('move',2800),false)
+});
+
 test('damage reports preempt ordinary orders, base warnings have priority and repeated hits are throttled',()=>{
  const accept=UnitRadio.scheduler();
  assert.ok(accept('move',0));assert.equal(accept('ready',150),false);
@@ -86,7 +93,7 @@ test('valid clips share a decode, stale calls stay silent and unreadable banks f
   start:(t,offset,length)=>starts.push([offset,length]),stop:()=>stops++});
  const ctx={currentTime:0,decodeAudioData:async()=>{decoded++;return {duration:3}},createBufferSource:node,
   createGain:node,createBiquadFilter:node,createDynamicsCompressor:node,destination:node()};
- const cue={role:'tank',order:'move',index:0,text:'Tracks rolling.'};
+ const cue={role:'tank',order:'move',index:0,text:UnitLines.tank.move[0]};
  const channel=UnitRadio.channel({tank:{audio:'AA==',spans:{move:[[.2,1.3,cue.text]]}}});
  const play=(c=cue)=>channel.play(ctx,c,()=>fallback++);
  const pending=play();channel.stop();await pending;

@@ -1,11 +1,10 @@
 # Rally & Ruin.
 
-## 2026-12-28 · Unit radio, partial voice cast.
+## 2026-12-28 · v0.16.0, unit radio and fog of war.
 
-The scripts in phrases.js have 226 individual cues for eight roles. The 93 recorded English lines cover Bulwark, Longbow and Lancers. Constructor, Hauler, Rangers, Jackal and Kestrel still use browser speech. Do not mark the full voice cast complete. The project keeps private recording sessions and continuation data outside the repository.
+All 227 English AI voice cues were generated offline using Supertonic 3. The cast is M2 Bulwark, M4 Constructor, M3 Hauler, F5 Kestrel, M1 Rangers, F2 Jackal, F4 Lancers and M5 Longbow. Each crew has its own MP3 bank with offsets, durations and captions. Keep phrases.js in sync with the order and exact text of every clip. Register banks in index.html and scripts/static-files.mjs after radio.js. The radio decodes each bank once on demand. A missing clip leaves the caption visible. In Settings → Audio → Unit radio, repeat a crew selection to preview movement, action and warning calls. No model or speech service is needed during play.
 
-radio.js handles order mapping, a shuffle bag for each order, single-channel playback, radio EQ and compression. Preview each unit via Settings → Audio. The shared simulation and multiplayer protocol remain unchanged. Voice banks load after radio.js and before client.js. Register each additional asset in index.html and scripts/static-files.mjs. Each entry holds MP3 data and ordered [offset in seconds, duration in seconds, caption] rows per action. The mixer checks the caption before playback and decodes once per role. Validate all lines in a browser before release.
-
+The field, minimap, tactical map and automatic order overlays share current headquarters visibility. Scout or scan to reveal a hostile HQ. A supply site's location remains public while its stock label requires vision. The simulation, saves, autonomous targeting and multiplayer protocol are unchanged. Run the fog-map and unit-radio tests with the rest of the suite before release.
 
 ## 2026-12-27 · v0.15.0, tactical map and command interface.
 

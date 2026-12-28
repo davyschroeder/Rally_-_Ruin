@@ -61,7 +61,8 @@ globalThis.UnitRadio=(()=>{
     if(now-danger<11000)return false;
     danger=now
    }else{
-    if(now-danger<3350||now-last<1950)return false;
+    // Leave space for a spoken order after a brief selection check.
+    if(now-danger<3350||now-last<(last===selection?1250:1950))return false;
     if(order==='ready'){
      if(now-selection<4600)return false;
      selection=now
@@ -115,11 +116,11 @@ globalThis.UnitRadio=(()=>{
      if(db)n.gain.value=db;
      return n
     };
-    const low=filter('highpass',210,.65),focus=filter('peaking',1550,.8,1.8);
-    const high=filter('lowpass',4550,.65);
+    const low=filter('highpass',145,.68),focus=filter('peaking',1750,.75,1.25);
+    const high=filter('lowpass',5550,.68);
     const compressor=ctx.createDynamicsCompressor();
-    compressor.threshold.value=-19;compressor.knee.value=9;compressor.ratio.value=2.6;
-    compressor.attack.value=.004;compressor.release.value=.085;
+    compressor.threshold.value=-19;compressor.knee.value=9;compressor.ratio.value=2.1;
+    compressor.attack.value=.009;compressor.release.value=.115;
     const envelope=ctx.createGain(),now=ctx.currentTime+.006;
     envelope.gain.setValueAtTime(0,now);
     envelope.gain.linearRampToValueAtTime(1,now+.004);
