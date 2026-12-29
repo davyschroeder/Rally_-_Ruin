@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.16.2 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.17.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -43,6 +43,10 @@ Each player controls a separate base, army, economy and research queue. Your tea
 Choose **Easy**, **Normal**, **Hard** or **Extreme** in **Settings → Game**, Campaign, Skirmish or Co-op. The default is Normal. Harder levels shorten the attack timers, speed up production and raise army limits. A CPU sends six or more units together and keeps at least two defenders at home on Easy and Normal or three on Hard and Extreme. It delays departures during a raid, repairs damaged structures and can replace a lost hauler. Each group moves at the pace of its slowest member. Extreme also gives each CPU an extra tank. A change in the pause menu affects new games. Saved games, the next mission after a victory and running multiplayer matches retain their current difficulty. Training is untimed.
 
 At higher difficulties CPUs more often adjust their production to scouted units, evaluate different approaches to the base, vary intervals according to funds and local forces, retreat after losses and raid supply lines. The four-minute Green Line clock starts on completion of your first Factory.
+
+CPU vehicles need at least 85% health to join a new attack. Damaged vehicles can break off, return for repairs and regroup at home. If power or the Repair Station is lost they wait for service or field repairs. Repair drones favor groups under fire and veteran crews. Constructors can interrupt construction to save the Command Center or a critically damaged building, then finish the paid project. Hard and Extreme can train a second Constructor when urgent jobs overlap.
+
+Extreme prioritizes Freight network and can run a second Hauler. It budgets for a Repair Station, power and a second Vehicle Factory. Both factories can work at once when credits and unit capacity allow.
 
 In Campaign and Play vs CPU, opponents can defend immediately. The first attack requires the first completed **human Vehicle Factory**. In co-op the first human teammate to finish one starts the shared clock. A CPU Factory has no effect on that clock. Subsequent opponents wait an extra 8.5 seconds per seat. A ready group still needs enough troops and a secure base. The clock continues if the Factory is later sold or destroyed.
 

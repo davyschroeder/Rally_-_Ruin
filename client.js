@@ -679,7 +679,7 @@ function pause(){
 
 // Private room token stays in this tab. The short code is only for joining.
 async function request(data){
- const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:13}),signal:AbortSignal.timeout(6800)});
+ const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,protocol:14}),signal:AbortSignal.timeout(6800)});
  if(!r.headers.get('content-type')?.includes('json'))throw Error('Use the multiplayer server address to join.');
  const a=await r.json();if(!r.ok){const err=Error(a.error);err.fatal=[403,404].includes(r.status)||r.status===409&&a.error?.includes('game version');throw err}return a
 }

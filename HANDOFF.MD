@@ -1,5 +1,11 @@
 # Rally & Ruin.
 
+## 2026-12-29 · v0.17.0, CPU repairs and production.
+
+CPU attack waves require 85% vehicle health and 50% infantry health. A vehicle in retreat leaves its sortie and receives a home rally point. A service detour continues to full health while powered. Losing the station or power keeps the home order intact. Player thresholds and resume behavior are unchanged. Drones score useful healing in groups. Constructors triage emergencies and resume paid sites. Hard and Extreme can train a second builder. CPU routes can use another side of a building or a narrow exit. Extreme funds a second Factory with Freight network and a second Hauler. Construction and production still pay normal prices and use the standard rules.
+
+Multiplayer protocol 14 keeps peers on matching simulation rules. Refresh all clients and create a fresh room. No database migration. Run npm test, both build targets and validation. The CPU repair tests include a three-way Extreme match on Cinder Pass.
+
 ## 2026-12-29 · v0.16.2, vehicle fires.
 
 The fire renderer uses a 72-frame flame sequence and eight lit smoke sprites baked into assets/fire.webp. Rebuild with the commands in scripts/fire.cpp. Load fire.js before render.js. Local smoke trails sample visible engine positions and use the simulation clock. The effects switch controls fire, soot and embers. Defensive smoke remains visible because it signals concealment. Wreck marks retain the hull type and heading. Old saves use a tank silhouette and a seeded angle. Fires do not inflict damage or alter combat, rank effects, audio, pathfinding or the 20-minute scar lifetime.
