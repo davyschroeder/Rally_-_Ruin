@@ -1,5 +1,9 @@
 # Rally & Ruin.
 
+## 2026-12-29 · v0.16.2, vehicle fires.
+
+The fire renderer uses a 72-frame flame sequence and eight lit smoke sprites baked into assets/fire.webp. Rebuild with the commands in scripts/fire.cpp. Load fire.js before render.js. Local smoke trails sample visible engine positions and use the simulation clock. The effects switch controls fire, soot and embers. Defensive smoke remains visible because it signals concealment. Wreck marks retain the hull type and heading. Old saves use a tank silhouette and a seeded angle. Fires do not inflict damage or alter combat, rank effects, audio, pathfinding or the 20-minute scar lifetime.
+
 ## 2026-12-29 · v0.16.1, tank impacts.
 
 The Graphics panel no longer includes a tank impact comparison. Only a firing Bulwark can raise the impact profile above Rookie. Capture its rank before promotion and carry it into the single destruction burst for a lethal hit. The destroyed unit’s rank is irrelevant. Target class still determines the baseline wreck size. Keep combat damage and audio independent of this visual change.

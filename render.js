@@ -5,7 +5,7 @@ const el=id=>document.getElementById(id),canvas=el('field'),g=canvas.getContext(
 const off=(w,h=w)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a};
 const fog=off(1),fogCtx=fog.getContext('2d'),soilLayer=off(1536),terrain=off(3072),ground=terrain.getContext('2d');
 const art={},cache={},PI=Math.PI,proj=Math.SQRT1_2,tilt=.5;
-const load=Promise.all(['base','mesa','north','props'].map(k=>new Promise((res,rej)=>{
+const load=Promise.all(['base','mesa','north','props','fire'].map(k=>new Promise((res,rej)=>{
  const img=art[k]=new Image();img.onload=res;img.onerror=rej;img.src='assets/'+k+'.webp'
 })));
 let W=0,H=0,dpr=1,mapped=-1;
@@ -477,7 +477,11 @@ function track(s,ui){
  const trails=ui.trails;
  for(const e of s.es){
   const prev=ui.prev.get(e.id),u=U[e.k];
-  if(!prev||!e.moving||u.home==='barracks'||e.k==='wing'||!seen(s,ui.me,e))continue;
+  if(!u||u.home==='barracks')continue;
+  if(!e.moving&&!BattleFire.smokes(e)){BattleFire.record(e,s.t,null);continue}
+  const visible=s.spectate||seen(s,ui.me,e);
+  BattleFire.record(e,s.t,visible&&BattleFire.smokes(e)?plane(e):null);
+  if(!visible||!prev||!e.moving||e.k==='wing')continue;
   const heavy=e.k==='tank'||e.k==='siege';
   const w=heavy?15.7:10.3,dx=-Math.sin(e.dir)*w,dy=Math.cos(e.dir)*w;
   const px=-Math.sin(prev.dir)*w,py=Math.cos(prev.dir)*w;
@@ -548,8 +552,10 @@ function shadowFog(s,p){
 const buildingWidth=b=>Rules.forts.includes(b.k)?79.2:Math.min(b.r*2.65,Rules.span(b.k)*Rules.grid*Math.SQRT2);
 function paint(e,a,s,ui,now,blend){
  const b=B[e.k],u=types[e.k],paintId=Rules.tint(s,e.p),color=colors[paintId],selected=ui.ids.includes(e.id),hover=ui.hover===e.id,r=b?buildingWidth(b)/1.96:u.r*1.15;
- if(a.x<-170||a.x>W+170||a.y<-140||a.y>H+220)return;
+ if(a.x<-170*cam.z||a.x>W+170*cam.z||a.y<-140*cam.z||a.y>H+240*cam.z)return;
  const air=e.k==='wing',alt=air?51+Math.sin(now*3)*3:0;
+ const clock=Math.max(0,s.t-1+blend)*Rules.tick/1000,fine=ui.opts.quality!==0&&cam.z>=.63;
+ const fire=ui.opts.effects&&!e.build&&u.home!=='barracks'&&BattleFire.smokes(e)?BattleFire.damage(e.hp/e.max):null;
  g.save();g.translate(a.x,a.y);g.scale(cam.z,cam.z);
  if(ui.opts.shadows){
  if(b){
@@ -567,6 +573,7 @@ function paint(e,a,s,ui,now,blend){
  soft(1,0,r*1.1,r*.56,.72)
  }
  }
+ if(!air&&!b&&fire)BattleFire.spill(g,fire.heat,clock,e.id,48);
  if(selected||hover){
  if(b)diamond({x:0,y:0},Rules.span(e.k),color+'1b',selected?'#caefff':color,2);
  else oval(g,0,1,r+5,(r+5)*tilt,color+'1b',selected?'#caefff':color,2);
@@ -599,6 +606,11 @@ function paint(e,a,s,ui,now,blend){
   }
  }
  if(!Rules.forts.includes(e.k)){
+ if(fire){
+  g.save();g.translate(w*(rand(e.id)-.5)*.37,-h*.38);
+  BattleFire.burn(g,art.fire,clock,e.id,Math.min(1.7,w/123),fire,fine);
+  g.restore()
+ }
  const x=w*.29,y=-h*.33;g.save();g.translate(x,y);g.scale(.81,.81);g.translate(-x,-y);
  poly(g,[[x,y],[x,y-54]],null,'#1c1b19',2);
  poly(g,[[x,y-54],[x+14,y-55+Math.sin(now*3)],[x+26,y-52+Math.cos(now*3)*2],[x+23,y-38],[x+11,y-40],[x,y-39]],color,'#172027bb',.8);
@@ -636,16 +648,13 @@ function paint(e,a,s,ui,now,blend){
  }
  if(air)for(let f of [-1,1]){let dx=-Math.sin(dir)*f*24,dy=Math.cos(dir)*f*24*tilt-16;oval(g,dx,dy,23,13,'#c7ebff24','#20263099');const a=now*39;poly(g,[[dx+Math.cos(a)*22,dy+Math.sin(a)*13],[dx-Math.cos(a)*22,dy-Math.sin(a)*13]],null,'#10151a77',2)}
  top=inf?-32:-38;
+ if(fire){
+  const origin={x:(a.x-W/2)/cam.z+cam.x,y:(a.y-center())/cam.z+cam.y};
+  const intensity=BattleFire.vehicle(g,art.fire,e,dir,clock,origin,fine,fire);
+  top-=intensity*25
  }
- if(e.hp<e.max*.5&&!e.build&&ui.opts.effects)for(let i=0;i<6;i++){
- const t=(i/6+now*.54)%1;oval(g,t*23,top*.49-t*55,4+t*14,5+t*12,'rgba(38,35,34,'+(.6*(1-t))+')')
  }
- if(e.smokeUntil>s.t){
-  for(let i=0;i<12;i++){
-   const age=(i/12+now*.51)%1;
-   oval(g,Math.cos(i*8)*31+age*28,Math.sin(i*8)*11-age*45,14+age*22,10+age*24,'rgba(215,218,206,'+(.57*(1-age))+')')
-  }
- }
+ if(e.smokeUntil>s.t)BattleFire.screen(g,art.fire,e,clock);
  if(e.service){
   g.save();g.translate(28,top-3);
   oval(g,0,0,9,9,'#061d1aef','#64de92',1);
@@ -899,11 +908,28 @@ function drawBlueprint(s,p,ui,z){
   label(clamp(pt.x,pad,W-pad),clamp(top<100?pt.y+50*z+22:top,64,H-120),msg,color)
  }
 }
-function aftermath(s,p,ui,z,now){
+// Soot and oxidation are applied once per vehicle and heading, on a
+// separate canvas so the original unit meshes keep their faction colours.
+const wrecks=new Map();
+function burntHull(k,heading){
+ const dir=Math.round(heading*24/PI),key=k+dir;
+ if(wrecks.has(key))return wrecks.get(key);
+ const a=off(196),c=a.getContext('2d');
+ c.drawImage(model(k,0,dir*PI/24),0,0);
+ c.globalCompositeOperation='source-atop';
+ c.fillStyle='#160f0b91';c.fillRect(0,0,196,196);
+ for(let i=0;i<60;i++){
+  const x=38+rand(i+9)*120,y=43+rand(i*3)*94;
+  oval(c,x,y,1+rand(i*2)*10,1+rand(i+8)*5,i%6?'#100b0b47':'#b462293d')
+ }
+ if(wrecks.size>=72)wrecks.delete(wrecks.keys().next().value);
+ wrecks.set(key,a);return a
+}
+function aftermath(s,p,ui,z,blend){
  for(const a of s.scars||[]){
   const q=screen(a);
-  if(q.x< -140||q.x>W+140||q.y< -130||q.y>H+170||!seen(s,p,a))continue;
-  const age=s.t-a.t,fade=Rules.scarOpacity(age),r=a.kind==='ruin'?34*a.span:a.kind==='wreck'?44:23;
+  if(q.x< -180*z||q.x>W+180*z||q.y< -130*z||q.y>H+210*z||!seen(s,p,a))continue;
+  const age=Math.max(0,s.t-a.t+blend-1),fade=Rules.scarOpacity(age),r=a.kind==='ruin'?34*a.span:a.kind==='wreck'?44:23;
   g.save();g.translate(q.x,q.y);g.scale(z,z);g.globalAlpha=fade;
   g.save();g.scale(1,tilt);
   const burn=g.createRadialGradient(0,0,3,0,0,r*1.28);
@@ -915,28 +941,31 @@ function aftermath(s,p,ui,z,now){
    oval(g,Math.cos(angle)*d,Math.sin(angle)*d*tilt,1+rand(j)*3,1.7,j%2?'#312621':'#543d29')
   }
   if(a.kind!=='crater'){
-   g.save();g.scale(1,tilt);g.rotate(a.seed%6);
+   const dir=a.dir==null?a.seed%6:a.dir+PI/4;
+   const k=a.hull??'tank';
+   g.save();
    if(a.kind==='wreck'){
-    for(const y of [-14,9]){
-     g.fillStyle='#141515';g.fillRect(-25,y,48,7);
-     for(let i=0;i<11;i++){g.fillStyle='#483f35';g.fillRect(i*4-22,y,2,6)}
+    const w=k==='tank'||k==='siege'?121:104;
+    g.drawImage(burntHull(k,dir),-w*.5,-w*.335,w,w*.72)
+   }else{
+    g.scale(1,tilt);g.rotate(a.seed%6);
+    for(let i=0;i<15;i++){
+     const x=(rand(a.seed+i)-.5)*r,y=(rand(a.seed+87+i)-.5)*r;
+     poly(g,[[x-10,y+6],[x-6,y-12],[x+7,y-5],[x+10,y+5]],i%2?'#52453c':'#35302c','#211e18')
     }
-    poly(g,[[-19,-10],[17,-10],[23,-2],[18,10],[-18,9]],'#443629','#161617',2);
-    oval(g,0,-6,12,10,'#181615','#594838',2);poly(g,[[0,-9],[29,-23]],null,'#252526',4)
-   }else for(let i=0;i<15;i++){
-    const x=(rand(a.seed+i)-.5)*r,y=(rand(a.seed+87+i)-.5)*r;
-    poly(g,[[x-10,y+6],[x-6,y-12],[x+7,y-5],[x+10,y+5]],i%2?'#52453c':'#35302c','#211e18')
    }
    g.restore();
    if(age<340&&ui.opts.effects){
-    g.globalAlpha=fade*clamp((340-age)/110,0,1);
-    for(let i=0;i<9;i++){
-     const life=(i/9+now*.65)%1;
-     oval(g,life*29-5,-10-life*66,7+life*16,9+life*13,'rgba(38,32,28,'+.59*(1-life)+')')
-    }
-    for(let i=0;i<8;i++){
-     const life=(i/8+now*1.7)%1;
-     oval(g,Math.sin(i*3.51)*10+life*5,-5-life*19,6*(1-life),11*(1-life),life<.4?'#ffe177ce':'#ff6119bb')
+    const t=age*Rules.tick/1000,fire=BattleFire.cooling(t),fine=ui.opts.quality!==0&&z>=.63;
+    const wreck=a.kind==='wreck',v=wreck?BattleFire.vent(k,dir,a.seed):{x:-r*.14,y:-6,size:1.32};
+    BattleFire.spill(g,fire.heat,t,a.seed,wreck?58:r*.86);
+    g.save();g.translate(v.x,v.y*.72+3);
+    BattleFire.burn(g,art.fire,t,a.seed,v.size*1.35,fire,fine);
+    g.restore();
+    if(fine&&fire.heat>.12){
+     g.save();g.translate(wreck?-v.x*.5:r*.24,1);
+     BattleFire.burn(g,art.fire,t,a.seed+27,v.size*.79,{smoke:fire.smoke*.6,heat:fire.heat*.93},false);
+     g.restore()
     }
    }
   }
@@ -973,7 +1002,7 @@ function draw(s,ui,blend,now){
  g.strokeStyle='#e3be7566';g.lineWidth=3;g.setLineDash([17,15]);g.strokeRect(-size*.5+36,-size*.5+36,size-72,size-72);g.restore();
  const items=[],arr=s.es.filter(a=>s.spectate||seen(s,p,a));
  landscape(s,items);drawFoundations(s,p,z);
- aftermath(s,p,ui,z,now);
+ aftermath(s,p,ui,z,blend);
  const distant=drawGrid(s,p,ui.plan,z);
  if(B[ui.plan])for(const a of s.es)if(B[a.k]&&a.hp>0&&Rules.allied(s,p,a.p))drawExit(a.k,a,z);
  if(ui.opts.effects)drawTracks(s,ui);

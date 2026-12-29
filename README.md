@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.16.1 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.16.2 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -173,7 +173,7 @@ Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4
 
 ## Battlefield and results.
 
-Wrecks, ruins, craters and scorched ground fade over 20 minutes of game time from the moment of impact. Pausing a solo battle pauses the fade. Flames and smoke still die down quickly. These effects do not affect movement or construction. Open **Battle report** after a match to compare cumulative income, surviving combat strength by health-adjusted cost, combat unit losses and kills. The timeline includes research, first contact, attacks, retreats and destroyed structures. Older saves only record new samples.
+Wrecks, ruins, craters and scorched ground fade over 20 minutes of game time from the moment of impact. Pausing a solo battle pauses the fade. Vehicles start smoking below 55% health. Below 33%, flames grow as the hull takes more damage. Repairs reduce both effects. Black smoke trails behind a moving engine, while defensive smoke stays pale. Wreck fires burn out within 21 seconds and smoke clears within 34 seconds of game time. These effects do not affect movement or construction. Open **Battle report** after a match to compare cumulative income, surviving combat strength by health-adjusted cost, combat unit losses and kills. The timeline includes research, first contact, attacks, retreats and destroyed structures. Older saves only record new samples.
 
 ## Audio and progress.
 
