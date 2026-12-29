@@ -1,6 +1,6 @@
 # Rally & Ruin.
 
-An original English-language, isometric HTML5 real-time strategy game. Version 0.16.0 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
+An original English-language, isometric HTML5 real-time strategy game. Version 0.16.1 includes a guided tutorial, five campaign operations, playable and spectator skirmishes with up to four commanders and code-based co-op and free-for-all multiplayer for two to four people.
 
 ## Play.
 
@@ -169,7 +169,7 @@ Choose **Close** or press **T** or **Esc** when ready. Solo action and research 
 
 During a match, press **T** or click **TECH ★** in the top bar to open Research. Start with 1 Tech Point. Earn another every 60 seconds of game time and every three eliminations. A powered Research Lab reduces the passive interval to 30 seconds. Upgrading a Lab shortens that interval to 20 or 15 seconds. Only the strongest Lab counts. Each upgrade costs 1, 2 or 3 TP according to tier. Cancel an active project to recover the points. Research leaves your credits untouched.
 
-Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Each promotion increases the size and duration of the visual burst. Elite and Ace add secondary flashes. Compare the four ranks in **Settings → Graphics → Tank impacts**. Rank has no effect on audio. The existing combat bonuses are unchanged.
+Bulwark tanks begin as Rookies and progress to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Only the firing tank’s rank at the time of the shot increases the size and duration of the impact. This also applies to the single burst on a killing hit. A destroyed tank’s own rank has no effect. Elite and Ace shots add secondary flashes. Audio and combat bonuses are unchanged.
 
 ## Battlefield and results.
 

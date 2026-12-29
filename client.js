@@ -205,25 +205,6 @@ $('tracks').onchange=()=>{
 };
 function audio(){BattleAudio.start(opts);soundtrack.gesture()}
 const sound=BattleAudio.cue;
-let previewFrame=0;
-function previewRank(rank,play=true){
- const canvas=$('blastPreview');
- if(!canvas)return;
- cancelAnimationFrame(previewFrame);
- for(const button of screenEl.querySelectorAll('[data-do^="preview:"]')){
-  button.classList.toggle('on',button.dataset.do==='preview:'+rank);
-  button.setAttribute('aria-pressed',String(button.classList.contains('on')));
- }
- const start=performance.now(),duration=Explosions.profiles[rank].life+.1;
- const paint=now=>{
-  if(!canvas.isConnected)return;
-  const t=(now-start)/1000;
-  View.preview(canvas,rank,t);
-  if(t<duration)previewFrame=requestAnimationFrame(paint);
- };
- if(play)previewFrame=requestAnimationFrame(paint);
- else View.preview(canvas,rank,.09+Explosions.profiles[rank].life*.15);
-}
 // Guided play is local. Each checkpoint is made before the requested action,
 // so a refresh during construction or combat can safely repeat that order.
 let lesson=null;
@@ -515,16 +496,14 @@ function battleSpeed(){
 function settings(tab=lastSettings){
  lastSettings=tab;
  const samples='<div class="examples"><small>Test effects</small>'+[['cannon','Tank'],['impact','Impact'],['wreck','Wreck'],['collapse','Collapse'],['salvo','Salvo'],['order','Order'],['scan','Scan']].map(([key,title])=>btn('sample:'+key,title,'sound','tab')).join('')+'</div><p id="sampleStatus" role="status"></p>';
- const comparison='<div class="comparison"><div class="examples"><small>Tank impacts</small>'+Explosions.ranks.map((title,i)=>btn('preview:'+i,title,'','tab')).join('')+'</div><canvas id="blastPreview" width="812" height="196" aria-label="Tank impact preview"></canvas></div>';
  const audioUI=slider('volume','Sound effects')+slider('music','Music')+slider('radio','Unit voices')+crewPreview()+check('ambient','Ambient wind')+check('muted','Mute all audio')+samples+'<p id="song"></p><div class="musicControls"><button class="btn" id="musicPlay" data-do="play">Play</button><button class="btn" id="musicNext" data-do="next">Next</button>'+btn('upload','Add MP3 files','music')+(soundtrack.local?btn('restore-music','Use game soundtrack'):'')+'</div>';
  const tabs=['Game','Graphics','Audio','Controls','Interface'];
  const difficultyRow=room?(room.coop?'<p>Co-op · '+difficultyNames[room.difficulty]+' · Set by host</p>':''):select('difficulty',s?'Next match difficulty':'Difficulty',difficultyNames);
  const pages=[difficultyRow+(room?'<p>Online matches run at normal speed.</p>':battleSpeed())+check('hints','Command tooltips')+check('bars','Always show health bars')+check('ranges','Show selected attack range'),
- select('quality','Render resolution',['Standard','High','Ultra'],[0,1,2],opts)+check('shadows','Unit shadows')+check('effects','Smoke, dust and explosions')+'<div class="line">'+btn('full','Toggle fullscreen','full')+'</div>'+comparison,
+ select('quality','Render resolution',['Standard','High','Ultra'],[0,1,2],opts)+check('shadows','Unit shadows')+check('effects','Smoke, dust and explosions')+'<div class="line">'+btn('full','Toggle fullscreen','full')+'</div>',
  audioUI,slider('scroll','Pan speed',20,100)+slider('zoom','Default zoom',65,155)+check('edge','Pan at screen edges')+'<p style="margin-top:16px">Pan with WASD, arrow keys or the middle mouse button. Use the wheel to zoom. See the field manual for all commands.</p>',interfacePanel()];
  dialog('settings','Settings','<div class="tabs">'+tabs.map(t=>btn('settings:'+t,t,'','tab '+(t===tab?'on':''))).join('')+'</div>'+pages[tabs.indexOf(tab)],btn('back','Done','check','btn primary'));
  if($('item-hudScale'))updateScaleDemo();
- if($('blastPreview'))previewRank(0,false);
  if($('song'))soundtrack.notify()
 }
 screenEl.oninput=e=>{
@@ -567,7 +546,7 @@ function manual(){
  ['Automatic defense','Idle combat units intercept nearby threats to your troops, workers and buildings. They return to their posts when the threat passes. Move and attack orders take priority. Stop [X] holds position and allows firing in range.'],
  ['Move in formation','Select several units. Use G or the formation button below the map to cycle Compact, Line, Column, Wedge and Tactical. Tactical sends armor ahead of infantry and artillery. Right-click to move. Compact lets units travel at their own speed. The other formations match the slowest unit.'],
  ['Research','Press T or click TECH. Economy, Operations, Defense and Support each have two paths. TECH glows when you have points. Select several upgrades, then choose Close. Research runs in order during battle. Use × to refund a project and any upgrades that depend on it. Start with one Tech Point. Gain another every minute and every three eliminations. A powered Research Lab doubles passive income. Research costs 1, 2 or 3 TP by tier. Cancel to recover the points.'],
- ['Tank ranks','Bulwarks progress from Rookie to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Higher ranks produce larger impact flashes, dust waves and debris. Compare them under Settings, Graphics.'],
+ ['Tank ranks','Bulwarks progress from Rookie to Veteran, Elite and Ace after 2, 4 and 6 eliminations. Only the firing tank’s rank increases the size of the impact, even on a killing shot.'],
  ['Deploy forces','Select production buildings to train units. Right-click a destination to set a rally point. Keep power positive. A Research Lab unlocks higher tiers.'],
  ['Control the camera','Move the mouse to any screen edge to pan. You can also use WASD, arrow keys or middle-drag. Scroll to zoom. Click the minimap to jump or right-click it to issue orders. Space centers on your HQ. Drag with two fingers on touchscreens.'],
  ['Command shortcuts','B opens construction. F selects all combat units. Use Ctrl or Shift with 1–9 to save selected units. Press the number to recall them, twice to center the view. On touchscreens choose Save group and tap a slot. Double-click selects the same type on screen. Esc cancels an order or opens the game menu.'],
@@ -1257,7 +1236,6 @@ function doAction(a){
  case 'speed':ui.watchSpeed=ui.watchSpeed===4?1:ui.watchSpeed*2;break;
  case 'manual':manual();break;
  case 'settings':settings(k);break;
- case 'preview':previewRank(Number(k));break;
  case 'radio':{
   if(opts.muted||!opts.radio){$('voiceSample').hidden=false;$('voiceSample').textContent='Unmute audio and turn up Unit voices to preview.';break}
   const orders=['ready','move',k==='rig'?'build':k==='hauler'?'gather':'attack','alarm'];

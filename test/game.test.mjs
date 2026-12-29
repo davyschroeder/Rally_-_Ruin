@@ -175,7 +175,27 @@ test('tank shots, promotions, impact rank and elimination awards',()=>{
   assert.equal(!!event('promote'),i%2===1)
  }
  tank.hp=0;step(s);
- assert(s.fx.some(f=>f.source===tank.id&&f.kind==='blast'&&f.rank===3))
+ assert(s.fx.some(f=>f.source===tank.id&&f.kind==='blast'&&f.rank===0))
+});
+test('only the firing tank contributes rank to a hit or the single lethal burst',()=>{
+ for(const [kind,level,expected] of [['tank',0,0],['tank',1,1],['tank',2,2],['tank',3,3],['siege',3,0],['lancer',3,0]]){
+  const s=init({players:two});
+  const shooter=add(s,0,kind,2450,2500),target=add(s,1,'tank',2600,2500);
+  Object.assign(shooter,{level,kills:level*2});
+  Object.assign(target,{level:3,kills:6,fireAtWill:false});
+  step(s);
+  const hits=()=>s.fx.filter(f=>f.t===s.t&&f.kind==='shot'&&f.source===shooter.id);
+  assert.equal(hits().length,1,kind);
+  assert.equal(hits()[0].lethal,false);
+  assert.equal(hits()[0].rank,expected);
+  assert.ok(!s.fx.some(f=>f.kind==='blast'));
+  target.hp=1;shooter.cd=0;step(s);
+  assert.equal(hits()[0].lethal,true);
+  assert.equal(hits()[0].rank,expected);
+  const bursts=s.fx.filter(f=>f.kind==='blast'&&f.source===target.id);
+  assert.equal(bursts.length,1);
+  assert.equal(bursts[0].rank,expected,kind+' vs Ace')
+ }
 });
 test('impact radius, duration and debris increase independently of the audio mixer',async()=>{
  await import('../explosions.js');
