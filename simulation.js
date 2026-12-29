@@ -1248,8 +1248,9 @@ function spawn(s,e,k,units){
  effect(s,'ready',a);return true
 }
 function effect(s,kind,a,b=a) {
- // Freeze rank at the time of the hit. It must survive removal of either unit.
- const rank=kind==='blast'?Math.max(a.k==='tank'?a.level:0,a.impactRank||0):a.level||0;
+ // A lethal shot has just one burst, emitted by the target. Use the
+ // firing tank's rank before any promotion, even when the target is an Ace.
+ const rank=kind==='blast'?(a.impactRank||0):a.k==='tank'?(a.level||0):0;
  const fx={kind,x:a.x,y:a.y,toX:b.x,toY:b.y,t:s.t,k:a.k,p:a.p,rank,source:a.id||0,target:b.id||0};s.fx.push(fx);return fx;
 }
 function hurt(s,e,t,dmg){

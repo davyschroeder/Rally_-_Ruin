@@ -686,7 +686,7 @@ function burst(f,s,blend,detailed){
   // A killing hit is represented by one destruction event instead of two fireballs.
   if(f.lethal&&detailed)return;
   if(detailed&&heavy){
-   Explosions.paint(g,b.x,endY,t-.08,f.k==='tank'?rank:1,z,seed);
+   Explosions.paint(g,b.x,endY,t-.08,f.k==='tank'?rank:0,z,seed);
   }else if(t<.24){
    g.save();g.globalAlpha=clamp(1-(t-.08)*6.25,0,1);
    oval(g,b.x,endY,5*z,4*z,'#fff3bc');g.restore()
@@ -1023,20 +1023,5 @@ function draw(s,ui,blend,now){
  radar(s,p,arr,headquarters,m);
  if(ui.mapOpen){largeMap.setTransform(3,0,0,3,0,0);radar(s,p,arr,headquarters,largeMap,true)}
 }
-function preview(canvas,rank,t){
- const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
- c.fillStyle='#192329';c.fillRect(0,0,w,h);
- if(art.mesa.complete&&art.mesa.naturalWidth){
-  c.drawImage(art.mesa,432,286,w,h,0,0,w,h);
-  c.fillStyle='#1b1a1b70';c.fillRect(0,0,w,h)
- }
- const x=w*.18,y=h*.65,dx=w*.68,age=t-.09;
- c.drawImage(model('tank',0,0),x-79,y-60,158,158);
- if(t<.13){
-  poly(c,[[x+51,y-14],[x+51+(dx-x-51)*unitTime(t/.09),y-14]],null,'#ffeda1',2)
- }
- Explosions.paint(c,dx,y-14,age,rank,1.42,71)
-}
-const unitTime=t=>clamp(t,0,1);
-return {draw,track,load,resize,focus,pan,world,screen,cam,miniPoint,icon,preview};
+return {draw,track,load,resize,focus,pan,world,screen,cam,miniPoint,icon};
 })();

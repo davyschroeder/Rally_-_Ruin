@@ -1,5 +1,4 @@
 // Isometric impact compositor. World units are converted to pixels by the caller.
-// The same painter runs in the field and the Graphics preview.
 globalThis.Explosions = (() => {
  const ranks=['Rookie','Veteran','Elite','Ace'];
  const profiles=[

@@ -1,5 +1,9 @@
 # Rally & Ruin.
 
+## 2026-12-29 · v0.16.1, tank impacts.
+
+The Graphics panel no longer includes a tank impact comparison. Only a firing Bulwark can raise the impact profile above Rookie. Capture its rank before promotion and carry it into the single destruction burst for a lethal hit. The destroyed unit’s rank is irrelevant. Target class still determines the baseline wreck size. Keep combat damage and audio independent of this visual change.
+
 ## 2026-12-28 · v0.16.0, unit radio and fog of war.
 
 All 227 English AI voice cues were generated offline using Supertonic 3. The cast is M2 Bulwark, M4 Constructor, M3 Hauler, F5 Kestrel, M1 Rangers, F2 Jackal, F4 Lancers and M5 Longbow. Each crew has its own MP3 bank with offsets, durations and captions. Keep phrases.js in sync with the order and exact text of every clip. Register banks in index.html and scripts/static-files.mjs after radio.js. The radio decodes each bank once on demand. A missing clip leaves the caption visible. In Settings → Audio → Unit radio, repeat a crew selection to preview movement, action and warning calls. No model or speech service is needed during play.
