@@ -1555,7 +1555,10 @@ function scar(s,a,kind){
  if(kind==='crater')for(let i=marks.length-1;i>=0&&s.t-marks[i].t<500;i--){
   if(marks[i].kind===kind&&dist(a,marks[i])<32)return
  }
- marks.push({kind,x:a.x,y:a.y,t:s.t,seed:a.id,span:span(a.k)})
+ const mark={kind,x:a.x,y:a.y,t:s.t,seed:a.id,span:span(a.k)};
+ // Leave enough visual information to draw the burnt hull after removal.
+ if(kind==='wreck'){mark.hull=a.k;mark.dir=a.dir}
+ marks.push(mark)
 }
 function step(s){
  if(s.winner!==null)return;
