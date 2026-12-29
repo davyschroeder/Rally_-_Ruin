@@ -593,8 +593,25 @@ const vehicle=e=>!!U[e.k]&&U[e.k].home!=='barracks'&&U[e.k].home!=='pad';
 // destination, target, resource, load, job and group assignment stay intact.
 const serviceRange=(station,unit)=>footprint(station)+footprint(unit)+38;
 const deliveryRange=(depot,unit)=>footprint(depot)+footprint(unit)+12;
+// Top up at home between attacks. In the field keep fighting longer, but
+// recall experienced crews a little sooner. Workers retain their jobs.
+const deployHealth=85;
+function cpuThreshold(s,e,v){
+ if(e.retreat)return 95;
+ if(!U[e.k].dmg)return e.task?35:50;
+ if(!e.sortie&&!e.guard&&!(v.alert>s.t)&&dist(e,v)<=640)return deployHealth;
+ return 35+4*s.difficulty+3*e.level
+}
+function fitToDeploy(e){
+ return U[e.k]?.dmg&&!e.service&&!e.retreat&&e.hp*100>=e.max*(vehicle(e)?deployHealth:50)
+}
 function serviceVehicle(s,e,v,nav){
- const threshold=e.repairAt??v.repairAt,needed=e.hp*100<e.max*threshold;
+ const threshold=v.ai?cpuThreshold(s,e,v):e.repairAt??v.repairAt,needed=e.hp*100<e.max*threshold;
+ // A CPU reinforcement must leave with a fresh group. Never resume the
+ // old assault alone after repairs or after a station loses power.
+ if(v.ai&&U[e.k].dmg&&!e.retreat&&(needed||e.service)&&(e.sortie||e.guard||dist(e,v)>640)){
+  recall(s,v,[e])
+ }
  if(!e.service&&(!needed||e.afterService>s.t||v.low))return false;
  const usable=b=>b?.p===e.p&&b.k==='station'&&!b.build&&b.hp>0;
  let station=e.service&&living(s,e.service.id);
@@ -602,7 +619,7 @@ function serviceVehicle(s,e,v,nav){
  if(e.service&&(v.low||!station||!e.service.manual&&!threshold||e.hp>=e.max)){
   const from=e.service;
   delete e.service;e.path=null;e.retry=0;e.servicing=false;
-  if(!e.dest&&!e.task&&(e.k!=='hauler'||e.manual))e.dest={x:from.x,y:from.y};
+  if(!e.dest&&!e.task&&(e.k!=='hauler'||e.manual)&&!(v.ai&&U[e.k].dmg&&dist(from,v)>640))e.dest={x:from.x,y:from.y};
   return false
  }
  if(!station)return false;
@@ -1002,7 +1019,7 @@ function slots(s,group,pos,formation){
 // diagonals and shortcuts, must clear the full swept ground footprint.
 const edge=28,side=size/edge;
 const cells=Array.from({length:side*side},(_,i)=>({x:(i%side+.5)*edge,y:(Math.floor(i/side)+.5)*edge}));
-function route(nav,a,end,r){
+function route(nav,a,end,r,job=null,stop=0){
  if(clear(nav,a,end,r))return [end];
  const start=Math.floor(a.x/edge)+Math.floor(a.y/edge)*side;
  const cost=new Float64Array(cells.length).fill(Infinity);
@@ -1039,12 +1056,27 @@ function route(nav,a,end,r){
   const at=id===start?a:cells[id],d=dist(at,end);
   if(d<bd){bd=d;best=id}
   if(d<=edge*3&&clear(nav,at,end,r)){best=id;found=true;break}
+  // The nearest side of a building may be cut off. A reachable point
+  // on another side can finish the same job without crossing obstacles.
+  if(job&&dist(at,job)<=stop+edge*2){
+   const point=offset(job,Math.atan2(at.y-job.y,at.x-job.x),stop-1);
+   if(clear(nav,at,point,r)){end=point;best=id;found=true;break}
+  }
   for(const delta of [-side,-1,1,side,-side-1,1-side,side-1,side+1]){
    const j=id+delta,b=cells[j];
    if(!b||closed[j]||Math.abs(b.x-at.x)>edge*1.6)continue;
    const g=cost[id]+dist(at,b);
    if(cost[j]<=g||!clear(nav,at,b,r))continue;
    parent[j]=id;cost[j]=g;push(j,g+dist(b,end))
+  }
+  // A Constructor can fit through a narrow HQ exit between two rows of
+  // navigation cells. Connect it to a visible cell beyond the pinch point.
+  if(job&&id===start&&!heap.length){
+   for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){
+    const j=start+y*side+x,b=cells[j];
+    if(!b||j===start||Math.abs(b.x-a.x)>edge*5||!clear(nav,a,b,r))continue;
+    parent[j]=start;cost[j]=dist(a,b);push(j,cost[j]+dist(b,end))
+   }
   }
  }
  const reverse=found?[end]:[];
@@ -1161,11 +1193,23 @@ function travel(s,e,to,stop,nav){
  }
  if(!e.path||dist(e.pathEnd,to)>20||traffic||!e.path.length&&s.t>=e.recheck){
   const grid=traffic&&!air?avoidTraffic(nav,e,to):nav;
-  const raw=stop<=3?to:offset(to,Math.atan2(e.y-to.y,e.x-to.x),stop);
+  let raw=stop<=3?to:offset(to,Math.atan2(e.y-to.y,e.x-to.x),stop);
+  // An occupied or obstructed approach is not a service point. Search
+  // around the target instead of parking just outside working range.
+  if(stop>3&&!air&&v.ai){
+   const open=q=>clear(grid,q,q,r+1)&&!occupied(nav.units,e,q,r+1);
+   if(!open(raw)){
+    const bearing=Math.atan2(e.y-to.y,e.x-to.x);
+    for(let i=1;i<=24;i++){
+     const q=offset(to,bearing+(i%2?1:-1)*Math.ceil(i/2)*tau/24,stop-2);
+     if(open(q)){raw=q;break}
+    }
+   }
+  }
   const end=air?bounded(raw):vacant(grid,e,raw);
   e.pathEnd={x:to.x,y:to.y};
   e.planId=s.terrainVersion;e.retry=0;e.recheck=s.t+28;e.detour=traffic;
-  e.path=!end?[]:air?[end]:route(grid,e,end,r);
+  e.path=!end?[]:air?[end]:route(grid,e,end,r,v.ai&&stop>3?to:null,stop);
   if(!air&&!traffic&&stop<=3&&e.path.length){
    // Factor parked vehicles into the first route rather than steering at them.
    const hit=e.path.some((q,i)=>{
@@ -1343,6 +1387,7 @@ function defend(s,p,v){
   posts.some(b=>dist(a,b.guard||b)<(B[b.k]?490:U[b.k].dmg?345:410))&&seen(s,p,a));
  if(v.ai&&threats.some(a=>dist(a,v)<850))v.alert=s.t+45;
  const idle=all.filter(e=>U[e.k]?.dmg&&!e.service&&e.fireAtWill!==false&&
+  !(v.ai&&vehicle(e)&&e.hp<e.max*.5)&&
   !e.retreat&&!e.joining&&!e.duty&&!e.sortie&&(!e.dest||e.guard||e.auto==='defend')&&!e.stand&&e.auto!=='attack'&&e.auto!=='off');
  // Assign nearby responders per enemy. One scout cannot pull a whole
  // army away from the opposite entrance. In-range fire is independent.
@@ -1364,26 +1409,70 @@ function defend(s,p,v){
   }
  }
 }
+// Pick a real construction order, including any power it will need. Count
+// sites as well as finished buildings so rebuilding cannot create duplicates.
+function expansion(s,v,all){
+ const count=k=>all.filter(a=>a.k===k).length;
+ if(v.low)return 'plant';
+ const essential=['plant','depot','barracks','factory'].find(k=>!count(k));
+ if(essential)return essential;
+ const towers=count('sentry'),urgent=all.some(a=>vehicle(a)&&a.hp<a.max*.5);
+ let k;
+ if(!count('station')&&(urgent||towers))k='station';
+ else if(!towers)k=s.difficulty||s.t>=1250?'sentry':null;
+ else if(s.difficulty&&v.waves&&towers<2)k='sentry';
+ else if(s.difficulty===3&&count('factory')<2)k='factory';
+ else if(!count('lab'))k='lab';
+ if(k&&v.produced-v.used+B[k].power<0)return 'plant';
+ return k
+}
+function repairPriority(s,v,b){
+ if(!b||!B[b.k]||b.build||b.hp>=b.max)return 0;
+ const health=b.hp/b.max,hit=s.t-b.hurt<40;
+ if(b.k==='hq'&&(health<.65||hit))return 6;
+ if(health<.35||hit&&health<.6)return 5;
+ if(b.k==='hq'||hit||health<.6)return 4;
+ if(['plant','depot','station','factory'].includes(b.k)&&health<.9)return 3;
+ return health<.95||!v.low&&v.cash>1200?1:0
+}
 function aiBuild(s,p,v,all,level){
- const rig=all.find(e=>e.k==='rig'&&!e.task&&!e.service);
- if(!rig){
-  if(!all.some(e=>e.k==='rig')){const h=all.find(e=>e.k==='hq');if(h&&!h.queue.length)action(s,p,{cmd:'train',k:'rig',id:h.id})}
-  return
+ const rigs=all.filter(a=>a.k==='rig'),hq=all.find(a=>a.k==='hq');
+ if(!rigs.length){
+  if(hq&&!hq.queue.length)action(s,p,{cmd:'train',k:'rig',id:hq.id});
+  return U.rig.cost
  }
- const site=all.find(e=>e.build&&!e.queued&&!all.some(a=>a.task===e.id));
- if(site){goal(rig,site);rig.task=site.id;return}
- const towers=all.filter(e=>e.k==='sentry').length;
- const damaged=all.filter(a=>B[a.k]&&!a.build&&a.hp<a.max*.86);
- const repair=damaged.find(a=>a.k==='hq')||nearest(rig,damaged);
- if(repair&&v.cash>120&&(v.alert>s.t||v.cash>850)){
-  goal(rig,repair);rig.task=repair.id;return
+ const site=all.find(a=>a.build);
+ const k=site?null:expansion(s,v,all);
+ const budget=k?B[k].cost+span(k)**2*concreteCost:0;
+ const damage=all.filter(b=>repairPriority(s,v,b)&&!rigs.some(a=>a.task===b.id));
+ const score=b=>repairPriority(s,v,b)-b.hp/b.max;
+ damage.sort((a,b)=>score(b)-score(a));
+ // Reassign a busy Constructor only for a more urgent emergency. A paused
+ // site stays paid for and is picked back up once the builder is free.
+ for(const b of damage){
+  const rank=repairPriority(s,v,b);
+  if(v.cash<2||rank<4&&(v.low||v.cash<150||rank===1&&v.cash<budget+150))break;
+  const eligible=rigs.filter(a=>!a.service&&(!a.task||rank>=5&&rank>repairPriority(s,v,living(s,a.task))));
+  const rig=nearest(b,eligible,(x,a)=>dist(x,a)+(a.task?size:0));
+  if(!rig){
+   if(level>=2&&rank>=3&&rigs.length<2&&hq&&!hq.queue.length&&v.cash>=U.rig.cost+200)
+    action(s,p,{cmd:'train',k:'rig',id:hq.id});
+   break
+  }
+  goal(rig,b);rig.task=b.id
  }
- let k=v.low?'plant':['plant','depot','barracks','factory','sentry','lab'].find(key=>!all.some(e=>e.k===key));
- if((!k||k==='lab')&&level>0&&v.waves&&towers<2)k=v.produced-v.used<5?'plant':'sentry';
- if(!k&&v.waves&&v.cash>=1200&&!has(s,p,'station'))k=v.produced-v.used<4?'plant':'station';
- if(!k||level===0&&k==='sentry'&&s.t<1250||permit(s,p,k))return;
+ const fixing=rigs.some(a=>a.task&&!living(s,a.task)?.build);
+ const reserve=fixing?Math.max(budget,160):budget;
+ const rig=rigs.find(e=>!e.task&&!e.service);
+ if(!rig)return reserve;
+ if(site){
+  if(!site.queued&&!rigs.some(a=>a.task===site.id)){goal(rig,site);rig.task=site.id}
+  return reserve
+ }
+ if(!k||permit(s,p,k)||fixing&&v.cash<budget+160)return reserve;
  const dx=v.x<mid.x?1:-1,dy=v.y<mid.y?1:-1;
- const [i,j]={plant:[0,-1],depot:[-1,-1],barracks:[1,0],factory:[0,1],sentry:towers?[-1,0]:[1,1],lab:[-1,0],station:[1,-1]}[k];
+ const [i,j]={plant:all.some(e=>e.k==='plant')?[1,-2]:[0,-1],depot:[-1,-1],barracks:[1,0],
+  factory:all.some(e=>e.k==='factory')?[-1,1]:[0,1],sentry:all.some(e=>e.k==='sentry')?[-1,0]:[1,1],lab:[-2,0],station:[1,-1]}[k];
  const ideal=plot(snap(v),4*i*dx,4*j*dy),ground=survey(s);
  const choices=plots(s,p,k).sort((a,b)=>dist(a,ideal)-dist(b,ideal));
  for(const a of choices){
@@ -1391,8 +1480,9 @@ function aiBuild(s,p,v,all,level){
   const order=siteOrder(k,a),plan=pourPlan(s,p,order,ground);
   if(plan.blocked.length||v.cash<B[k].cost+plan.cost)continue;
   if(plan.cost&&action(s,p,order))continue;
-  if(!action(s,p,{cmd:'build',k,...a}))break
+  if(!action(s,p,{cmd:'build',k,...a}))return fixing?160:0
  }
+ return reserve
 }
 // Integer mixing keeps tactics reproducible during online command replay.
 function roll(s,p,wave,salt){
@@ -1438,18 +1528,56 @@ function launch(s,p,v,send,target,ready){
  v.next=s.t+Math.round((s.mission===1?profile.relief:profile.interval)*(1+variation*chance/100));
  record(s,p,(flank?'Flank · ':'')+(raid?'Supply raid':'Attack wave')+' · '+send.length)
 }
+// Give withdrawing units a safe rally point near home, away from the
+// station entrance. Keep active service orders intact during a regroup.
+function recall(s,v,team){
+ const home=offset(v,Math.atan2(mid.y-v.y,mid.x-v.x),330);
+ const targets=slots(s,team,home,0);
+ for(const a of team){
+  clearDuty(a);a.retreat=true;a.afterService=0;
+  if(a.service){
+   a.dest=targets.get(a);a.attack=false;a.focus=0;a.pace=0
+  }else goal(a,targets.get(a))
+ }
+}
+// Repair drones have a long cooldown. Compare useful healing across the
+// map, including the midpoint of two casualties that share a single drop.
+function fieldRepairs(s,p,v,all){
+ const wounded=all.filter(a=>U[a.k]&&a.hp<a.max&&!a.servicing);
+ if(!wounded.length)return;
+ const heal=supportStats(v).heal;
+ let best=0,at;
+ const score=a=>{
+  const health=a.hp/a.max;
+  const urgent=health<.35||s.t-a.hurt<35;
+  return Math.min(1-health,heal)*U[a.k].cost*(urgent?2:1)*(1+a.level*.2)
+ };
+ const candidates=wounded.map(a=>({a,value:score(a)}));
+ function consider(point){
+  let value=0;
+  for(const {a,value:n} of candidates)if(dist(a,point)<=265)value+=n;
+  if(value>best){best=value;at=point}
+ }
+ for(const [i,a] of wounded.entries()){
+  consider(a);
+  for(let j=0;j<i;j++){
+   const b=wounded[j],d=dist(a,b);
+   if(d>265&&d<=530)consider(bounded({x:(a.x+b.x)/2,y:(a.y+b.y)/2}))
+  }
+ }
+ if(best>=120)action(s,p,{cmd:'support',k:'field',x:at.x,y:at.y})
+}
 function directWaves(s,p,v,all){
  for(const w of v.sorties||[]){
   const team=all.filter(a=>a.sortie===w.id);
   if(!team.length){w.done=true;continue}
   const strength=team.reduce((n,a)=>n+a.hp/a.max,0);
   if(s.ps[w.opponent]?.out||w.withdraw&&strength<w.count*(.30+s.difficulty*.07)){
-   const q=all.find(a=>a.k==='station'&&!a.build)||v;
-   action(s,p,{cmd:'move',ids:team.map(a=>a.id),x:q.x,y:q.y,formation:0});
-   for(const a of team){a.retreat=true;a.repairAt=95;a.afterService=0}
+   recall(s,v,team);
    record(s,p,'Regroup · '+team.length);w.done=true;continue
   }
   if(w.flank){
+   if(team.some(a=>a.service))continue;
    if(team.filter(a=>dist(a,w.flank)<290||!a.dest).length>=team.length*.55||s.t-w.started>1130){
     w.flank=null;
     const at=w.raid||w.final;
@@ -1469,7 +1597,7 @@ function directWaves(s,p,v,all){
  }
  if(v.sorties?.some(w=>w.done))v.sorties=v.sorties.filter(w=>!w.done);
  for(const a of all)if(a.retreat&&!a.service&&dist(a,v)<570){
-  if(vehicle(a)&&a.hp<a.max*.95&&!v.low&&has(s,p,'station'))continue;
+  if(vehicle(a)&&a.hp<a.max*.95)continue;
   delete a.retreat;delete a.repairAt
  }
 }
@@ -1485,28 +1613,39 @@ function ai(s,p,v){
  const intel=v.intel&&s.t-v.intel.t<650?v.intel:null;
  const counter=adapt&&intel?.counter;
  if(v.kills>=5&&(!v.cool.reserve||s.t>=v.cool.reserve))action(s,p,{cmd:'support',k:'reserve'});
- if(v.kills>=2&&(!v.cool.field||s.t>=v.cool.field))action(s,p,{cmd:'support',k:'field',x:v.x,y:v.y});
- aiBuild(s,p,v,all,level);
+ if(v.kills>=2&&(!v.cool.field||s.t>=v.cool.field))fieldRepairs(s,p,v,all);
+ const savings=aiBuild(s,p,v,all,level);
  const ready=all.filter(e=>!e.build&&!e.queue.length);
- const factory=ready.find(e=>e.k==='factory');
+ const factories=ready.filter(e=>e.k==='factory');
  const depot=ready.find(e=>e.k==='depot');
- if(depot&&!all.some(a=>a.k==='hauler'))action(s,p,{cmd:'train',id:depot.id,k:'hauler'});
+ const trucks=all.filter(a=>a.k==='hauler').length;
+ if(depot&&(!trucks||level===3&&trucks<2&&all.some(a=>a.k==='factory')&&v.cash>=U.hauler.cost+200))
+  action(s,p,{cmd:'train',id:depot.id,k:'hauler'});
  const barracks=ready.find(e=>e.k==='barracks');
- const home=all.filter(a=>U[a.k]?.dmg&&dist(a,v)<650&&!a.dest);
- // Use both queues to raise a garrison without delaying the first sortie.
- if(all.length<profile.army){
-  if(barracks&&(all.some(a=>a.k==='factory')||v.cash>=B.factory.cost+concreteCost+400||!home.length)){
-   const antiAir=!home.some(a=>a.k==='lancer')||counter==='lancer';
-   if(counter==='lancer'||home.length<(v.waves?reserve+1:minimum+reserve)||s.t%90===0||v.alert>s.t)
-    action(s,p,{cmd:'train',id:barracks.id,k:antiAir&&v.cash>=(counter==='lancer'?350:600)?'lancer':'team'})
-  }
-  const raidScout=intel?.economy&&roll(s,p,v.waves,2)<profile.tactics&&!home.some(a=>a.k==='rover');
-  if(factory&&(!barracks?.queue.length||all.length+1<profile.army))
-   action(s,p,{cmd:'train',id:factory.id,k:counter==='rover'||raidScout||s.t%120===0?'rover':'tank'})
+ const home=all.filter(a=>fitToDeploy(a)&&!a.sortie&&dist(a,v)<650&&!a.dest);
+ // Keep a garrison and the opening force affordable. Once secure, save
+ // for the next site instead of spending every delivery on another unit.
+ const opening=!v.waves&&home.length<minimum+reserve;
+ const emergency=v.alert>s.t||home.length<reserve;
+ const budget=emergency||opening&&all.some(a=>a.k==='factory')?Math.min(savings,160):savings;
+ let space=profile.army-all.length-all.reduce((n,a)=>n+a.queue.length,0);
+ const train=(building,k)=>{
+  if(space>0&&v.cash>=budget+U[k].cost&&!action(s,p,{cmd:'train',id:building.id,k}))space--
+ };
+ if(barracks&&(all.some(a=>a.k==='factory')||v.cash>=B.factory.cost+concreteCost+400||!home.length)){
+  const antiAir=!home.some(a=>a.k==='lancer')||counter==='lancer';
+  if(counter==='lancer'||home.length<(v.waves?reserve+1:minimum+reserve)||s.t%90===0||v.alert>s.t)
+   train(barracks,antiAir&&v.cash-budget>=(counter==='lancer'?350:600)?'lancer':'team')
+ }
+ const scoutNeeded=intel?.economy&&roll(s,p,v.waves,2)<profile.tactics&&!home.some(a=>a.k==='rover');
+ for(const [i,factory] of factories.entries()){
+  const light=counter==='rover'||i===0&&(scoutNeeded||s.t%120===0);
+  train(factory,light?'rover':'tank')
  }
  if(!v.research&&v.tp>0&&(level>0||s.t>1000)){
-  const priority=['plates','engine','optics','hull','over','cargo','grid','spotters','masonry','tools','watch','dispatch','handling','prefab','industry','grant','radar','medevac','airlift','recon','drills','uplink','flight','satellite'];
+  const priority=['plates','engine','optics','hull','over','grid','spotters','masonry','tools','watch','dispatch','handling','prefab','industry','grant','radar','medevac','airlift','recon','drills','uplink','flight','satellite'];
   priority.splice(4,0,...factionBranches[v.f].slice(2).flat());
+  priority.splice(level===3?0:priority.indexOf('grid'),0,'cargo');
   const k=priority.find(k=>!v.tech[k]&&(!tech[k][3]||v.tech[tech[k][3]]&&has(s,p,'lab')));
   if(k&&v.tp>=tech[k][1])action(s,p,{cmd:'research',k});
  }
@@ -1520,7 +1659,7 @@ function ai(s,p,v){
  if(s.t>=v.next&&!(v.alert>s.t)){
  // Leave local defenders including an anti-air unit. Never scrape together
  // a tiny attack from the remainder or count stragglers from a previous wave.
- const ready=all.filter(e=>U[e.k]?.dmg&&!e.sortie&&!e.retreat&&!e.dest&&!e.guard&&!e.service&&dist(e,v)<=640);
+ const ready=all.filter(e=>fitToDeploy(e)&&!e.sortie&&!e.dest&&!e.guard&&dist(e,v)<=640);
  if(ready.length<minimum+reserve)return;
  // Recheck on the exact departure tick, even between normal patrol scans.
  if(s.t%5!==1){defend(s,p,v);if(v.alert>s.t||ready.some(a=>a.guard))return}
