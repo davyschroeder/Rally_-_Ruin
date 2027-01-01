@@ -1,5 +1,17 @@
 # Rally & Ruin.
 
+## Uploading to GitHub without getting stuck
+
+Large uploads through a chat connector have hung before and the temporary workspace was lost. Small uploads and a normal `git push` worked. The likely cause is size, not access rights. So:
+
+1. **Secure the work first.** Before the first write to GitHub, give Davy a ZIP of only the changed files, with their original paths, and name the base commit and the target branch.
+2. **Prefer a real `git push`** from a clone, if your environment has one. It sends everything as one pack.
+3. **Otherwise use the connector in small steps.** Create the branch first. Send only changed text files, at most about 5 files or 1 MB per step (a rule of thumb, not a GitHub limit). If the tools allow it, prepare all files and make one commit at the end, so the branch is never half updated.
+4. **Do not send large or binary files through the connector** (roughly anything above 1 MB, and no base64 in a tool call). Here that means the music in `assets/*.mp3` and large images in `assets/`. Hand those over in the ZIP: Davy lets Claude push them, or uploads them on github.com (25 MB per file in the browser; GitHub refuses files above 100 MB).
+5. **If a write hangs, look before you retry.** Read the newest commit on the branch, because the write may have succeeded. Retry once with fewer files. If that hangs too, stop and hand over the ZIP. Do not keep looping.
+6. **Verify before you say it is done.** Read the branch back, compare the file list and sizes with your own copy, and report the commit SHA plus anything that did not get uploaded.
+7. **Leave out** caches, build output, `node_modules` and nested ZIPs. Never force-push, and never overwrite newer work on `main`.
+
 ## 2026-12-29 · v0.17.0, CPU repairs and production.
 
 CPU attack waves require 85% vehicle health and 50% infantry health. A vehicle in retreat leaves its sortie and receives a home rally point. A service detour continues to full health while powered. Losing the station or power keeps the home order intact. Player thresholds and resume behavior are unchanged. Drones score useful healing in groups. Constructors triage emergencies and resume paid sites. Hard and Extreme can train a second builder. CPU routes can use another side of a building or a narrow exit. Extreme funds a second Factory with Freight network and a second Hauler. Construction and production still pay normal prices and use the standard rules.
